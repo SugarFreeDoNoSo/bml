@@ -510,6 +510,16 @@ impl<'a> Model<'a> {
         &self.tensors[self.output]
     }
 
+    /// Return one layer's validated FFN-down matrix for explicit row partitioning.
+    /// The coordinator retains the complete model; borrowing does not shard it.
+    pub fn feed_forward_down_tensor(&self, layer: usize) -> Result<&Tensor<'a>> {
+        let layer = self
+            .layers
+            .get(layer)
+            .ok_or_else(|| Error("FFN layer outside model".into()))?;
+        Ok(&self.tensors[layer.down])
+    }
+
     /// Create an independent causal session for one fixed, nonempty layer range.
     /// Currently retains this full model and allocates full-model KV under the
     /// supplied budget; this API does not claim memory sharding of model weights.
@@ -694,14 +704,32 @@ pub struct TokenStep<'session, 'model> {
 impl TokenStep<'_, '_> {
     /// Execute exactly the next Llama layer through the native BML CPU kernels.
     /// Generated code emits one concrete call for each model layer.
-    pub fn layer(mut self, index: usize) -> Result<Self> {
+    pub fn layer(self, index: usize) -> Result<Self> {
+        let model = self.session.model;
+        self.layer_with_down_projection(index, |input| {
+            model.project(model.layers[index].down, input)
+        })
+    }
+
+    /// Execute the next layer, delegating only its FFN-down projection.
+    ///
+    /// The callback receives the original finite F32 SwiGLU activation. Its
+    /// output must contain exactly embedding_length finite F32 values before
+    /// the original residual addition. Any failure leaves the token uncommitted;
+    /// no fallback projection or retry is performed. The caller must bind its
+    /// worker identities/weights: this hook alone does not authenticate them.
+    pub fn layer_with_down_projection<F>(mut self, index: usize, project: F) -> Result<Self>
+    where
+        F: FnOnce(&[f32]) -> Result<Vec<f32>>,
+    {
         if index != self.next_layer || index >= self.session.model.config.block_count {
             return Err(Error(format!(
                 "native layer order mismatch: expected {}, got {index}",
                 self.next_layer
             )));
         }
-        self.session.forward_layer(&mut self.hidden, index)?;
+        self.session
+            .forward_layer_with_down_projection(&mut self.hidden, index, project)?;
         self.next_layer += 1;
         Ok(self)
     }
@@ -715,8 +743,8 @@ impl TokenStep<'_, '_> {
 
     /// Finish a token using an explicitly supplied output projection.
     ///
-    /// All layers and the original final RMSNorm run locally before `project`
-    /// receives the normalized F32 activation. The callback must return exactly
+    /// All layers must have completed; the original final RMSNorm runs locally
+    /// before `project` receives the F32 activation. The callback must return exactly
     /// one finite logit per vocabulary entry. Its failure or invalid output
     /// leaves the committed position unchanged, like an ordinary kernel failure.
     /// This hook does not certify a remote peer's weights or numerical results;
@@ -847,6 +875,21 @@ impl<'model> Session<'model> {
 
     fn forward_layer(&mut self, hidden: &mut [f32], layer_index: usize) -> Result<()> {
         let model = self.model;
+        self.forward_layer_with_down_projection(hidden, layer_index, |input| {
+            model.project(model.layers[layer_index].down, input)
+        })
+    }
+
+    fn forward_layer_with_down_projection<F>(
+        &mut self,
+        hidden: &mut [f32],
+        layer_index: usize,
+        project: F,
+    ) -> Result<()>
+    where
+        F: FnOnce(&[f32]) -> Result<Vec<f32>>,
+    {
+        let model = self.model;
         let layer = &model.layers[layer_index];
         {
             let normed = model.normalize(layer.attention_norm, hidden)?;
@@ -867,7 +910,13 @@ impl<'model> Session<'model> {
                 *g = silu(*g) * u;
             }
             finite(&gate, "SwiGLU")?;
-            let projected = model.project(layer.down, &gate)?;
+            let projected = project(&gate)?;
+            if projected.len() != model.config.embedding_length {
+                return Err(Error(
+                    "FFN-down projection embedding length mismatch".into(),
+                ));
+            }
+            finite(&projected, "FFN-down projection")?;
             add_residual(hidden, &projected)?;
         }
         Ok(())

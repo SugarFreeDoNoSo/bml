@@ -55,7 +55,7 @@ def read_small(data):
     if take(4) != b"GGUF" or number("I") != 3:
         raise ValueError("not GGUF v3")
     count, kv_count = number("Q"), number("Q")
-    if count != 12 or kv_count > 32:
+    if not 12 <= count <= 75 or (count - 3) % 9 or kv_count > 32:
         raise ValueError("unexpected model size")
     metadata = {}
     for _ in range(kv_count):
@@ -63,6 +63,8 @@ def read_small(data):
         if name in metadata:
             raise ValueError("duplicate metadata")
         metadata[name] = value(number("I"))
+    if metadata.get("llama.block_count") != (count - 3) // 9:
+        raise ValueError("tensor count differs from declared layers")
     tensors = {}
     end = 0
     for _ in range(count):
@@ -126,6 +128,45 @@ class FixtureTests(unittest.TestCase):
         for bad in (b"BAD!" + data[4:], data[:-1], data + b"\0"):
             with self.assertRaises(ValueError):
                 read_small(bad)
+
+    def test_default_bytes_remain_pinned_and_multiple_layers_are_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            default = fixture.generate(root / "one.gguf", "small")
+            self.assertEqual(default["sha256"],
+                             "75fc0b600d1da7498c875613581a7078a16a2d36d097c7486aa4096e4d0c4f42")
+            self.assertEqual(default["size_bytes"], 109216)
+            report = fixture.generate(root / "two.gguf", "small", blocks=2)
+            metadata, tensors, _ = read_small((root / "two.gguf").read_bytes())
+            self.assertEqual(metadata["llama.block_count"], 2)
+            self.assertEqual(report["block_count"], 2)
+            self.assertEqual(len(tensors), 21)
+            left = tensors["blk.0.ffn_down.weight"]
+            right = tensors["blk.1.ffn_down.weight"]
+            self.assertEqual(left["dimensions"], [48, 32])
+            self.assertEqual(right["dimensions"], [48, 32])
+            self.assertNotEqual(left["payload"], right["payload"])
+            self.assertTrue(all(value != 0 for value in left["values"] + right["values"]))
+            self.assertEqual(report["sha256"], hashlib.sha256((root / "two.gguf").read_bytes()).hexdigest())
+            repeat = fixture.generate(root / "two-again.gguf", "small", blocks=2)
+            self.assertEqual(report, repeat)
+
+    def test_block_limits_reject_before_file_creation_and_cli_accepts_two(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "two.gguf"
+            for count in (0, 9, -1, True, 1.0):
+                with self.subTest(blocks=count), self.assertRaisesRegex(ValueError, "block count"):
+                    fixture.generate(path, "small", blocks=count)
+                self.assertFalse(path.exists())
+            result = subprocess.run([sys.executable, str(Path(fixture.__file__)),
+                                     "--profile", "small", "--blocks", "2", "--output", str(path)],
+                                    capture_output=True, text=True, check=True)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["block_count"], 2)
+            self.assertEqual(read_small(path.read_bytes())[0]["llama.block_count"], 2)
+            report_max = fixture.generate(Path(directory) / "eight.gguf", "small", blocks=8)
+            self.assertEqual(report_max["block_count"], 8)
+            self.assertEqual(len(report_max["tensor_roles"]), 75)
 
     def test_head_has_distinct_row_and_column_halves_with_exact_values(self):
         with tempfile.TemporaryDirectory() as directory:

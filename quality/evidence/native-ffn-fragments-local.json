@@ -1,0 +1,296 @@
+{
+  "scope": "local single-host synthetic native ELF head + every-layer FFN-down; OpenSpec bml-1-0-release/4.6 remains open",
+  "base_commit": "33bce57a1647521c5091b87da7f3f70646b36bdb",
+  "source_state": "local uncommitted candidate; compiled source hashes below",
+  "fixture": {
+    "synthetic": true,
+    "trained_model": false,
+    "sha256": "6a962464d7ca57efded27b46cc5b1af0c1f024b29e495addd53e9b09e0f2d9e2",
+    "size_bytes": 144800,
+    "block_count": 2,
+    "embedding_length": 32,
+    "feed_forward_length": 48,
+    "vocabulary": 260,
+    "context_length": 8
+  },
+  "acceptance": "All F32 prefill/decode logit bits and greedy token IDs must equal the monolithic control before timing; no tolerance expansion.",
+  "entry_point": "bml-model compile-fragments --workers 2 --scope head-ffn-down",
+  "build_flags": [
+    "--release",
+    "--locked",
+    "--offline",
+    "--target",
+    "x86_64-unknown-linux-gnu",
+    "-Ctarget-cpu=x86-64",
+    "-Ctarget-feature=-fma"
+  ],
+  "cases": [
+    {
+      "name": "hi",
+      "prompt_tokens": [
+        1,
+        3,
+        76,
+        109
+      ],
+      "generated_tokens": [
+        13,
+        13
+      ],
+      "forward_positions": 6,
+      "logits_compared": 1560,
+      "max_absolute_error": 0.0,
+      "bit_identical": true,
+      "first_divergence": null,
+      "ffn_down_calls": [
+        6,
+        6
+      ],
+      "head_calls": 6,
+      "ffn_down_worker_requests": [
+        12,
+        12
+      ],
+      "head_worker_requests": 12
+    },
+    {
+      "name": "ids",
+      "prompt_tokens": [
+        1,
+        76,
+        109
+      ],
+      "generated_tokens": [
+        13,
+        13
+      ],
+      "forward_positions": 5,
+      "logits_compared": 1300,
+      "max_absolute_error": 0.0,
+      "bit_identical": true,
+      "first_divergence": null,
+      "ffn_down_calls": [
+        5,
+        5
+      ],
+      "head_calls": 5,
+      "ffn_down_worker_requests": [
+        10,
+        10
+      ],
+      "head_worker_requests": 10
+    }
+  ],
+  "logits_compared": 2860,
+  "worker_requests_completed": 66,
+  "selected_weight_bytes": 45568,
+  "selected_products_per_forward": 11392,
+  "artifacts": {
+    "coordinator": {
+      "sha256": "a42867279fdf8aa577397f0a578f84687a55a4702c5c7128c51265e86f0a7da5",
+      "bytes": 1018272,
+      "machine": "AMD64"
+    },
+    "fragment_0": {
+      "sha256": "dae5d59df88889ce5832525a62a44e74ab63c2cc3f6337b46f1f9b2167a1af11",
+      "bytes": 537360,
+      "machine": "AMD64"
+    },
+    "fragment_1": {
+      "sha256": "5bb6f6476e25e99a9d018da59c2370872b6a9cb5987e70619584957fdac3be0c",
+      "bytes": 537360,
+      "machine": "AMD64"
+    },
+    "ffn_down_0/fragment_0": {
+      "sha256": "710c36f71cca94b311e0ab29c52e90775d5015ae603da9f76509412da8150b0e",
+      "bytes": 523792,
+      "machine": "AMD64"
+    },
+    "ffn_down_0/fragment_1": {
+      "sha256": "7d6da5570ea42da2507bfeb26adb24b8b89970ebcc138de6f9a8e760fa6a418b",
+      "bytes": 523792,
+      "machine": "AMD64"
+    },
+    "ffn_down_1/fragment_0": {
+      "sha256": "cb5252ceb35385d389fe1c578e9efd4574274102d7d16eb81fb5a2ff82d4c82b",
+      "bytes": 523792,
+      "machine": "AMD64"
+    },
+    "ffn_down_1/fragment_1": {
+      "sha256": "b70ad90b3774cf51e1474284ea8b39be6b0009ad8728e2aba7ed419e91c9a347",
+      "bytes": 523792,
+      "machine": "AMD64"
+    }
+  },
+  "compiled_source_sha256": {
+    "Cargo.lock": "8dc18c429aef7c1ca5da258fdf4222c96456aea828fe9ee2cc90967de9f884e0",
+    "Cargo.toml": "54d49486a81a91e4a13f70f2b982d28b670dd399f5fd93636dd75d9990788f20",
+    "crates/gguf/Cargo.toml": "b438900aa7b28aa6acd102915b4539de47207721ed19a89f19a47d001bdbb43d",
+    "crates/gguf/src/codecs.rs": "4459923eaf0677c16f4a356e93bfa8366acc7a734f045953daec1705620469db",
+    "crates/gguf/src/error.rs": "5951f7e8ba7cb2db73bd4347c54c0fe0c33359093680a1b10c2fb15a412da5de",
+    "crates/gguf/src/gguf.rs": "a19cf21a2cb6ea30123eb32b89dc066190488c63cbd5bad2fb00cdee45536c5d",
+    "crates/gguf/src/lib.rs": "52e962b7a856ecc5e50a96171109885a74e277ed1f95b1dd922dd56697485592",
+    "crates/gguf/src/mmap.rs": "f2a54fb5a7e98fcf394ec10d9228d4622bd121ca042d3c827f85559e34e432f3",
+    "crates/gguf/src/view.rs": "0d3bc804c0ddc39f0c289e70242924df1f5a1c474b02fc568d88939c0a310160",
+    "crates/inference/Cargo.toml": "74dc746b24aa24a977e8fcfe5b67eea03f883603b4347994c13d793dd7f13399",
+    "crates/inference/src/bin/bml-layer-worker.rs": "d37625eecf0eebea7d5187835b7da533c28ba1d4d5290fd6b9f62cfc62c2e17f",
+    "crates/inference/src/bin/bml-model.rs": "37b0a10b3833ae88ab76f1d77072ded03620097fdd32de7a1f173ceab9563389",
+    "crates/inference/src/driver.rs": "09e16deb17aad2512771bba7849fe3f126b65484fb82c18b4c2f38c17aef0ef2",
+    "crates/inference/src/lib.rs": "dcc81ab9ef350d4482902f709481179ecdbfaabe518ca88d043f312be4e3b747",
+    "crates/inference/src/model.rs": "cd6bdce1c58dd2f900fcf9c4503fd8d20082821e046973e850c684363531a1ab",
+    "crates/inference/src/native_fragment_build.rs": "5d9c9a747e8f6b9027de11ed30a8acc88ca101e75ee6b08293f0351d1750910d",
+    "crates/inference/src/native_fragment_protocol.rs": "063d51c2165e584e0faa26ee3f3fdad925e08bff31d186063dfe9886c75becb2",
+    "crates/inference/src/native_fragment_tcp.rs": "437884f1c25d0029f884f0e62a4e995ef4ceb76c7dcd894c1d0892e566a9ee9f",
+    "crates/inference/src/native_fragments.rs": "ccfeae406bbdc66b7fc6c950e580e08832c4fe43e71f9375b9bfb8266bb2bc50",
+    "crates/inference/src/remote.rs": "d1ce04c07b4a379b58f89cdc01125fb4f3f7601eec96883b340d181179b2c137",
+    "crates/inference/src/resources.rs": "ce155d7aed7c0eaf34b83a31df080f6b56cc2639a16fdb28d3e59ec538cb1d27",
+    "crates/inference/src/tokenizer.rs": "566518df28790bb923f0e195d7cd2270a29140268cb1018f9a89cd1a5575e7e0",
+    "rust-toolchain.toml": "8b43e8367cdb4d117cdaea1eaba8d2c526614d603c6e7ba8f30165f5a712c1c1"
+  },
+  "failure_checks": [
+    {
+      "name": "unknown-option",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: unknown or repeated argument: --unknown-option\n"
+    },
+    {
+      "name": "context-limit",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: fragment context must be in 1..256\n"
+    },
+    {
+      "name": "missing-worker",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: fragment executable missing or unreadable: No such file or directory (os error 2)\n"
+    },
+    {
+      "name": "worker-hash",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: fragment executable SHA-256 mismatch\n"
+    },
+    {
+      "name": "missing-ffn-worker",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: fragment executable missing or unreadable: No such file or directory (os error 2)\n"
+    },
+    {
+      "name": "ffn-worker-hash",
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "stderr": "bml-fragment-coordinator: fragment executable SHA-256 mismatch\n"
+    }
+  ],
+  "head_default_compatibility": {
+    "status": "passed",
+    "cases": [
+      {
+        "name": "hi",
+        "prompt_tokens": [
+          1,
+          3,
+          76,
+          109
+        ],
+        "generated_tokens": [
+          13,
+          13
+        ],
+        "forward_positions": 6,
+        "logits_compared": 1560,
+        "max_absolute_error": 0.0,
+        "bit_identical": true,
+        "first_divergence": null
+      },
+      {
+        "name": "ids",
+        "prompt_tokens": [
+          1,
+          76,
+          109
+        ],
+        "generated_tokens": [
+          13,
+          13
+        ],
+        "forward_positions": 5,
+        "logits_compared": 1300,
+        "max_absolute_error": 0.0,
+        "bit_identical": true,
+        "first_divergence": null
+      }
+    ]
+  },
+  "runtime_staging": "Only generated ELF executables in the run directory; no GGUF or loose tensor resources; not filesystem isolation.",
+  "limits": {
+    "max_live_workers": 8,
+    "max_selected_groups": 32,
+    "selected_weight_bytes": 67108864,
+    "selected_products_per_forward": 33554432,
+    "frame_bytes": 262144,
+    "context": 256,
+    "timeout_scope": "20s per existing worker handshake/projection; validation subprocess 30s, not an overall runtime session deadline"
+  },
+  "limitations": [
+    "Synthetic two-block model; no Stories15M GGUF or real-model parity in this executor",
+    "No two-host, Docker, AWS, Lambda or throughput evidence",
+    "Extended scope uses local stdio only; head-only TCP remains independent",
+    "Coordinator retains full normalized model including head and FFN-down copies",
+    "Sequential process groups are respawned and authenticated each projection; no performance improvement claim",
+    "No symbolic BMLX or AVX implementation",
+    "C116 separate local patch remains unchanged; C117 is additive"
+  ],
+  "verification": {
+    "base_sha": "33bce57a1647521c5091b87da7f3f70646b36bdb",
+    "same_environment": {
+      "Rust": "1.98.1",
+      "cargo_locked": true,
+      "cargo_offline": true,
+      "jobs": 2,
+      "incremental": 0,
+      "dev_debug": 0,
+      "test_debug": 0,
+      "shared_build_cache_used_sequentially": true
+    },
+    "results": {
+      "base": {
+        "command": "./scripts/check.sh 33bce57a1647521c5091b87da7f3f70646b36bdb",
+        "exit_code": 0,
+        "rust_passed": 1076,
+        "rust_failed": 0,
+        "rust_ignored": 28,
+        "python_passed": 360,
+        "trace": "115/115",
+        "audit_discrepancies": 0,
+        "clippy_present": 50,
+        "clippy_new": 0,
+        "log_sha256": "f75a2eaad26a76d0ac8b38aa5f6a7e53992da767fff9751862f4a0d7a405cc35"
+      },
+      "candidate": {
+        "command": "./scripts/check.sh 33bce57a1647521c5091b87da7f3f70646b36bdb",
+        "exit_code": 0,
+        "rust_passed": 1083,
+        "rust_failed": 0,
+        "rust_ignored": 28,
+        "python_passed": 367,
+        "trace": "116/116",
+        "audit_discrepancies": 0,
+        "clippy_present": 50,
+        "clippy_new": 0,
+        "log_sha256": "76940bf0532e375975cd24b0841e20f2cadf9f98b3c614acab46a2750cff7288"
+      }
+    },
+    "new_failures": 0,
+    "openspec_strict": "17/17",
+    "dashboard": {
+      "done": 184,
+      "pending": 27,
+      "deferred": 2
+    },
+    "task_4_6_closed": false
+  }
+}

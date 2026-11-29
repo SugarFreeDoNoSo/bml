@@ -1176,5 +1176,15 @@
       "native_role_probe_preserves_two_position_logits_and_checks_every_family",
       "native_role_preflight_retains_a_real_bound_violation_before_committing"
     ]
+  },
+  "C117": {
+    "package": "bml-inference",
+    "target": "model_contracts",
+    "tests": [
+      "fragment_ffn_down_tensors_are_layer_specific_and_checked",
+      "fragment_ffn_down_projection_preserves_every_layer_and_causal_decode_bits",
+      "fragment_ffn_down_failure_and_invalid_results_preserve_committed_prefix",
+      "fragment_ffn_down_rejects_wrong_order_and_failed_activations_before_callback"
+    ]
   }
 }

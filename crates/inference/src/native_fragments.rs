@@ -1,4 +1,4 @@
-//! Opt-in native ELF output-head fragments, independent of symbolic BMLX.
+//! Opt-in native ELF F32 projection fragments, independent of symbolic BMLX.
 //!
 //! Workers own only their immutable row ranges. The initial coordinator still
 //! embeds the complete model, including a duplicate head; this is not full
@@ -26,6 +26,184 @@ pub struct FragmentExecutable {
     pub sha256: String,
     /// Model, payload and matrix-range identity, also bound into the worker.
     pub descriptor: Descriptor,
+}
+
+/// Maximum selected projection groups, including the final output head.
+/// This is a diagnostic plan bound, not a changed wire or symbolic quota.
+pub const MAX_PROJECTION_GROUPS: usize = 32;
+
+/// One layer's complete down-projection row partition. The directory is derived
+/// from the checked layer index, never accepted as a serialized path.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeedForwardFragments {
+    /// Contiguous zero-based layer index in the coordinator's model plan.
+    pub layer: usize,
+    /// Immutable ELF identities with complete row coverage.
+    pub fragments: Vec<FragmentExecutable>,
+}
+
+/// Admit complete metadata before payload binding or starting workers. The
+/// selected aggregate retains the same work/weight ceiling as the head profile.
+pub(crate) fn validate_group_plan(
+    head: &[FragmentExecutable],
+    groups: &[FeedForwardFragments],
+    block_count: usize,
+) -> Result<()> {
+    if block_count == 0 || groups.len() != block_count || groups.len() >= MAX_PROJECTION_GROUPS {
+        return Err(Error(
+            "FFN plan must cover every layer within the 32-group limit".into(),
+        ));
+    }
+    let (rows, cols) = layout(head)?;
+    let mut macs = rows
+        .checked_mul(cols)
+        .ok_or_else(|| Error("projection aggregate work overflow".into()))?;
+    for (index, group) in groups.iter().enumerate() {
+        if group.layer != index || group.fragments.len() != head.len() {
+            return Err(Error(
+                "FFN plan layer order or worker count mismatch".into(),
+            ));
+        }
+        let (rows, cols) = layout(&group.fragments)?;
+        macs = macs
+            .checked_add(
+                rows.checked_mul(cols)
+                    .ok_or_else(|| Error("projection aggregate work overflow".into()))?,
+            )
+            .filter(|&n| n <= wire::MAX_MACS)
+            .ok_or_else(|| Error("selected projections exceed aggregate work limit".into()))?;
+    }
+    macs.checked_mul(4)
+        .filter(|&n| n <= wire::MAX_WEIGHT_BYTES)
+        .ok_or_else(|| {
+            Error("selected projections exceed aggregate fragment weight limit".into())
+        })?;
+    Ok(())
+}
+
+/// An explicitly selected FFN execution route. Loopback peers are separate
+/// bridge processes, not authenticated by Rust; mTLS belongs to the opt-in
+/// private transport supervisor. Native row identities remain checked here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum FfnRoute {
+    Local,
+    Loopback(Vec<std::net::SocketAddr>),
+}
+
+/// Parse one semicolon-delimited route per layer, before any process or socket.
+/// A route is `local` or an exact comma-delimited endpoint per row fragment.
+/// The head is always local, and remote workers persist across the session:
+/// reserve its worker count in the unchanged eight-live-ELF ceiling.
+pub(crate) fn parse_ffn_routes(text: &str, layers: usize, workers: usize) -> Result<Vec<FfnRoute>> {
+    if text.is_empty()
+        || text.len() > 8192
+        || layers == 0
+        || layers >= MAX_PROJECTION_GROUPS
+        || !(1..=8).contains(&workers)
+    {
+        return Err(Error("FFN route dimensions or text budget rejected".into()));
+    }
+    let mut used = std::collections::HashSet::new();
+    let mut routes = Vec::new();
+    for text in text.split(';') {
+        if routes.len() >= layers {
+            return Err(Error("FFN routes must cover exactly every layer".into()));
+        }
+        if text == "local" {
+            routes.push(FfnRoute::Local);
+        } else {
+            let mut addresses = Vec::new();
+            for endpoint in text.split(',') {
+                if addresses.len() >= workers {
+                    return Err(Error("FFN route endpoint count mismatch".into()));
+                }
+                let address = crate::native_fragment_tcp::parse_loopback_endpoint(endpoint, false)?;
+                if !used.insert(address) {
+                    return Err(Error("FFN routes repeat a loopback endpoint".into()));
+                }
+                addresses.push(address);
+            }
+            if addresses.len() != workers {
+                return Err(Error("FFN route endpoint count mismatch".into()));
+            }
+            routes.push(FfnRoute::Loopback(addresses));
+        }
+    }
+    if routes.len() != layers || used.is_empty() {
+        return Err(Error(
+            "FFN routes require every layer and at least one remote group".into(),
+        ));
+    }
+    if used
+        .len()
+        .checked_add(workers)
+        .is_none_or(|count| count > 8)
+    {
+        return Err(Error(
+            "FFN routes exceed eight simultaneous ELF workers including local head".into(),
+        ));
+    }
+    Ok(routes)
+}
+
+/// Check an explicit nested group directory without following a symlink.
+pub(crate) fn group_directory(directory: &Path, layer: usize) -> Result<std::path::PathBuf> {
+    let path = directory.join(format!("ffn_down_{layer}"));
+    let metadata = std::fs::symlink_metadata(&path).map_err(|error| {
+        Error(format!(
+            "FFN fragment directory missing or unreadable: {error}"
+        ))
+    })?;
+    if !metadata.file_type().is_dir() {
+        return Err(Error(
+            "FFN fragment directory must be an actual directory".into(),
+        ));
+    }
+    Ok(path)
+}
+
+/// Bind exact model source, tensor shape and each authenticated row payload.
+pub(crate) fn bind_tensor(
+    fragments: &[FragmentExecutable],
+    tensor: &crate::Tensor<'_>,
+    source_sha256: &str,
+) -> Result<(usize, usize)> {
+    let (rows, cols) = layout(fragments)?;
+    if tensor.dtype != bml_gguf::GgufDataType::F32 || tensor.dims.len() != 2 {
+        return Err(Error(
+            "fragment coordinator requires an F32 projection tensor".into(),
+        ));
+    }
+    for fragment in fragments {
+        let d = &fragment.descriptor;
+        if d.source_sha256 != source_sha256
+            || d.tensor_name != tensor.name
+            || tensor.dims[0] != cols as u64
+            || tensor.dims[1] != rows as u64
+        {
+            return Err(Error(
+                "fragment descriptor differs from coordinator model".into(),
+            ));
+        }
+        let start = d
+            .row_start
+            .checked_mul(cols)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| Error("fragment byte offset overflow".into()))?;
+        let end = d
+            .row_end
+            .checked_mul(cols)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| Error("fragment byte extent overflow".into()))?;
+        d.validate(
+            tensor
+                .data
+                .get(start..end)
+                .ok_or_else(|| Error("fragment row extent outside projection".into()))?,
+        )?;
+    }
+    Ok((rows, cols))
 }
 
 /// Runtime admission for a generated worker; never executes the inspected file.
@@ -342,6 +520,123 @@ mod tests {
                 },
             })
             .collect()
+    }
+
+    fn one_matrix(rows: usize, cols: usize) -> Vec<FragmentExecutable> {
+        vec![FragmentExecutable {
+            file_name: "fragment_0".into(),
+            sha256: "a".repeat(64),
+            descriptor: Descriptor {
+                version: 1,
+                source_sha256: "b".repeat(64),
+                tensor_name: "blk.0.ffn_down.weight".into(),
+                row_start: 0,
+                row_end: rows,
+                total_rows: rows,
+                cols,
+                weights_sha256: "c".repeat(64),
+            },
+        }]
+    }
+
+    #[test]
+    fn multi_projection_admission_requires_complete_layer_order_and_worker_counts() {
+        let head = one_matrix(2, 3);
+        let groups = (0..2)
+            .map(|layer| FeedForwardFragments {
+                layer,
+                fragments: one_matrix(2, 3),
+            })
+            .collect::<Vec<_>>();
+        assert!(validate_group_plan(&head, &groups, 2).is_ok());
+        assert!(validate_group_plan(&head, &groups, 3).is_err());
+        assert!(validate_group_plan(&head, &[], 0).is_err());
+        for changed in 0..4 {
+            let mut candidate = groups.clone();
+            match changed {
+                0 => candidate.swap(0, 1),
+                1 => candidate[1].layer = 0,
+                2 => candidate[1].fragments.clear(),
+                _ => candidate[1].fragments[0].descriptor.row_start = 1,
+            }
+            assert!(
+                validate_group_plan(&head, &candidate, 2).is_err(),
+                "case {changed}"
+            );
+        }
+    }
+
+    #[test]
+    fn multi_projection_admission_preserves_aggregate_weight_and_group_limits() {
+        let groups = vec![FeedForwardFragments {
+            layer: 0,
+            fragments: one_matrix(1, 1024),
+        }];
+        // 16,384 * 1,024 * 4 = exactly 64 MiB, split over two matrices.
+        assert!(validate_group_plan(&one_matrix(16383, 1024), &groups, 1).is_ok());
+        assert!(validate_group_plan(&one_matrix(16384, 1024), &groups, 1).is_err());
+        let mut groups = (0..31)
+            .map(|layer| FeedForwardFragments {
+                layer,
+                fragments: one_matrix(1, 1),
+            })
+            .collect::<Vec<_>>();
+        assert!(validate_group_plan(&one_matrix(1, 1), &groups, 31).is_ok());
+        groups.push(FeedForwardFragments {
+            layer: 31,
+            fragments: one_matrix(1, 1),
+        });
+        assert!(validate_group_plan(&one_matrix(1, 1), &groups, 32).is_err());
+    }
+
+    #[test]
+    fn ffn_routes_are_exact_per_layer_and_only_literal_loopback() {
+        let routes = parse_ffn_routes("local;127.0.0.1:201,127.0.0.1:202", 2, 2).unwrap();
+        assert_eq!(routes[0], FfnRoute::Local);
+        assert!(matches!(&routes[1], FfnRoute::Loopback(addresses) if addresses.len() == 2));
+        for text in [
+            "",
+            "local",
+            "local;local",
+            "local;local;local",
+            "local;localhost:201,127.0.0.1:202",
+            "local;172.16.0.1:201,127.0.0.1:202",
+            "local;0.0.0.0:201,127.0.0.1:202",
+            "local;127.0.0.1:0,127.0.0.1:202",
+            "local;127.0.0.1:201",
+            "local;127.0.0.1:201,127.0.0.1:202,127.0.0.1:203",
+            "local;127.0.0.1:201,",
+            " local;127.0.0.1:201,127.0.0.1:202",
+        ] {
+            assert!(parse_ffn_routes(text, 2, 2).is_err(), "{text}");
+        }
+        for (layers, workers) in [(0, 2), (32, 2), (2, 0), (2, 9)] {
+            assert!(
+                parse_ffn_routes("local;127.0.0.1:201,127.0.0.1:202", layers, workers).is_err()
+            );
+        }
+        assert!(parse_ffn_routes(&"x".repeat(8193), 2, 2).is_err());
+    }
+
+    #[test]
+    fn ffn_routes_bind_unique_peers_and_preserve_the_eight_live_worker_limit() {
+        assert!(parse_ffn_routes("127.0.0.1:201,127.0.0.1:201;local", 2, 2).is_err());
+        assert!(parse_ffn_routes(
+            "127.0.0.1:201,127.0.0.1:202;127.0.0.1:203,127.0.0.1:201",
+            2,
+            2
+        )
+        .is_err());
+        let routes = (0..4)
+            .map(|i| format!("127.0.0.1:{},127.0.0.1:{}", 201 + i * 2, 202 + i * 2))
+            .collect::<Vec<_>>();
+        // Six persistent remote ELFs plus the two head ELFs: exactly eight.
+        assert!(parse_ffn_routes(&routes[..3].join(";"), 3, 2).is_ok());
+        // Eight remote ELFs leave no room for the required head; reject before IO.
+        assert!(parse_ffn_routes(&routes.join(";"), 4, 2).is_err());
+        let mut many_local = vec!["local"; 31];
+        many_local[30] = "127.0.0.1:201,127.0.0.1:202";
+        assert!(parse_ffn_routes(&many_local.join(";"), 31, 2).is_ok());
     }
 
     #[test]

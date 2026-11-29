@@ -292,6 +292,42 @@ fn export_and_compile_never_overwrite_an_existing_output() {
 }
 
 #[test]
+fn fragment_scope_admission_is_explicit_and_never_stages_invalid_models() {
+    let files = Files::new();
+    let source = files.source();
+    let destination = files.path("fragment-output");
+    let target = files.path("fragment-build-cache");
+    let run = |scope: &[&str]| {
+        files
+            .command("compile-fragments", &source)
+            .arg("--output")
+            .arg(&destination)
+            .arg("--target")
+            .arg(&target)
+            .args(scope)
+            .output()
+            .unwrap()
+    };
+    // This existing fixture has a quantized tied output head. Both accepted
+    // scopes must retain the F32 restriction and reject before cargo or files.
+    let default_message = rejected(&run(&[]));
+    assert!(default_message.contains("F32"), "{default_message}");
+    assert_eq!(rejected(&run(&["--scope", "head"])), default_message);
+    let extended_message = rejected(&run(&["--scope", "head-ffn-down"]));
+    assert!(extended_message.contains("F32"), "{extended_message}");
+    for scope in ["", "ffn-down", "Head", "head-ffn-up", "all"] {
+        let message = rejected(&run(&["--scope", scope]));
+        assert!(message.contains("scope"), "{scope:?}: {message}");
+        assert!(!destination.exists());
+        assert!(!target.exists());
+    }
+    rejected(&run(&["--scope"]));
+    rejected(&run(&["--scope", "head", "--scope", "head-ffn-down"]));
+    assert!(!destination.exists());
+    assert!(!target.exists());
+}
+
+#[test]
 fn invalid_models_leave_no_output_artifact_or_success_json() {
     let files = Files::new();
     for (index, contents) in [

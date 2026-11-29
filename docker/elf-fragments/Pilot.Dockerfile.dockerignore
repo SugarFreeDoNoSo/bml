@@ -1,0 +1,22 @@
+# Closed source-only context: no broad directory re-inclusion.
+**
+!tools/
+!tools/validate_fragment_elf.py
+!tools/validate_fragment_tcp.py
+!tools/fragment_private_transport.py
+!tools/validate_fragment_private.py
+!tools/validate_ffn_fragment_private.py
+!docker/
+!docker/elf-fragments/
+!docker/elf-fragments/Pilot.Dockerfile
+!docker/elf-fragments/Pilot.Dockerfile.dockerignore
+**/*.gguf
+**/*.bmlres
+**/*.key
+**/*.pem
+**/*.crt
+**/.env
+**/credentials.json
+**/__pycache__
+**/target
+**/.git

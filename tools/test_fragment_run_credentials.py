@@ -75,6 +75,22 @@ class CredentialTests(unittest.TestCase):
             self.assertFalse(stat.S_ISLNK(mode))
             self.assertEqual(stat.S_IMODE(mode), 0o700 if path.is_dir() else 0o600)
 
+    def test_explicit_worker_counts_issue_exact_role_identities(self):
+        for workers in (1, 3):
+            with self.subTest(workers=workers):
+                output = self.root / f"workers-{workers}"
+                manifest = credentials.create(output, workers=workers)
+                self.assertEqual(set(manifest), set(self.manifest))
+                expected = {"driver", *(f"worker-{index}" for index in range(workers))}
+                self.assertEqual(set(manifest["roles"]), expected)
+                self.assertEqual({path.name for path in (output / "runtime").iterdir()}, expected)
+                credentials._check_private_tree(output)
+                for role, metadata in manifest["roles"].items():
+                    self.openssl("verify", "-CAfile", output / "issuer/ca.crt", "-purpose",
+                                 "sslclient" if role == "driver" else "sslserver",
+                                 "-verify_hostname", f"{role}.{manifest['run_id']}.bml.invalid",
+                                 output / metadata["files"]["certificate"])
+
     def test_der_hashes_and_distinct_public_keys_are_authentic(self):
         fingerprints = set()
         public_keys = set()
@@ -192,6 +208,34 @@ class CredentialTests(unittest.TestCase):
 
 
 class AdmissionTests(unittest.TestCase):
+    def test_worker_count_is_bounded_before_filesystem_or_openssl(self):
+        self.assertEqual(credentials.role_names(), credentials.ROLES)
+        self.assertEqual(credentials.role_names(8),
+                         ("driver", *(f"worker-{index}" for index in range(8))))
+        for workers in (0, 9, -1, True, 1.0, "2", None):
+            with self.subTest(workers=workers), \
+                    mock.patch.object(credentials, "_check_output_path") as inspect_path, \
+                    mock.patch.object(credentials.shutil, "which") as find_openssl, \
+                    mock.patch.object(credentials, "_run") as run_openssl:
+                with self.assertRaisesRegex(credentials.CredentialError, "worker count"):
+                    credentials.create(Path("never-inspected"), workers=workers)
+                inspect_path.assert_not_called()
+                find_openssl.assert_not_called()
+                run_openssl.assert_not_called()
+
+    def test_cli_worker_count_is_explicit_and_invalid_counts_do_not_issue(self):
+        output = Path("/unused-role-test")
+        with redirect_stdout(io.StringIO()), mock.patch.object(credentials, "create", return_value={}) as create:
+            self.assertEqual(credentials.main(["--output", str(output), "--workers", "8"]), 0)
+        create.assert_called_once_with(output, workers=8)
+        for count in ("0", "9", "-1", "1.0", "true"):
+            with self.subTest(count=count), redirect_stderr(io.StringIO()), \
+                    mock.patch.object(credentials, "create") as create:
+                with self.assertRaises(SystemExit) as caught:
+                    credentials.main(["--output", str(output), "--workers", count])
+                self.assertEqual(caught.exception.code, 2)
+                create.assert_not_called()
+
     def test_relative_parent_traversal_and_symlink_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

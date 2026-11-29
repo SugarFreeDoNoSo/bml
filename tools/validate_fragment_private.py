@@ -35,6 +35,13 @@ ROLE_NAMES = ("driver", "worker-0", "worker-1")
 TLS_NAMES = {"ca_certificate": "ca.crt", "certificate": "cert.crt", "private_key": "key.key"}
 
 
+def role_names(workers=2):
+    """Validate the expected role count before examining any credential paths."""
+    local.require(type(workers) is int and 1 <= workers <= 8,
+                  "credential worker count must be an integer from 1 to 8")
+    return ("driver", *(f"worker-{index}" for index in range(workers)))
+
+
 class Deadline:
     def __init__(self, seconds):
         local.require(type(seconds) is int and 1 <= seconds <= 360, "timeout must be 1..360 seconds")
@@ -66,7 +73,8 @@ def reject_symlink_parents(path):
         local.require(not component.is_symlink(), "input/output path contains a symlink")
 
 
-def verify_credentials(directory):
+def verify_credentials(directory, workers=2):
+    expected_roles = role_names(workers)
     directory = Path(directory).absolute()
     reject_symlink_parents(directory)
     manifest = local.read_json(directory / "manifest.json")
@@ -77,10 +85,10 @@ def verify_credentials(directory):
     run_id = manifest["run_id"]
     local.require(isinstance(run_id, str) and re.fullmatch(r"[0-9a-f]{32}", run_id), "invalid credential run ID")
     local.digest(manifest["ca_certificate_sha256"])
-    local.require(isinstance(manifest["roles"], dict) and set(manifest["roles"]) == set(ROLE_NAMES),
+    local.require(isinstance(manifest["roles"], dict) and set(manifest["roles"]) == set(expected_roles),
                   "credential roles missing or duplicated")
     paths, pins = {}, set()
-    for role in ROLE_NAMES:
+    for role in expected_roles:
         record = manifest["roles"][role]
         local.require(isinstance(record, dict) and set(record) == {"files", "certificate_sha256", "server_name"},
                       "invalid credential role fields")

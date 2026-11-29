@@ -2,7 +2,8 @@
 """Stream a reproducible synthetic F32 Llama GGUF, never trained model data.
 
 The 32/48/260 control and 288/768/32000 representative profile share the same
-one-layer, context-eight contract. Output rows and column halves deliberately
+context-eight contract; one to eight layers are optional. The default one-layer
+bytes remain unchanged. Output rows and column halves deliberately
 differ, so swapping fragment ranges cannot hide behind repeated head weights.
 Writes a new file only; its JSON identity/role manifest is emitted on stdout.
 """
@@ -53,21 +54,28 @@ class Tensor:
         return [self.columns] if self.role == "norm" else [self.columns, self.rows]
 
 
-def tensors(profile):
+def tensors(profile, blocks=1):
+    if type(blocks) is not int or not 1 <= blocks <= 8:
+        raise ValueError("block count must be in 1..8")
     width, ffn, vocab = profile.width, profile.feed_forward, profile.vocabulary
     result = [Tensor("token_embd.weight", width, vocab, "embedding"),
-              Tensor("output.weight", width, vocab, "head")]
-    result.extend(Tensor(name, width, 1, "norm") for name in (
-        "output_norm.weight", "blk.0.attn_norm.weight", "blk.0.ffn_norm.weight"))
-    result.extend(Tensor(name, columns, rows, "projection", salt)
-                  for name, columns, rows, salt in (
-                      ("blk.0.attn_q.weight", width, width, 1),
-                      ("blk.0.attn_k.weight", width, width, 3),
-                      ("blk.0.attn_v.weight", width, width, 5),
-                      ("blk.0.attn_output.weight", width, width, 7),
-                      ("blk.0.ffn_gate.weight", width, ffn, 9),
-                      ("blk.0.ffn_up.weight", width, ffn, 11),
-                      ("blk.0.ffn_down.weight", ffn, width, 13)))
+              Tensor("output.weight", width, vocab, "head"),
+              Tensor("output_norm.weight", width, 1, "norm")]
+    for layer in range(blocks):
+        prefix = f"blk.{layer}."
+        result.extend(Tensor(prefix + name, width, 1, "norm")
+                      for name in ("attn_norm.weight", "ffn_norm.weight"))
+        # The nonzero shift gives different dense rows in every supported layer.
+        # Layer zero keeps the original byte-for-byte fixture identity.
+        result.extend(Tensor(prefix + name, columns, rows, "projection", salt + 2 * layer)
+                      for name, columns, rows, salt in (
+                          ("attn_q.weight", width, width, 1),
+                          ("attn_k.weight", width, width, 3),
+                          ("attn_v.weight", width, width, 5),
+                          ("attn_output.weight", width, width, 7),
+                          ("ffn_gate.weight", width, ffn, 9),
+                          ("ffn_up.weight", width, ffn, 11),
+                          ("ffn_down.weight", ffn, width, 13)))
     return result
 
 
@@ -140,9 +148,9 @@ def align(value):
     return (value + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT
 
 
-def write_header(writer, profile, specs):
+def write_header(writer, profile, specs, blocks=1):
     integers = (
-        ("general.alignment", ALIGNMENT), ("llama.block_count", 1),
+        ("general.alignment", ALIGNMENT), ("llama.block_count", blocks),
         ("llama.attention.head_count", profile.heads),
         ("llama.attention.head_count_kv", profile.heads),
         ("llama.embedding_length", profile.width),
@@ -201,15 +209,15 @@ def write_header(writer, profile, specs):
     return offsets, end
 
 
-def planned_layout(profile_name, max_bytes=MAX_BYTES):
+def planned_layout(profile_name, max_bytes=MAX_BYTES, blocks=1):
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BYTES:
         raise ValueError("byte quota must be positive and at most 128 MiB")
     if profile_name not in PROFILES:
         raise ValueError("unknown synthetic profile")
     profile = PROFILES[profile_name]
-    specs = tensors(profile)
+    specs = tensors(profile, blocks)
     counter = Writer(limit=max_bytes)
-    offsets, payload = write_header(counter, profile, specs)
+    offsets, payload = write_header(counter, profile, specs, blocks)
     total = counter.count + payload
     if total > max_bytes:
         raise ValueError("synthetic GGUF exceeds byte quota")
@@ -231,15 +239,15 @@ def write_payload(writer, tensor):
     return digest.hexdigest()
 
 
-def generate(output, profile_name, max_bytes=MAX_BYTES):
-    profile, specs, offsets, data_start, total = planned_layout(profile_name, max_bytes)
+def generate(output, profile_name, max_bytes=MAX_BYTES, blocks=1):
+    profile, specs, offsets, data_start, total = planned_layout(profile_name, max_bytes, blocks)
     output = Path(output)
     # Exclusive creation rejects existing files, directories and symlinks.
     with output.open("xb") as file:
         owned = os.fstat(file.fileno())
         try:
             writer = Writer(file, max_bytes)
-            actual_offsets, _ = write_header(writer, profile, specs)
+            actual_offsets, _ = write_header(writer, profile, specs, blocks)
             if writer.count != data_start or actual_offsets != offsets:
                 raise ValueError("GGUF header differs from preflight")
             roles = []
@@ -263,7 +271,7 @@ def generate(output, profile_name, max_bytes=MAX_BYTES):
                 pass
             raise
     return {"schema": "bml-elf-fragment-fixture-v1", "synthetic": True,
-            "trained_model": False, "profile": profile_name,
+            "trained_model": False, "profile": profile_name, "block_count": blocks,
             "gguf_version": 3, "architecture": "llama", "context_length": 8,
             "embedding_length": profile.width, "feed_forward_length": profile.feed_forward,
             "vocabulary": profile.vocabulary, "head_count": profile.heads,
@@ -276,9 +284,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new GGUF path")
     parser.add_argument("--profile", choices=PROFILES, required=True)
+    parser.add_argument("--blocks", type=int, choices=range(1, 9), default=1)
     args = parser.parse_args(argv)
     try:
-        result = generate(args.output, args.profile)
+        result = generate(args.output, args.profile, blocks=args.blocks)
     except (OSError, ValueError) as error:
         print(f"synthetic fixture: {error}", file=sys.stderr)
         return 1

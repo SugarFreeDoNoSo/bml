@@ -880,3 +880,10 @@ Then it rejects the request before expensive generation
     When diagnostic inputs are checked and two native fixture positions are observed
     Then text, token and context mismatches reject while observed logits preserve native bits and all role counters agree
     And an actual activation beyond a valid declared bound rejects without committing the KV position
+
+  @C117
+  Scenario: Native FFN-down fragments preserve layer arithmetic and causal state
+    Given layer-specific F32 down matrices and an explicit head-ffn-down compilation scope
+    When every ordered layer delegates its down projection by complete output-row ranges
+    Then prefill and decode logits preserve every F32 bit and completed causal prefixes remain unchanged
+    And invalid shape, numeric result, layer order or scope rejects without a silent local projection or committed token

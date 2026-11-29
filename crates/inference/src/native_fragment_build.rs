@@ -1,4 +1,4 @@
-//! Offline native ELF generation for a bounded output-head row partition.
+//! Offline native ELF generation for bounded output-head and optional FFN-down rows.
 //!
 //! Each worker embeds only its own F32 rows. The coordinator deliberately keeps
 //! the complete normalized model, including a duplicate of the output head.
@@ -206,6 +206,25 @@ fn checked_status(command: &mut Command, phase: &str) -> Result<()> {
 /// Builds are offline with the pinned toolchain and generic AMD64 without FMA.
 /// Failed staging is retained and never reported as a successful artifact set.
 pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize) -> Result<Value> {
+    compile_with_scope(reader, output, target, workers, "head")
+}
+
+/// Explicitly select `head` (the compatible default) or `head-ffn-down`.
+/// The latter embeds row ranges for every layer's down projection as well as
+/// the head. Aggregate selected weights/work retain the existing single-head
+/// limits, with at most 32 projection groups and eight live child processes.
+/// Runtime group lifetimes are sequential; this is not a throughput claim.
+pub fn compile_with_scope(
+    reader: &GgufReader,
+    output: &Path,
+    target: &Path,
+    workers: usize,
+    scope: &str,
+) -> Result<Value> {
+    if !matches!(scope, "head" | "head-ffn-down") {
+        return Err(Error("fragment scope must be head or head-ffn-down".into()));
+    }
+    let include_ffn = scope == "head-ffn-down";
     if !cfg!(all(
         target_os = "linux",
         target_arch = "x86_64",
@@ -244,37 +263,97 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
     if tensor.data.len() != aggregate_weight_bytes {
         return Err(Error("head byte count differs from dimensions".into()));
     }
-    let ranges = partition(rows, workers)?;
-    let row_bytes = columns
-        .checked_mul(4)
-        .ok_or_else(|| Error("head row bytes overflow".into()))?;
+    struct BuildFragment<'a> {
+        binary: String,
+        directory: Option<usize>,
+        file_name: String,
+        descriptor: Descriptor,
+        payload: &'a [u8],
+    }
     let source_sha256 = sha256(reader.bytes());
+    let mut selected = vec![(None, tensor)];
+    if include_ffn {
+        if model.config().block_count >= crate::native_fragments::MAX_PROJECTION_GROUPS {
+            return Err(Error(
+                "head and FFN-down groups exceed the 32-group limit".into(),
+            ));
+        }
+        for layer in 0..model.config().block_count {
+            selected.push((Some(layer), model.feed_forward_down_tensor(layer)?));
+        }
+    }
+    let mut selected_macs = 0usize;
+    let mut selected_bytes = 0usize;
     let mut fragments = Vec::new();
-    for (index, range) in ranges.into_iter().enumerate() {
-        let start = range
-            .start
-            .checked_mul(row_bytes)
-            .ok_or_else(|| Error("head offset overflow".into()))?;
-        let end = range
-            .end
-            .checked_mul(row_bytes)
-            .ok_or_else(|| Error("head offset overflow".into()))?;
-        let payload = tensor
-            .data
-            .get(start..end)
-            .ok_or_else(|| Error("head rows outside tensor bytes".into()))?;
-        let descriptor = Descriptor {
-            version: 1,
-            source_sha256: source_sha256.clone(),
-            tensor_name: tensor.name.clone(),
-            row_start: range.start,
-            row_end: range.end,
-            total_rows: rows,
-            cols: columns,
-            weights_sha256: sha256(payload),
-        };
-        descriptor.validate(payload)?;
-        fragments.push((format!("fragment_{index}"), descriptor, payload));
+    for (layer, tensor) in selected {
+        if tensor.dtype != GgufDataType::F32 || tensor.dims.len() != 2 {
+            return Err(Error(
+                "fragment AOT requires F32 selected projection tensors".into(),
+            ));
+        }
+        let cols = usize::try_from(tensor.dims[0])
+            .map_err(|_| Error("projection width overflow".into()))?;
+        let rows =
+            usize::try_from(tensor.dims[1]).map_err(|_| Error("projection row overflow".into()))?;
+        let macs = rows
+            .checked_mul(cols)
+            .ok_or_else(|| Error("projection work overflow".into()))?;
+        selected_macs = selected_macs
+            .checked_add(macs)
+            .filter(|&n| n <= crate::native_fragment_protocol::MAX_MACS)
+            .ok_or_else(|| Error("selected projections exceed aggregate work limit".into()))?;
+        selected_bytes = selected_bytes
+            .checked_add(
+                macs.checked_mul(4)
+                    .ok_or_else(|| Error("projection bytes overflow".into()))?,
+            )
+            .filter(|&n| n <= crate::native_fragment_protocol::MAX_WEIGHT_BYTES)
+            .ok_or_else(|| {
+                Error("selected projections exceed aggregate fragment weight limit".into())
+            })?;
+        if tensor.data.len() != macs * 4 {
+            return Err(Error(
+                "projection byte count differs from dimensions".into(),
+            ));
+        }
+        let row_bytes = cols
+            .checked_mul(4)
+            .ok_or_else(|| Error("projection row bytes overflow".into()))?;
+        for (index, range) in partition(rows, workers)?.into_iter().enumerate() {
+            let start = range
+                .start
+                .checked_mul(row_bytes)
+                .ok_or_else(|| Error("projection offset overflow".into()))?;
+            let end = range
+                .end
+                .checked_mul(row_bytes)
+                .ok_or_else(|| Error("projection offset overflow".into()))?;
+            let payload = tensor
+                .data
+                .get(start..end)
+                .ok_or_else(|| Error("projection rows outside tensor bytes".into()))?;
+            let descriptor = Descriptor {
+                version: 1,
+                source_sha256: source_sha256.clone(),
+                tensor_name: tensor.name.clone(),
+                row_start: range.start,
+                row_end: range.end,
+                total_rows: rows,
+                cols,
+                weights_sha256: sha256(payload),
+            };
+            descriptor.validate(payload)?;
+            fragments.push(BuildFragment {
+                binary: layer.map_or_else(
+                    || format!("fragment_{index}"),
+                    |layer| format!("ffn_down_{layer}_fragment_{index}"),
+                ),
+                directory: layer,
+                file_name: format!("fragment_{index}"),
+                descriptor,
+                payload,
+            });
+        }
     }
     let library = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = library
@@ -323,9 +402,13 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
         &fs::read(workspace.join("rust-toolchain.toml"))?,
     )?;
     let mut generated_sources = BTreeMap::new();
-    for (name, descriptor, payload) in &fragments {
-        write_new(&build.join("weights").join(format!("{name}.f32")), payload)?;
-        let descriptor_json = serde_json::to_string(descriptor)?;
+    for fragment in &fragments {
+        let name = &fragment.binary;
+        write_new(
+            &build.join("weights").join(format!("{name}.f32")),
+            fragment.payload,
+        )?;
+        let descriptor_json = serde_json::to_string(&fragment.descriptor)?;
         let source = format!(
             "fn main() {{ bml_inference::native_fragments::fragment_elf_main({descriptor_json:?}, include_bytes!(\"../../weights/{name}.f32\")); }}\n"
         );
@@ -354,20 +437,61 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
         "--target",
         TARGET,
     ]);
-    for (name, _, _) in &fragments {
-        worker_build.args(["--bin", name]);
+    for fragment in &fragments {
+        worker_build.args(["--bin", &fragment.binary]);
     }
     checked_status(&mut worker_build, "worker compilation")?;
     let launchers = isolated_target.join(TARGET).join("release");
     let mut executables = Vec::new();
     let mut artifact_report = Vec::new();
-    for (name, descriptor, payload) in &fragments {
-        let destination = run.join(name);
-        copy_executable_new(&launchers.join(name), &destination)?;
+    let mut ffn_executables = vec![
+        Vec::new();
+        if include_ffn {
+            model.config().block_count
+        } else {
+            0
+        }
+    ];
+    let mut ffn_artifacts = ffn_executables.clone();
+    for fragment in &fragments {
+        let directory = match fragment.directory {
+            Some(layer) => {
+                let path = run.join(format!("ffn_down_{layer}"));
+                if !path.exists() {
+                    fs::create_dir(&path)?;
+                }
+                path
+            }
+            None => run.clone(),
+        };
+        let name = &fragment.file_name;
+        let destination = directory.join(name);
+        copy_executable_new(&launchers.join(&fragment.binary), &destination)?;
         let digest = file_hash(&destination)?;
-        executables.push(json!({"file_name":name,"sha256":digest,"descriptor":descriptor}));
-        artifact_report.push(json!({"file_name":name,"sha256":digest,"bytes":destination.metadata()?.len(),"weight_bytes":payload.len(),"descriptor":descriptor}));
+        let executable = json!({"file_name":name,"sha256":digest,"descriptor":fragment.descriptor});
+        let artifact = json!({"file_name":name,"sha256":digest,"bytes":destination.metadata()?.len(),"weight_bytes":fragment.payload.len(),"descriptor":fragment.descriptor});
+        if let Some(layer) = fragment.directory {
+            ffn_executables[layer].push(executable);
+            ffn_artifacts[layer].push(artifact);
+        } else {
+            executables.push(executable);
+            artifact_report.push(artifact);
+        }
     }
+    let ffn_executables = ffn_executables
+        .into_iter()
+        .enumerate()
+        .map(|(layer, fragments)| json!({"layer":layer,"fragments":fragments}))
+        .collect::<Vec<_>>();
+    let ffn_artifacts = ffn_artifacts
+        .into_iter()
+        .enumerate()
+        .map(|(layer, fragments)| {
+            json!({"layer":layer,"directory":format!("ffn_down_{layer}"),
+            "rows":model.config().embedding_length,"cols":model.config().feed_forward_length,
+            "fragments":fragments})
+        })
+        .collect::<Vec<_>>();
     let resource_path = build.join("model.bmlres");
     let mut resource = OpenOptions::new()
         .write(true)
@@ -383,9 +507,12 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
         .collect::<Vec<_>>()
         .join(",\n");
     let executables_json = serde_json::to_string(&executables)?;
-    let coordinator_source = format!(
-        "use bml_inference::model::Operation;\nfn main() {{ bml_inference::driver::fragmented_embedded_main({resource_sha256:?}, &[{plan}], {executables_json:?}); }}\n"
-    );
+    let coordinator_source = if include_ffn {
+        let ffn_json = serde_json::to_string(&ffn_executables)?;
+        format!("use bml_inference::model::Operation;\nfn main() {{ bml_inference::driver::fragmented_layers_embedded_main({resource_sha256:?}, &[{plan}], {executables_json:?}, {ffn_json:?}); }}\n")
+    } else {
+        format!("use bml_inference::model::Operation;\nfn main() {{ bml_inference::driver::fragmented_embedded_main({resource_sha256:?}, &[{plan}], {executables_json:?}); }}\n")
+    };
     write_new(
         &build.join("src/bin/coordinator.rs"),
         coordinator_source.as_bytes(),
@@ -417,7 +544,8 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
         ));
     }
     let report = json!({
-        "format":"bml-native-head-fragments-v1",
+        "format":if include_ffn { "bml-native-head-ffn-fragments-v1" } else { "bml-native-head-fragments-v1" },
+        "scope":scope,
         "target":TARGET,
         "cpu":"x86-64",
         "rustc_version":rustc_version,
@@ -428,9 +556,15 @@ pub fn compile(reader: &GgufReader, output: &Path, target: &Path, workers: usize
         "resource_sha256":resource_sha256,
         "resource_bytes":resource_path.metadata()?.len(),
         "head_rows":rows,"head_cols":columns,"workers":workers,
+        "block_count":model.config().block_count,
+        "feed_forward_length":model.config().feed_forward_length,
         "aggregate_head_macs_per_projection":aggregate_macs,
-        "aggregate_fragment_weight_bytes":aggregate_weight_bytes,
+        "aggregate_fragment_weight_bytes":selected_bytes,
+        "aggregate_macs_per_forward":selected_macs,
+        "max_live_worker_processes":workers,
+        "worker_lifecycle":if include_ffn { "one sequential group per projection; respawn per layer and token" } else { "persistent head group" },
         "fragments":artifact_report,
+        "ffn_down":ffn_artifacts,
         "coordinator":{"file_name":"coordinator","sha256":file_hash(&coordinator)?,"bytes":coordinator.metadata()?.len()},
         "coordinator_retains_full_model_including_head":true,
         "generated_source_sha256":generated_sources,

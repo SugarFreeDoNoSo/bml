@@ -17,7 +17,7 @@ const USAGE: &str =
     "bml-model <inspect|run|export|compile|compile-fragments> --model FILE [options]\n\
 run: --prompt TEXT | --tokens ID,ID  --predict N --context N --logits\n\
 export/compile: --output FILE (must not exist)\n\
-compile-fragments: --output NEW_DIRECTORY --target BUILD_DIRECTORY --workers 1..8\n\
+compile-fragments: --output NEW_DIRECTORY --target BUILD_DIRECTORY --workers 1..8 [--scope head|head-ffn-down]\n\
 compile: requires this BML source distribution and the pinned Rust toolchain;\n\
 the resulting Linux x86_64 executable requires neither at runtime.";
 
@@ -276,18 +276,22 @@ pub fn main_cli() -> Result<()> {
             "--logits",
         ],
         "export" | "compile" => &["--model", "--output"],
-        "compile-fragments" => &["--model", "--output", "--target", "--workers"],
+        "compile-fragments" => &["--model", "--output", "--target", "--workers", "--scope"],
         _ => return Err(Error(format!("unknown command: {command}\n{USAGE}"))),
     };
     let args = Arguments::parse(args, allowed)?;
     let path = Path::new(args.required("--model")?);
     if command == "compile-fragments" {
         let reader = GgufReader::open(path)?;
-        return print_json(&crate::native_fragment_build::compile(
+        return print_json(&crate::native_fragment_build::compile_with_scope(
             &reader,
             Path::new(args.required("--output")?),
             Path::new(args.required("--target")?),
             args.number("--workers", 2)?,
+            args.values
+                .get("--scope")
+                .map(String::as_str)
+                .unwrap_or("head"),
         )?);
     }
     if command == "export" || command == "compile" {
@@ -379,6 +383,47 @@ pub fn run_embedded_with_arguments(
 /// The default spawns only compiled, hash-bound sibling head-fragment executables.
 /// `tcp-test` instead connects to separately launched workers on literal loopback.
 pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragments_json: &str) {
+    fragmented_main(resource_sha256, plan, fragments_json, None)
+}
+
+/// Generated entry point for the explicit head plus every-layer FFN-down plan.
+/// Local pipes are the default. Explicit `ffn-tcp-test` connects selected FFN
+/// groups to loopback bridge processes; authentication belongs to their supervisor.
+/// Local groups start and drop sequentially; selected remote groups persist
+/// under the aggregate eight-ELF bound. Each ELF embeds only its own row range.
+pub fn fragmented_layers_embedded_main(
+    resource_sha256: &str,
+    plan: &[Operation],
+    fragments_json: &str,
+    ffn_json: &str,
+) {
+    fragmented_main(resource_sha256, plan, fragments_json, Some(ffn_json))
+}
+
+fn ffn_route_option<'a>(
+    mode: &str,
+    extended: bool,
+    args: &'a Arguments,
+) -> Result<Option<&'a str>> {
+    match (mode, args.values.get("--ffn-endpoints")) {
+        ("ffn-tcp-test", _) if !extended => {
+            Err(Error("FFN routes require a head-ffn-down artifact".into()))
+        }
+        ("ffn-tcp-test", Some(text)) => Ok(Some(text)),
+        ("ffn-tcp-test", None) => Err(Error("ffn-tcp-test requires --ffn-endpoints".into())),
+        (_, Some(_)) => Err(Error(
+            "--ffn-endpoints requires explicit --mode ffn-tcp-test".into(),
+        )),
+        (_, None) => Ok(None),
+    }
+}
+
+fn fragmented_main(
+    resource_sha256: &str,
+    plan: &[Operation],
+    fragments_json: &str,
+    ffn_json: Option<&str>,
+) {
     let result = (|| {
         let args = Arguments::parse(
             process_arguments()?,
@@ -390,6 +435,7 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
                 "--logits",
                 "--mode",
                 "--fragment-endpoints",
+                "--ffn-endpoints",
             ],
         )?;
         let mode = args
@@ -397,9 +443,18 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
             .get("--mode")
             .cloned()
             .unwrap_or_else(|| "fragments".into());
-        if !matches!(mode.as_str(), "monolithic" | "fragments" | "tcp-test") {
+        if !matches!(
+            mode.as_str(),
+            "monolithic" | "fragments" | "tcp-test" | "ffn-tcp-test"
+        ) {
             return Err(Error("invalid fragment execution mode".into()));
         }
+        if ffn_json.is_some() && mode == "tcp-test" {
+            return Err(Error(
+                "head-ffn-down uses --mode ffn-tcp-test for explicit FFN routes".into(),
+            ));
+        }
+        let route_text = ffn_route_option(&mode, ffn_json.is_some(), &args)?.map(str::to_owned);
         let endpoints = match (mode.as_str(), args.values.get("--fragment-endpoints")) {
             ("tcp-test", Some(addresses)) => {
                 let values = addresses.split(',').collect::<Vec<_>>();
@@ -476,16 +531,39 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
                     .ok_or_else(|| Error("fragment row extent outside head".into()))?,
             )?;
         }
+        let ffn_groups: Vec<crate::native_fragments::FeedForwardFragments> = match ffn_json {
+            Some(json) => serde_json::from_str(json)?,
+            None => Vec::new(),
+        };
+        if ffn_json.is_some() {
+            crate::native_fragments::validate_group_plan(
+                &fragments,
+                &ffn_groups,
+                model.config().block_count,
+            )?;
+            for (index, group) in ffn_groups.iter().enumerate() {
+                crate::native_fragments::bind_tensor(
+                    &group.fragments,
+                    model.feed_forward_down_tensor(index)?,
+                    &artifact.manifest().source_sha256,
+                )?;
+            }
+        }
+        let routes = if let Some(text) = route_text {
+            crate::native_fragments::parse_ffn_routes(&text, ffn_groups.len(), fragments.len())?
+        } else {
+            vec![crate::native_fragments::FfnRoute::Local; ffn_groups.len()]
+        };
         // Validate all request/diagnostic/KV quotas and allocate the local
         // session before consuming single-use TCP worker connections.
-        let prepared = if mode == "tcp-test" {
+        let prepared = if matches!(mode.as_str(), "tcp-test" | "ffn-tcp-test") {
             let prepared = prepare_run(&model, &args)?;
             if prepared
                 .prompt_tokens
                 .iter()
                 .any(|&token| token as usize >= model.config().vocab_size)
             {
-                return Err(Error("tcp-test prompt token is outside vocabulary".into()));
+                return Err(Error(format!("{mode} prompt token is outside vocabulary")));
             }
             Some(prepared)
         } else {
@@ -495,7 +573,32 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
         let directory = exe
             .parent()
             .ok_or_else(|| Error("coordinator directory unavailable".into()))?;
-        let mut group = if mode == "fragments" {
+        if matches!(mode.as_str(), "fragments" | "ffn-tcp-test") && ffn_json.is_some() {
+            // Admit the entire executable set before generation or any child.
+            // Nested directories are fixed by index and must not be symlinks.
+            for fragment in &fragments {
+                crate::native_fragments::verify_elf(
+                    &directory.join(&fragment.file_name),
+                    &fragment.sha256,
+                )?;
+            }
+            for ffn in &ffn_groups {
+                if matches!(
+                    routes[ffn.layer],
+                    crate::native_fragments::FfnRoute::Loopback(_)
+                ) {
+                    continue; // Remote artifacts must not require a local executable copy.
+                }
+                let path = crate::native_fragments::group_directory(directory, ffn.layer)?;
+                for fragment in &ffn.fragments {
+                    crate::native_fragments::verify_elf(
+                        &path.join(&fragment.file_name),
+                        &fragment.sha256,
+                    )?;
+                }
+            }
+        }
+        let mut group = if mode == "fragments" && ffn_json.is_none() {
             Some(crate::native_fragments::ProjectionGroup::spawn(
                 directory, &fragments,
             )?)
@@ -509,20 +612,85 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
         } else {
             None
         };
+        // All route/model/request/local-ELF checks above precede any connection.
+        // Each remote group persists across tokens; one failure drops the run.
+        let mut remote_ffn = routes
+            .iter()
+            .zip(&ffn_groups)
+            .map(|(route, spec)| match route {
+                crate::native_fragments::FfnRoute::Local => Ok(None),
+                crate::native_fragments::FfnRoute::Loopback(addresses) => {
+                    crate::native_fragment_tcp::TcpProjectionGroup::connect(
+                        addresses,
+                        &spec.fragments,
+                    )
+                    .map(Some)
+                }
+            })
+            .collect::<Result<Vec<_>>>()?;
         let mut all_logits_bits: Vec<Vec<u32>> = Vec::new();
         let mut forwarded_token_ids = Vec::new();
+        let mut ffn_down_calls = vec![0usize; ffn_groups.len()];
+        let mut ffn_down_worker_requests = vec![0usize; ffn_groups.len()];
+        let mut ffn_down_remote_calls = vec![0usize; ffn_groups.len()];
+        let mut ffn_down_local_calls = vec![0usize; ffn_groups.len()];
+        let mut head_calls = 0usize;
+        let mut head_worker_requests = 0usize;
         let mut forward = |session: &mut Session<'_>, token| {
             let mut step = session.begin_token(token)?;
             for layer in 0..model.config().block_count {
-                step = step.layer(layer)?;
+                if matches!(mode.as_str(), "fragments" | "ffn-tcp-test") && ffn_json.is_some() {
+                    step = step.layer_with_down_projection(layer, |input| {
+                        let spec = &ffn_groups[layer];
+                        let values = if let Some(workers) = remote_ffn[layer].as_mut() {
+                            let values = workers.project(input)?;
+                            ffn_down_remote_calls[layer] += 1;
+                            values
+                        } else {
+                            let path = crate::native_fragments::group_directory(directory, layer)?;
+                            let mut workers = crate::native_fragments::ProjectionGroup::spawn(
+                                &path,
+                                &spec.fragments,
+                            )?;
+                            let values = workers.project(input)?;
+                            ffn_down_local_calls[layer] += 1;
+                            values
+                        };
+                        ffn_down_calls[layer] += 1;
+                        ffn_down_worker_requests[layer] += spec.fragments.len();
+                        Ok(values)
+                    })?;
+                } else {
+                    step = step.layer(layer)?;
+                }
             }
-            let logits = if let Some(group) = group.as_mut() {
-                step.finish_with_output_projection(|input| group.project(input))?
-            } else if let Some(group) = tcp_group.as_mut() {
-                step.finish_with_output_projection(|input| group.project(input))?
-            } else {
-                step.finish()?
-            };
+            let logits =
+                if matches!(mode.as_str(), "fragments" | "ffn-tcp-test") && ffn_json.is_some() {
+                    step.finish_with_output_projection(|input| {
+                        let mut workers =
+                            crate::native_fragments::ProjectionGroup::spawn(directory, &fragments)?;
+                        let values = workers.project(input)?;
+                        head_calls += 1;
+                        head_worker_requests += fragments.len();
+                        Ok(values)
+                    })?
+                } else if let Some(group) = group.as_mut() {
+                    step.finish_with_output_projection(|input| {
+                        let values = group.project(input)?;
+                        head_calls += 1;
+                        head_worker_requests += fragments.len();
+                        Ok(values)
+                    })?
+                } else if let Some(group) = tcp_group.as_mut() {
+                    step.finish_with_output_projection(|input| {
+                        let values = group.project(input)?;
+                        head_calls += 1;
+                        head_worker_requests += fragments.len();
+                        Ok(values)
+                    })?
+                } else {
+                    step.finish()?
+                };
             all_logits_bits.push(logits.iter().map(|v| v.to_bits()).collect());
             forwarded_token_ids.push(token);
             Ok(logits)
@@ -535,7 +703,12 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
         // Release sockets on success before the independently launched workers
         // wait for their next request; no external process is killed here.
         drop(tcp_group);
-        let scope = if mode == "tcp-test" {
+        drop(remote_ffn);
+        let scope = if mode == "ffn-tcp-test" {
+            "native-head-ffn-down-rows-v1; explicit local/loopback FFN routes; external mTLS bridge required for private transport; full coordinator resources retained"
+        } else if ffn_json.is_some() {
+            "native-head-ffn-down-rows-v1; sequential local process groups; full coordinator resources retained"
+        } else if mode == "tcp-test" {
             "native-output-head-rows-v1; loopback-only TCP test; descriptor integrity, not peer authentication; full coordinator resources retained"
         } else {
             "native-output-head-rows-v1; local-processes; full coordinator resources retained"
@@ -543,7 +716,14 @@ pub fn fragmented_embedded_main(resource_sha256: &str, plan: &[Operation], fragm
         print_json(
             &serde_json::json!({"mode":mode,"run":run,"all_logits_bits":all_logits_bits,
             "forwarded_token_ids":forwarded_token_ids,"source_sha256":artifact.manifest().source_sha256,
-            "fragment_executables":fragments,"scope":scope}),
+            "fragment_executables":fragments,"ffn_down_executables":ffn_groups,
+            "ffn_down_calls":ffn_down_calls,"ffn_down_worker_requests":ffn_down_worker_requests,
+            "ffn_down_remote_calls":ffn_down_remote_calls,"ffn_down_local_calls":ffn_down_local_calls,
+            "ffn_down_routes":routes.iter().map(|route| match route {
+                crate::native_fragments::FfnRoute::Local => "local",
+                crate::native_fragments::FfnRoute::Loopback(_) => "loopback-proxy",
+            }).collect::<Vec<_>>(),
+            "head_calls":head_calls,"head_worker_requests":head_worker_requests,"scope":scope}),
         )
     })();
     if let Err(error) = result {
@@ -680,4 +860,29 @@ fn compile(reader: &GgufReader, output: &Path) -> Result<()> {
         "generated_lock_sha256": file_hash(&build.join("Cargo.lock"))?,
         "build_directory": build,
     }))
+}
+
+#[cfg(test)]
+mod fragment_route_tests {
+    use super::*;
+
+    #[test]
+    fn ffn_route_argument_requires_the_explicit_extended_mode() {
+        let mut args = Arguments::default();
+        for mode in ["fragments", "monolithic", "tcp-test"] {
+            assert_eq!(ffn_route_option(mode, true, &args).unwrap(), None);
+        }
+        assert!(ffn_route_option("ffn-tcp-test", true, &args).is_err());
+        args.values
+            .insert("--ffn-endpoints".into(), "local;127.0.0.1:201".into());
+        assert_eq!(
+            ffn_route_option("ffn-tcp-test", true, &args).unwrap(),
+            Some("local;127.0.0.1:201")
+        );
+        assert!(ffn_route_option("ffn-tcp-test", false, &args).is_err());
+        for mode in ["fragments", "monolithic", "tcp-test"] {
+            assert!(ffn_route_option(mode, true, &args).is_err());
+            assert!(ffn_route_option(mode, false, &args).is_err());
+        }
+    }
 }

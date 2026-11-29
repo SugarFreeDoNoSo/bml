@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded validation of trusted, generated native head-fragment ELF bundles.
+"""Bounded validation of trusted, generated native head/FFN-fragment ELF bundles.
 
 This checks local process composition, not two hosts, Lambda, a symbolic DAG,
 or filesystem isolation. The Docker recipe separately removes model/source
@@ -88,26 +88,13 @@ def elf_identity(path, expected_hash, expected_bytes=None):
     return {"sha256": expected_hash, "bytes": size, "machine": "AMD64"}
 
 
-def verify_bundle(bundle, report_hash):
-    bundle = Path(bundle)
-    report = read_json(bundle / "build-report.json", report_hash)
-    require(isinstance(report, dict), "build report must be an object")
-    require(not bundle.is_symlink() and not (bundle / "run").is_symlink(), "bundle directories must not be symlinks")
-    require(report.get("format") == "bml-native-head-fragments-v1", "unsupported bundle format")
-    require(report.get("target") == "x86_64-unknown-linux-gnu" and report.get("cpu") == "x86-64",
-            "unsupported target or CPU profile")
-    source = digest(report.get("source_sha256"))
-    require(report.get("normalized_source_sha256") == source, "normalized source identity mismatch")
-    rows = integer(report.get("head_rows"), 1, 32768, "head rows")
-    cols = integer(report.get("head_cols"), 1, 4096, "head columns")
-    count = integer(report.get("workers"), 1, 8, "worker count")
-    fragments = report.get("fragments")
+def verify_group(bundle, directory, fragments, source, rows, cols, count, allowed_tensors):
     require(isinstance(fragments, list) and len(fragments) == count, "worker count mismatch")
-    coordinator = report.get("coordinator", {})
-    require(isinstance(coordinator, dict), "invalid coordinator record")
-    require(coordinator.get("file_name") == "coordinator", "invalid coordinator filename")
-    artifacts = {"coordinator": elf_identity(bundle / "run/coordinator", coordinator.get("sha256"),
-                                            coordinator.get("bytes"))}
+    group_path = bundle / "run" / directory
+    require(group_path.is_dir() and not group_path.is_symlink(), "fragment group directory invalid")
+    require(rows * cols <= 32 * 1024 * 1024 and rows * cols * 4 <= 64 * 1024 * 1024,
+            "aggregate projection weight/work budget exceeded")
+    artifacts = {}
     next_row = 0
     tensor_name = None
     for index, fragment in enumerate(fragments):
@@ -125,17 +112,67 @@ def verify_bundle(bundle, report_hash):
         end = integer(d.get("row_end"), 1, rows, "row end")
         require(start == next_row and end > start, "fragment gap, overlap or empty range")
         name_in_model = d.get("tensor_name")
-        require(name_in_model in ("output.weight", "token_embd.weight"), "unsupported head tensor")
+        require(name_in_model in allowed_tensors, "unexpected projection tensor")
         tensor_name = name_in_model if tensor_name is None else tensor_name
-        require(name_in_model == tensor_name, "mixed head tensors")
+        require(name_in_model == tensor_name, "mixed projection tensors")
         weight_bytes = (end - start) * cols * 4
-        require(weight_bytes <= 64 * 1024 * 1024 and (end - start) * cols <= 32 * 1024 * 1024,
-                "fragment weight/work budget exceeded")
-        require(fragment.get("weight_bytes") == weight_bytes, "fragment weight byte mismatch")
+        require(type(fragment.get("weight_bytes")) is int and fragment.get("weight_bytes") == weight_bytes,
+                "fragment weight byte mismatch")
         digest(d.get("weights_sha256"))
-        artifacts[name] = elf_identity(bundle / "run" / name, fragment.get("sha256"), fragment.get("bytes"))
+        relative = str(Path(directory) / name)
+        artifacts[relative] = elf_identity(group_path / name, fragment.get("sha256"), fragment.get("bytes"))
         next_row = end
     require(next_row == rows, "fragment coverage incomplete")
+    return artifacts
+
+
+def verify_bundle(bundle, report_hash):
+    bundle = Path(bundle)
+    report = read_json(bundle / "build-report.json", report_hash)
+    require(isinstance(report, dict), "build report must be an object")
+    require(not bundle.is_symlink() and not (bundle / "run").is_symlink(), "bundle directories must not be symlinks")
+    format_name = report.get("format")
+    require(format_name in ("bml-native-head-fragments-v1", "bml-native-head-ffn-fragments-v1"),
+            "unsupported bundle format")
+    require(report.get("target") == "x86_64-unknown-linux-gnu" and report.get("cpu") == "x86-64",
+            "unsupported target or CPU profile")
+    source = digest(report.get("source_sha256"))
+    require(report.get("normalized_source_sha256") == source, "normalized source identity mismatch")
+    rows = integer(report.get("head_rows"), 1, 32768, "head rows")
+    cols = integer(report.get("head_cols"), 1, 4096, "head columns")
+    count = integer(report.get("workers"), 1, 8, "worker count")
+    coordinator = report.get("coordinator", {})
+    require(isinstance(coordinator, dict), "invalid coordinator record")
+    require(coordinator.get("file_name") == "coordinator", "invalid coordinator filename")
+    artifacts = {"coordinator": elf_identity(bundle / "run/coordinator", coordinator.get("sha256"),
+                                            coordinator.get("bytes"))}
+    artifacts.update(verify_group(bundle, "", report.get("fragments"), source, rows, cols, count,
+                                  ("output.weight", "token_embd.weight")))
+    if format_name == "bml-native-head-fragments-v1":
+        require(not report.get("ffn_down"), "head-only report includes FFN groups")
+        return report, artifacts
+    require(report.get("scope") == "head-ffn-down", "FFN scope mismatch")
+    blocks = integer(report.get("block_count"), 1, 31, "block count")
+    ffn_cols = integer(report.get("feed_forward_length"), 1, 4096, "FFN columns")
+    groups = report.get("ffn_down")
+    require(isinstance(groups, list) and len(groups) == blocks, "FFN layer coverage incomplete")
+    aggregate_macs = rows * cols + blocks * cols * ffn_cols
+    require(aggregate_macs <= 32 * 1024 * 1024 and aggregate_macs * 4 <= 64 * 1024 * 1024,
+            "aggregate fragment weight/work budget exceeded")
+    for name, expected in (("aggregate_macs_per_forward", aggregate_macs),
+                           ("aggregate_fragment_weight_bytes", aggregate_macs * 4),
+                           ("aggregate_head_macs_per_projection", rows * cols)):
+        require(type(report.get(name)) is int and report.get(name) == expected, f"{name} mismatch")
+    for layer, group in enumerate(groups):
+        require(isinstance(group, dict), "invalid FFN group")
+        require(type(group.get("layer")) is int and group.get("layer") == layer,
+                "FFN layer order mismatch")
+        require(group.get("directory") == f"ffn_down_{layer}", "invalid FFN group directory")
+        require(type(group.get("rows")) is int and group.get("rows") == cols
+                and type(group.get("cols")) is int and group.get("cols") == ffn_cols,
+                "FFN group dimensions mismatch")
+        artifacts.update(verify_group(bundle, group["directory"], group.get("fragments"), source,
+                                      cols, ffn_cols, count, (f"blk.{layer}.ffn_down.weight",)))
     return report, artifacts
 
 
@@ -262,6 +299,28 @@ def compare_outputs(reference, mono, fragmented, case, rows):
             "max_absolute_error": 0.0, "bit_identical": True, "first_divergence": None}
 
 
+def validate_delegation_counts(outputs, blocks, positions, workers):
+    """Require successful protocol-backed calls in every selected layer/position.
+
+    These diagnostics complement ELF identity and bit parity; they do not prove
+    distributed execution or filesystem isolation.
+    """
+    for mode in ("monolithic", "fragments"):
+        value = outputs[mode]
+        expected = positions if mode == "fragments" else 0
+        require(type(value.get("head_calls")) is int and value.get("head_calls") == expected,
+                "head delegation count mismatch")
+        for key, expected_count in (("ffn_down_calls", expected),
+                                    ("ffn_down_worker_requests", expected * workers)):
+            calls = value.get(key)
+            require(isinstance(calls, list) and len(calls) == blocks
+                    and all(type(count) is int and count == expected_count for count in calls),
+                    f"FFN delegation count mismatch: {key}")
+        require(type(value.get("head_worker_requests")) is int
+                and value.get("head_worker_requests") == expected * workers,
+                "head worker delegation count mismatch")
+
+
 def save_json(path, value):
     path = Path(path)
     with path.open("x") as handle:
@@ -285,7 +344,7 @@ def prepare_reference(args):
     return {"reference_sha256": sha256(args.output), "cases": len(results)}
 
 
-def failure_checks(stage, case, timeout, output):
+def failure_checks(stage, case, timeout, output, report=None):
     checks = []
     for name, extra, marker in [("unknown-option", ["--unknown-option"], "unknown"),
                                 ("context-limit", ["--tokens", "1", "--predict", "1", "--context", "257"], "context")]:
@@ -295,11 +354,15 @@ def failure_checks(stage, case, timeout, output):
                 f"{name} did not fail with its diagnostic")
         checks.append({"name": name, "command": list(map(str, command)), "exit_code": code,
                        "stdout_bytes": len(stdout), "stderr": stderr[:2000].decode(errors="replace")})
-    for name in ["missing-worker", "worker-hash"]:
+    worker_checks = [("missing-worker", "fragment_0", False), ("worker-hash", "fragment_0", True)]
+    if report and report.get("format") == "bml-native-head-ffn-fragments-v1":
+        relative = f"ffn_down_{report['block_count'] - 1}/fragment_0"
+        worker_checks.extend([("missing-ffn-worker", relative, False), ("ffn-worker-hash", relative, True)])
+    for name, relative, corrupt in worker_checks:
         copy = output / name
         shutil.copytree(stage, copy)
-        worker = copy / "fragment_0"
-        if name == "missing-worker":
+        worker = copy / relative
+        if not corrupt:
             worker.unlink()
         else:
             with worker.open("ab") as handle:
@@ -309,7 +372,7 @@ def failure_checks(stage, case, timeout, output):
         message = stderr.decode(errors="replace").lower()
         require(code != 0 and not stdout and "fragment" in message,
                 f"{name} did not reject the changed worker")
-        if name == "worker-hash":
+        if corrupt:
             require("hash" in message or "identity" in message or "sha-256" in message,
                     "changed worker lacked identity diagnostic")
         checks.append({"name": name, "command": list(map(str, command)), "exit_code": code,
@@ -333,9 +396,11 @@ def validate(args):
     stage = args.output / "run"
     stage.mkdir()
     for name in identities:
+        (stage / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(args.bundle / "run" / name, stage / name)
         elf_identity(stage / name, identities[name]["sha256"], identities[name]["bytes"])
-    summary = {"status": "failed", "scope": "local-single-host-native-head-fragments",
+    extended = report.get("format") == "bml-native-head-ffn-fragments-v1"
+    summary = {"status": "failed", "scope": "local-single-host-native-head-ffn-fragments" if extended else "local-single-host-native-head-fragments",
                "source_sha256": report["source_sha256"], "build_report_sha256": args.build_report_sha256,
                "reference_sha256": args.reference_sha256, "artifacts": identities,
                "runtime_model_argument": False, "filesystem_isolation_verified": False,
@@ -356,8 +421,15 @@ def validate(args):
                         "coordinator source identity mismatch")
                 save_json(args.output / f"{case['name']}-{mode}.json", value)
                 outputs[mode] = value
-            summary["cases"].append(compare_outputs(entry["result"], outputs["monolithic"], outputs["fragments"], case, report["head_rows"]))
-        summary["failure_checks"] = failure_checks(stage, entries[0]["request"], args.timeout, args.output)
+            compared = compare_outputs(entry["result"], outputs["monolithic"], outputs["fragments"], case, report["head_rows"])
+            if extended:
+                validate_delegation_counts(outputs, report["block_count"], compared["forward_positions"], report["workers"])
+                compared["ffn_down_calls"] = outputs["fragments"]["ffn_down_calls"]
+                compared["head_calls"] = outputs["fragments"]["head_calls"]
+                compared["ffn_down_worker_requests"] = outputs["fragments"]["ffn_down_worker_requests"]
+                compared["head_worker_requests"] = outputs["fragments"]["head_worker_requests"]
+            summary["cases"].append(compared)
+        summary["failure_checks"] = failure_checks(stage, entries[0]["request"], args.timeout, args.output, report)
         summary["status"] = "passed"
     except (OSError, ValueError, RuntimeError) as error:
         summary["error"] = str(error)

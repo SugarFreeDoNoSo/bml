@@ -12,6 +12,13 @@ empaquetado. Los resultados no acreditan BMLX simbólico, dos hosts o Lambda.
 La tarea `bml-1-0-release/4.6` y la parte uno siguen abiertas hasta sus criterios
 completos. El benchmark Docker/AVX conserva su seguimiento independiente.
 
+La extensión optativa local `--scope head-ffn-down` se documenta en
+[ELF para FFN down](../../docs/NATIVE_FFN_ELF_FRAGMENTS.md). Conserva el
+valor predeterminado de esta receta y limita ese nuevo perfil a stdio local;
+no añade aquí evidencia Docker. El [incremento mTLS FFN](../../docs/NATIVE_FFN_MTLS.md)
+reutiliza el bridge privado existente; su nuevo validador aún no está incluido
+en este Dockerfile y conserva pendiente el gate OCI.
+
 ## Estado de esta receta
 
 El executor tenía Docker 28.4.0 y ninguna imagen local. **No se ejecutó aquí un
@@ -149,3 +156,9 @@ o diferencia numérica es fallo; no se relajan tolerancias. Una ejecución local
 en Docker sigue siendo un único host. Las mediciones de rendimiento, el ensayo
 entre hosts y cualquier despliegue requieren sus protocolos y autorización
 separados; este paquete no ejecuta AWS ni cierra la parte uno.
+
+El supervisor FFN derivado del manifiesto, la guardia del Stories15M exacto y el
+mapa offline de tareas/identidades/puertos están en
+[FFN_PILOT_OCI.md](../../docs/FFN_PILOT_OCI.md). `Pilot.Dockerfile` es una receta
+separada de herramientas con montajes por rol; su build/runtime aún no se han
+validado y no sustituye el control de hosts distintos de OpenSpec 4.6.

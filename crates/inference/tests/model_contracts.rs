@@ -489,6 +489,182 @@ fn fragment_output_projection_matches_monolithic_prefill_and_decode_bits() {
 }
 
 #[test]
+fn fragment_ffn_down_tensors_are_layer_specific_and_checked() {
+    let fixture = Fixture::tiny(2, 1, false);
+    let model = fixture.model().unwrap();
+    for layer in 0..2 {
+        let expected = fixture
+            .weights
+            .iter()
+            .find(|weight| weight.name == format!("blk.{layer}.ffn_down.weight"))
+            .unwrap();
+        let tensor = model.feed_forward_down_tensor(layer).unwrap();
+        assert_eq!(tensor.name, expected.name);
+        assert_eq!(tensor.dtype, GgufDataType::F32);
+        assert_eq!(tensor.dims, [3, 4]);
+        assert_eq!(tensor.data.as_ptr(), expected.bytes.as_ptr());
+    }
+    assert_ne!(
+        model.feed_forward_down_tensor(0).unwrap().data,
+        model.feed_forward_down_tensor(1).unwrap().data
+    );
+    for invalid in [2, usize::MAX] {
+        assert!(model.feed_forward_down_tensor(invalid).is_err());
+    }
+}
+
+#[test]
+fn fragment_ffn_down_projection_preserves_every_layer_and_causal_decode_bits() {
+    let fixture = Fixture::tiny(2, 1, false);
+    let model = fixture.model().unwrap();
+    let mut fragmented = model.session(6).unwrap();
+    let mut ordinary = model.session(6).unwrap();
+    let mut calls = Vec::new();
+    for (position, token) in TOKENS.into_iter().enumerate() {
+        let mut step = fragmented.begin_token(token).unwrap();
+        for layer in 0..2 {
+            let tensor = model.feed_forward_down_tensor(layer).unwrap();
+            step = step
+                .layer_with_down_projection(layer, |activation| {
+                    assert_eq!(activation.len(), 3);
+                    assert!(activation.iter().any(|&value| value != 0.0));
+                    calls.push((position, layer));
+                    // Unequal ranges, three columns and a final single row
+                    // exercise tails without reassociating a row's reduction.
+                    let mut output = Vec::new();
+                    for rows in [0..1, 1..3, 3..4] {
+                        output.extend(project_f32_rows(
+                            &tensor.data[rows.start * 3 * 4..rows.end * 3 * 4],
+                            rows.len(),
+                            3,
+                            activation,
+                        )?);
+                    }
+                    assert!(output.iter().all(|&value| value != 0.0));
+                    Ok(output)
+                })
+                .unwrap();
+        }
+        let logits = step.finish().unwrap();
+        let expected = ordinary.decode(token).unwrap();
+        assert_eq!(
+            logits.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+        );
+        assert_eq!(fragmented.position(), position + 1);
+        assert_eq!(fragmented.kv_bytes(), ordinary.kv_bytes());
+    }
+    assert_eq!(calls, [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]);
+
+    // The subsequent ordinary decode observes the KV prefix established by
+    // all previous fragmented layers. This is causal parity, not a snapshot
+    // assertion about private KV allocation bytes.
+    let continuation = fragmented.decode(TOKENS[0]).unwrap();
+    let expected = ordinary.decode(TOKENS[0]).unwrap();
+    assert_eq!(
+        continuation.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+    );
+
+    // A finite but wrong callback result must affect the returned logits;
+    // calling a callback and discarding it is not valid delegation.
+    let mut changed = model.session(2).unwrap();
+    let changed_logits = changed
+        .begin_token(TOKENS[0])
+        .unwrap()
+        .layer_with_down_projection(0, |_| Ok(vec![0.0; 4]))
+        .unwrap()
+        .layer_with_down_projection(1, |_| Ok(vec![0.0; 4]))
+        .unwrap()
+        .finish()
+        .unwrap();
+    let expected = model.session(2).unwrap().decode(TOKENS[0]).unwrap();
+    assert_ne!(
+        changed_logits
+            .iter()
+            .map(|v| v.to_bits())
+            .collect::<Vec<_>>(),
+        expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn fragment_ffn_down_failure_and_invalid_results_preserve_committed_prefix() {
+    let fixture = Fixture::tiny(2, 1, false);
+    let model = fixture.model().unwrap();
+    for failed_layer in 0..2 {
+        for invalid in [
+            Err(bml_inference::Error("FFN projection peer failed".into())),
+            Ok(vec![0.0; 3]),
+            Ok(vec![0.0; 5]),
+            Ok(vec![f32::NAN; 4]),
+            Ok(vec![f32::INFINITY; 4]),
+            Ok(vec![f32::NEG_INFINITY; 4]),
+        ] {
+            let mut session = model.session(4).unwrap();
+            session.decode(TOKENS[0]).unwrap();
+            let mut step = session.begin_token(TOKENS[1]).unwrap();
+            for layer in 0..failed_layer {
+                step = step.layer(layer).unwrap();
+            }
+            assert!(step
+                .layer_with_down_projection(failed_layer, |_| invalid)
+                .is_err());
+            assert_eq!(session.position(), 1);
+            let recovered = session.decode(TOKENS[2]).unwrap();
+            let expected = model
+                .session(4)
+                .unwrap()
+                .prefill(&[TOKENS[0], TOKENS[2]])
+                .unwrap();
+            assert_eq!(
+                recovered.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+            );
+            assert_eq!(session.position(), 2);
+        }
+    }
+}
+
+#[test]
+fn fragment_ffn_down_rejects_wrong_order_and_failed_activations_before_callback() {
+    let mut fixture = Fixture::tiny(2, 1, false);
+    let model = fixture.model().unwrap();
+    let mut session = model.session(4).unwrap();
+    for invalid in [1, 2, usize::MAX] {
+        assert!(session
+            .begin_token(TOKENS[0])
+            .unwrap()
+            .layer_with_down_projection(invalid, |_| panic!("wrong-order layer called projection"))
+            .is_err());
+        assert_eq!(session.position(), 0);
+    }
+    assert!(session
+        .begin_token(TOKENS[0])
+        .unwrap()
+        .layer(0)
+        .unwrap()
+        .layer_with_down_projection(0, |_| panic!("repeated layer called projection"))
+        .is_err());
+    assert_eq!(session.position(), 0);
+    drop(session);
+    drop(model);
+
+    // Stored weights are finite, but the gate projection overflows before
+    // the down callback. Invalid activations must never cross this boundary.
+    fixture = Fixture::tiny(2, 1, true);
+    fixture.weight("blk.0.ffn_gate.weight").bytes = bytes(&[f32::MAX; 12]);
+    let model = fixture.model().unwrap();
+    let mut session = model.session(2).unwrap();
+    assert!(session
+        .begin_token(TOKENS[0])
+        .unwrap()
+        .layer_with_down_projection(0, |_| panic!("failed gate called projection"))
+        .is_err());
+    assert_eq!(session.position(), 0);
+}
+
+#[test]
 fn fragment_output_projection_receives_the_original_final_normalization_once() {
     let fixture = Fixture::tiny(2, 1, true);
     let model = fixture.model().unwrap();

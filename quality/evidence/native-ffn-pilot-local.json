@@ -1,0 +1,410 @@
+{
+  "scope": "OpenSpec bml-1-0-release/4.6; six-block synthetic local ELF execution and offline pilot preparation",
+  "base_commit": "33bce57a1647521c5091b87da7f3f70646b36bdb",
+  "predecessor_patch_sha256": "5f882cef55d0b0ff58b37bf1d1651fbd9a5ac171d952fb10f63ad166e573b98d",
+  "synthetic": true,
+  "trained_model": false,
+  "source_gguf_bytes": 287232,
+  "source_gguf_sha256": "5ea8feb4220fdfe16481ee54f673fc11cacfe50254f34eb3021f577ea72157c9",
+  "build_report_sha256": "7ce0474cca80753ac7a857c23f4b88bdca284c49b7c990e2f41231394bf4c22d",
+  "reference_sha256": "2a9b4ba974480d30af0b379b35e28b4862e583009d7bbe041ef3ea02376668ca",
+  "local_report_sha256": "7fb1f0c1d5f388e20b98ad9090962fbf6b6235367da0ca7bbb4fd5a5398129a1",
+  "source_files_sha256": {
+    "Cargo.lock": "8dc18c429aef7c1ca5da258fdf4222c96456aea828fe9ee2cc90967de9f884e0",
+    "Cargo.toml": "54d49486a81a91e4a13f70f2b982d28b670dd399f5fd93636dd75d9990788f20",
+    "crates/gguf/Cargo.toml": "b438900aa7b28aa6acd102915b4539de47207721ed19a89f19a47d001bdbb43d",
+    "crates/gguf/src/codecs.rs": "4459923eaf0677c16f4a356e93bfa8366acc7a734f045953daec1705620469db",
+    "crates/gguf/src/error.rs": "5951f7e8ba7cb2db73bd4347c54c0fe0c33359093680a1b10c2fb15a412da5de",
+    "crates/gguf/src/gguf.rs": "a19cf21a2cb6ea30123eb32b89dc066190488c63cbd5bad2fb00cdee45536c5d",
+    "crates/gguf/src/lib.rs": "52e962b7a856ecc5e50a96171109885a74e277ed1f95b1dd922dd56697485592",
+    "crates/gguf/src/mmap.rs": "f2a54fb5a7e98fcf394ec10d9228d4622bd121ca042d3c827f85559e34e432f3",
+    "crates/gguf/src/view.rs": "0d3bc804c0ddc39f0c289e70242924df1f5a1c474b02fc568d88939c0a310160",
+    "crates/inference/Cargo.toml": "74dc746b24aa24a977e8fcfe5b67eea03f883603b4347994c13d793dd7f13399",
+    "crates/inference/src/bin/bml-layer-worker.rs": "d37625eecf0eebea7d5187835b7da533c28ba1d4d5290fd6b9f62cfc62c2e17f",
+    "crates/inference/src/bin/bml-model.rs": "37b0a10b3833ae88ab76f1d77072ded03620097fdd32de7a1f173ceab9563389",
+    "crates/inference/src/driver.rs": "b65546ed1cb0d0bab65e77fa8ea0e08f8f3b960498bcce4abbbb51e697e5e31e",
+    "crates/inference/src/lib.rs": "dcc81ab9ef350d4482902f709481179ecdbfaabe518ca88d043f312be4e3b747",
+    "crates/inference/src/model.rs": "e6f85d958a5b482b99b3d4b2daa87707b6158ee62aa2998b0e0656f9261980d5",
+    "crates/inference/src/native_fragment_build.rs": "5d9c9a747e8f6b9027de11ed30a8acc88ca101e75ee6b08293f0351d1750910d",
+    "crates/inference/src/native_fragment_protocol.rs": "063d51c2165e584e0faa26ee3f3fdad925e08bff31d186063dfe9886c75becb2",
+    "crates/inference/src/native_fragment_tcp.rs": "437884f1c25d0029f884f0e62a4e995ef4ceb76c7dcd894c1d0892e566a9ee9f",
+    "crates/inference/src/native_fragments.rs": "bbb98121d20bc9a0276139e76a01243790caffd46c91c19efe7fd53ca3bb70ad",
+    "crates/inference/src/remote.rs": "d1ce04c07b4a379b58f89cdc01125fb4f3f7601eec96883b340d181179b2c137",
+    "crates/inference/src/resources.rs": "ce155d7aed7c0eaf34b83a31df080f6b56cc2639a16fdb28d3e59ec538cb1d27",
+    "crates/inference/src/tokenizer.rs": "566518df28790bb923f0e195d7cd2270a29140268cb1018f9a89cd1a5575e7e0",
+    "rust-toolchain.toml": "8b43e8367cdb4d117cdaea1eaba8d2c526614d603c6e7ba8f30165f5a712c1c1"
+  },
+  "local_execution": {
+    "status": "passed",
+    "block_count": 6,
+    "workers_per_projection": 2,
+    "artifacts": {
+      "coordinator": {
+        "sha256": "c114b1e5d695804667833fb4657ff81439a7ba164422d3d942400d60a6801507",
+        "bytes": 1181632,
+        "machine": "AMD64"
+      },
+      "fragment_0": {
+        "sha256": "80ada04246ddebbfe43b18e41fc952633cb4344c0651eaf11cb2159c8580a80c",
+        "bytes": 537360,
+        "machine": "AMD64"
+      },
+      "fragment_1": {
+        "sha256": "e89dab402e406ff62e77db7d157f6d6071e7f907abcab8a65000383505d11c56",
+        "bytes": 537360,
+        "machine": "AMD64"
+      },
+      "ffn_down_0/fragment_0": {
+        "sha256": "efb51114f2f133e4230dc279556d587799122930c1e0d820ac8d1452232b3f7e",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_0/fragment_1": {
+        "sha256": "5f8f151c15612e1295d52b5a02b753489178099ce23d40a28b628eac317c97d7",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_1/fragment_0": {
+        "sha256": "0362bc225ff90fc2ada9ac6b1b4819a7c055cf50aa9b7d99d8f7e4956ad36f10",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_1/fragment_1": {
+        "sha256": "25eb4becf830a3b89049914908360cd055b4b4798a322c00a9963008cab51c0a",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_2/fragment_0": {
+        "sha256": "90550eaef2647a171d9aa9f20d751c0752c8fff60842337cee7b88adbb73a893",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_2/fragment_1": {
+        "sha256": "976ab1a4cf25026b81c2f3c9bb291e5e9e16b2cc0260414e17fa16e411a5efb4",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_3/fragment_0": {
+        "sha256": "9e8d8ebc3aa0575620ca0d287c8e316ab928be9185159f9a3209b6cb424c0dac",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_3/fragment_1": {
+        "sha256": "a780641a857292435b89591a18d45cb7518801960b04f09a8b44e4aa76690f76",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_4/fragment_0": {
+        "sha256": "921dc47dfdb78df908a4f2d96f2c93a9d791eb0d90ce075afd17f7090bdd28f9",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_4/fragment_1": {
+        "sha256": "91a5fc27510e222dc4e5300911a0c2a811ed7891e0be17f1d75b9828c9b5a42b",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_5/fragment_0": {
+        "sha256": "9b572cc90612d7a0ddc3698ac8cdecec3735f5a4b02e356ed6fd5e06783beee2",
+        "bytes": 523792,
+        "machine": "AMD64"
+      },
+      "ffn_down_5/fragment_1": {
+        "sha256": "75f36aca3bd03e1f1a012d5a64c45e200f73f9a17a7f11c4bfc0793849167387",
+        "bytes": 523792,
+        "machine": "AMD64"
+      }
+    },
+    "cases": [
+      {
+        "name": "hi",
+        "prompt_tokens": [
+          1,
+          3,
+          76,
+          109
+        ],
+        "generated_tokens": [
+          13,
+          13
+        ],
+        "forward_positions": 6,
+        "logits_compared": 1560,
+        "max_absolute_error": 0.0,
+        "bit_identical": true,
+        "first_divergence": null,
+        "ffn_down_calls": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "head_calls": 6,
+        "ffn_down_worker_requests": [
+          12,
+          12,
+          12,
+          12,
+          12,
+          12
+        ],
+        "head_worker_requests": 12
+      },
+      {
+        "name": "ids",
+        "prompt_tokens": [
+          1,
+          76,
+          109
+        ],
+        "generated_tokens": [
+          13,
+          13
+        ],
+        "forward_positions": 5,
+        "logits_compared": 1300,
+        "max_absolute_error": 0.0,
+        "bit_identical": true,
+        "first_divergence": null,
+        "ffn_down_calls": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "head_calls": 5,
+        "ffn_down_worker_requests": [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+        ],
+        "head_worker_requests": 10
+      }
+    ],
+    "logits_compared": 2860,
+    "ffn_projection_calls": 66,
+    "ffn_worker_responses": 132,
+    "head_calls": 11,
+    "head_worker_responses": 22,
+    "rejections": [
+      {
+        "name": "unknown-option",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "name": "context-limit",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "name": "missing-worker",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "name": "worker-hash",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "name": "missing-ffn-worker",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      },
+      {
+        "name": "ffn-worker-hash",
+        "exit_code": 1,
+        "stdout_bytes": 0
+      }
+    ],
+    "runtime_gguf_argument": false,
+    "filesystem_isolation_verified": false,
+    "coordinator_retains_full_normalized_model": true
+  },
+  "offline_plan": {
+    "executed": false,
+    "topologies": [
+      "single-task",
+      "two-tasks"
+    ],
+    "actual_cloud_tasks_created": 0,
+    "remote_layers": [
+      1,
+      4
+    ],
+    "local_layers": [
+      0,
+      2,
+      3,
+      5
+    ],
+    "head": "local",
+    "listeners": [
+      {
+        "layer": 1,
+        "worker": 0,
+        "private_port": 44761,
+        "loopback_proxy_port": 45761
+      },
+      {
+        "layer": 1,
+        "worker": 1,
+        "private_port": 44762,
+        "loopback_proxy_port": 45762
+      },
+      {
+        "layer": 4,
+        "worker": 0,
+        "private_port": 44763,
+        "loopback_proxy_port": 45763
+      },
+      {
+        "layer": 4,
+        "worker": 1,
+        "private_port": 44764,
+        "loopback_proxy_port": 45764
+      }
+    ],
+    "sequential_projection_rounds_per_forward_position": 7,
+    "remote_projection_rounds_per_forward_position": 2,
+    "worker_requests_per_forward_position": 14,
+    "remote_requests_per_forward_position": 4,
+    "peak_elf_workers": 6,
+    "multiplexer": false,
+    "tls": "existing mTLS1.3; separate issuer/run per selected layer; manifests/ELF/peer pins authenticated",
+    "credentials_and_private_endpoint_values": "omitted"
+  },
+  "real_preparation_guard": {
+    "source_bytes": 98357920,
+    "source_sha256": "61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a",
+    "wrong_size_rejected_before_compile": true,
+    "positive_real_model_compile": "not-run; input absent"
+  },
+  "validation": {
+    "base": "frozen FFN mTLS v2 on 33bce57",
+    "rust_and_manifests_files_compared": 305,
+    "changed_compiled_source": [],
+    "prior_v2_canonical_log_sha256": "853e284ae87a8c390235967722d8908c5e12dc6677e58a09b461345d7531f5cb",
+    "prior_v2_canonical_rust_passed": 1086,
+    "prior_v2_canonical_python_passed": 373,
+    "current_canonical_gate": "not-run; includes IP listeners; latest no-open-ports clarification pending",
+    "current_partial_quality": [
+      {
+        "label": "format",
+        "command": [
+          "python3",
+          "tools/quality.py",
+          "format",
+          "--base",
+          "33bce57a1647521c5091b87da7f3f70646b36bdb"
+        ],
+        "exit_code": 0,
+        "elapsed_seconds": 0.45821182500367286
+      },
+      {
+        "label": "audit",
+        "command": [
+          "cargo",
+          "run",
+          "-p",
+          "bml-tests",
+          "--example",
+          "contract_audit",
+          "--locked"
+        ],
+        "exit_code": 0,
+        "elapsed_seconds": 6.269443789002253
+      },
+      {
+        "label": "trace",
+        "command": [
+          "python3",
+          "tools/quality.py",
+          "trace"
+        ],
+        "exit_code": 0,
+        "elapsed_seconds": 50.301828016999934
+      },
+      {
+        "label": "lint",
+        "command": [
+          "python3",
+          "tools/quality.py",
+          "lint"
+        ],
+        "exit_code": 0,
+        "elapsed_seconds": 11.970141576006426
+      }
+    ],
+    "focused_python": {
+      "base": {
+        "passed": 82,
+        "failed": 0,
+        "ip_bind_guard": true,
+        "log_sha256": "94af641d7d196532036852fc68becdbece52542085df74e9680e2434c30ec39f"
+      },
+      "candidate": {
+        "passed": 88,
+        "failed": 0,
+        "ip_bind_guard": true,
+        "log_sha256": "4e80f9a28993ce9b9d1006fb8238990fda4ee6feec2b6aec4b64f06419920574"
+      },
+      "candidate-new": {
+        "passed": 107,
+        "failed": 0,
+        "ip_bind_guard": true,
+        "log_sha256": "b6b75b68565d2be22846f508b4b7991f958926b0c2c41212a5ea4563e242448d"
+      }
+    }
+  },
+  "limits": {
+    "mixed_six_block_mtls_executed": false,
+    "new_private_diagnostic_listeners_started": false,
+    "canonical_gate_current_executed": false,
+    "Docker_OCI_built_or_run": false,
+    "Stories15M": false,
+    "distinct_hosts": false,
+    "distinct_AZ": false,
+    "AWS": false,
+    "BMLX": false,
+    "task_4_6_closed": false
+  },
+  "remaining": [
+    "Permit local diagnostic listeners before six-block mixed run and canonical gate; no firewall/cloud changes are required for local checks",
+    "Supply only exact pinned Stories15M; compile/reference/compare all logits",
+    "Build/inspect/run OCI with verified glibc compatibility, no raw GGUF/key layers and role-specific mounts",
+    "Authorized single-task private pilot first; distinct-host/AZ pilot only afterward with lifecycle supervision and parity"
+  ],
+  "verification_summary": {
+    "openspec_strict": "17/17",
+    "dashboard": {
+      "done": 184,
+      "pending": 27,
+      "deferred": 2
+    },
+    "readelf_verified": 15,
+    "current_canonical_gate": "not-run",
+    "partial_quality": {
+      "format": "pass",
+      "audit_discrepancies": 0,
+      "trace": "116/116 (listing, not suite execution)",
+      "clippy_present": 50,
+      "clippy_new": 0
+    },
+    "focused_python": {
+      "common_base": 82,
+      "common_candidate": 88,
+      "candidate_with_new_modules": 107,
+      "failures": 0,
+      "ip_bind_forbidden_by_test_wrapper": true
+    }
+  }
+}

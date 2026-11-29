@@ -1,0 +1,52 @@
+{
+  "scope": "bml-1-0-release/4.6",
+  "recorded_date_utc": "2026-11-29",
+  "source_base": "33bce57a1647521c5091b87da7f3f70646b36bdb",
+  "source_patch_sha256": "2be998019e455a44eac5ef60c9d0b82c2b2f6ad5e86f7e154e6c041b8912d951",
+  "model": {
+    "name": "Stories15M",
+    "format": "F32 GGUF",
+    "bytes": 98357920,
+    "sha256": "61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a"
+  },
+  "build_report_sha256": "19cf1c01be045b553a42e1e00a1dd247b2921ff1b09fe316a216bad71be9b107",
+  "reference_sha256": "507e44ea8b223f6f77127d269aa7ce11d8a26e78354176d3a45b89b2b5ee678a",
+  "criterion": "bitwise equality to pinned monolith for all prefill and decode F32 logits, generated token IDs and expected fragment delegation",
+  "configuration": {"bos_id": 1, "prompt_template": "none", "context": 8, "requested_tokens": 2},
+  "runtime": {"architecture": "linux/amd64", "gguf_present": false, "standalone_elf_count": 8, "remote_ffn_down_layers": [1]},
+  "single_host_split": {
+    "cases": [
+      {"prompt": "Hi", "tokens": [23717, 471], "exact_logits": 128000, "remote_calls": 4},
+      {"prompt": "Once", "tokens": [2501, 263], "exact_logits": 128000, "remote_calls": 4}
+    ],
+    "invalid_bundle_prevents_app_start": true,
+    "wrong_peer_pin_fails_closed": true
+  },
+  "fargate_two_az": {
+    "region": "us-east-2",
+    "worker_zone": "us-east-2a",
+    "driver_zone": "us-east-2b",
+    "distinct_enis_and_subnets_verified": true,
+    "private_mtls_peer_matches_driver_eni": true,
+    "public_ingress": false,
+    "cpu_per_task": 1,
+    "memory_gib_per_task": 2,
+    "worker_manifest_digest": "sha256:6f9522e2e7279d1e4d8f93dde56b496ec3269d6abe20be648945948bc2574387",
+    "driver_manifest_digest": "sha256:d97995639ea7ca3e80ae5d26f9abaf2a05b85233af1ec7f0d554822c304a2291",
+    "identity_writer_manifest_digest": "sha256:0e1c3659ec04f155920fafd58df77232d2a4d9d333cd5dbce37224ccf0783692",
+    "cases": [{
+      "prompt": "Hi",
+      "tokens": [23717, 471],
+      "exact_logits": 128000,
+      "all_logits_bits_sha256": "c0a0947d0440652d42651734071fc9ad32ccfff989937f21a9a7e37857ee54cb",
+      "remote_calls_by_layer": [0, 4, 0, 0, 0, 0]
+    }],
+    "not_run": ["Once"],
+    "app_and_writer_exit_codes": {"driver": [0, 0], "worker": [0, 0]},
+    "both_stopped_after_workflow_start_seconds": 80.399,
+    "forced_stop_exercised": false,
+    "throughput_benchmark": false
+  },
+  "private_audit_evidence_sha256": "c2a68ca4c951c373b1df0e61a840f91c8d97561db65b2e2dbbb38d66708d9949",
+  "completion_claim": "Pilot passed for Hi only; no claim that the full two-case matrix or OpenSpec 4.6 is closed."
+}

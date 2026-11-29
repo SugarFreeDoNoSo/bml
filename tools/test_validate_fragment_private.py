@@ -26,14 +26,14 @@ WORKER_IP = "172.31.3.94"
 DRIVER_IP = "172.26.91.250"
 
 
-def credentials(root):
+def credentials(root, workers=2):
     """Identity-only dummy PEM files; never supplied to SSL or a real child."""
     root.mkdir(mode=0o700)
     ca = b"dummy certificate identity for unit tests"
     manifest = {"format": "bml-fragment-run-credentials-v1", "run_id": RUN,
                 "openssl_version": "unit-only, not an issuer execution",
                 "ca_certificate_sha256": hashlib.sha256(ca).hexdigest(), "roles": {}}
-    for role in private.ROLE_NAMES:
+    for role in private.role_names(workers):
         directory = root / "runtime" / role
         directory.mkdir(mode=0o700, parents=True)
         certificate = ("dummy unit certificate " + role).encode()
@@ -132,6 +132,40 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class CredentialTests(unittest.TestCase):
+    def test_expected_worker_counts_and_exact_role_coverage(self):
+        self.assertEqual(private.role_names(), private.ROLE_NAMES)
+        for workers in (1, 3, 8):
+            with self.subTest(workers=workers), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "credentials"
+                expected = credentials(path, workers=workers)
+                manifest, paths = private.verify_credentials(path, workers=workers)
+                roles = {"driver", *(f"worker-{index}" for index in range(workers))}
+                self.assertEqual(manifest, expected)
+                self.assertEqual(set(paths), roles)
+                # Extra identities are not silently accepted by the historical
+                # two-worker validator, nor may a selected worker be missing.
+                with self.assertRaisesRegex(ValueError, "credential roles"):
+                    private.verify_credentials(path)
+                changed = deepcopy(expected)
+                del changed["roles"][f"worker-{workers - 1}"]
+                (path / "manifest.json").write_text(json.dumps(changed))
+                with self.assertRaisesRegex(ValueError, "credential roles"):
+                    private.verify_credentials(path, workers=workers)
+                changed["roles"][f"worker-{workers}"] = expected["roles"][f"worker-{workers - 1}"]
+                (path / "manifest.json").write_text(json.dumps(changed))
+                with self.assertRaisesRegex(ValueError, "credential roles"):
+                    private.verify_credentials(path, workers=workers)
+
+    def test_invalid_worker_counts_are_rejected_before_credential_reads(self):
+        for workers in (0, 9, -1, True, 1.0, "2", None):
+            with self.subTest(workers=workers), \
+                    patch.object(private, "reject_symlink_parents") as inspect_path, \
+                    patch.object(local, "read_json") as read_manifest:
+                with self.assertRaisesRegex(ValueError, "worker count"):
+                    private.verify_credentials(Path("never-inspected"), workers=workers)
+                inspect_path.assert_not_called()
+                read_manifest.assert_not_called()
+
     def test_copy_only_role_credentials_with_private_modes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

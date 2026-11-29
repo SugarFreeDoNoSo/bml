@@ -29,6 +29,13 @@ class CredentialError(RuntimeError):
     """A bounded credential-creation failure without key material in its text."""
 
 
+def role_names(workers=2):
+    """Return the bounded role set without inspecting paths or invoking OpenSSL."""
+    if type(workers) is not int or not 1 <= workers <= 8:
+        raise CredentialError("credential worker count must be an integer from 1 to 8")
+    return ("driver", *(f"worker-{index}" for index in range(workers)))
+
+
 def _check_output_path(output):
     if not output.is_absolute() or ".." in output.parts or output.parent == output:
         raise CredentialError("output must be a new absolute non-root directory")
@@ -136,13 +143,15 @@ authorityKeyIdentifier = keyid:always
 """.encode("ascii")
 
 
-def create(output):
+def create(output, workers=2):
     """Create a new private credential tree and return its public manifest.
 
     ``output`` must be an absolute, nonexistent directory with an existing
     non-symlink parent. No network is used. If issuing fails, private partial
-    state remains in place and no success manifest is emitted.
+    state remains in place and no success manifest is emitted. ``workers``
+    selects 1..8 worker roles; the v1 manifest and default two roles are unchanged.
     """
+    expected_roles = role_names(workers)
     output = Path(output)
     try:
         _check_output_path(output)
@@ -183,7 +192,7 @@ def create(output):
                        "-set_serial", _certificate_serial(),
                        "-config", str(ca_config)], phase, deadline)
         roles = {}
-        for role in ROLES:
+        for role in expected_roles:
             directory = runtime / role
             _private_directory(directory)
             name = f"{role}.{run_id}.bml.invalid"
@@ -250,9 +259,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True,
                         help="new absolute directory for this run's private credentials")
+    parser.add_argument("--workers", type=int, choices=range(1, 9), default=2,
+                        help="number of worker identities (default: 2)")
     arguments = parser.parse_args(argv)
     try:
-        manifest = create(arguments.output)
+        manifest = create(arguments.output, workers=arguments.workers)
     except CredentialError as error:
         print(f"fragment credentials: {error}", file=sys.stderr)
         return 1
