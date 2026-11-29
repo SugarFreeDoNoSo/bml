@@ -151,7 +151,7 @@ revisión; se conserva ese límite y no se inventan hashes de binarios o fuentes
 
 ## Hoja de ruta: parte uno y fragmentos ELF autónomos
 
-**La parte uno permanece abierta.** Su único criterio final de cierre es
+**La parte uno quedó cerrada el 2026-11-29.** Su único criterio final fue
 completar y verificar [bml-1-0-release/4.6](../openspec/changes/bml-1-0-release/tasks.md),
 añadida después de los hitos de recursos/AOT 4.1–4.5. No se añade una segunda
 casilla para «parte uno» ni se convierten los prerrequisitos en su cierre.
@@ -170,24 +170,22 @@ documental ni atribuirles hashes de ejecutables no inspeccionados aquí:
 
 Stories15M F32 conserva como identidad pública de referencia 98.357.920 bytes,
 SHA-256 `61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a`.
-Para 4.6 se deberá fijar además la revisión del GGUF real usado, del compilador
-y de cada ELF, junto con los prompts, BOS/plantilla, contexto, IDs y criterio
-de logits previo. No se afirma que ya exista el nuevo conjunto de artefactos.
+La [evidencia de cierre](FFN_STORIES15M_TWO_AZ.md) fija el modelo, la revisión
+del compilador, los artefactos, los prompts, BOS/plantilla, contexto, IDs y
+el criterio de paridad establecido antes de medir.
 
 La aceptación de 4.6 comprende ELF por cada fragmento de subcapa seleccionado,
 recursos propios sin GGUF externo en la ruta de ejecución, intercambio de
 activaciones/resultados y agregación determinista. Primero exige generación
 completa local y paridad acordada de IDs/logits prefill/decode frente al control
-monolítico; después, la misma verificación en hosts distintos. Hasta acreditar
-ambas etapas permanecen abiertas 4.6 y la parte uno. No se declara Lambda ni
-se cierra 8.5.8 o 8.6 por esos resultados nativos.
+monolítico; después, la misma verificación en hosts distintos. Ambas etapas
+se completaron para `Hi` y `Once` en el alcance del piloto FFN down, sin que
+eso acredite Lambda ni cierre 8.5.8 o 8.6.
 
 La validación CLI/ELF local y el benchmark Docker/AVX pueden continuar
-independientemente de 4.6. Pasarlos no cierra la parte uno. Los dos prerrequisitos
-locales anteriores están verificados; si el alcance de la primera parte incluye
-AVX empaquetado en Linux, ese alcance tampoco está cerrado mientras falte su
-validación. Este cambio planifica la tarea final; no implementa fragmentos,
-contacta hosts, ejecuta benchmarks ni autoriza despliegues.
+independientemente de 4.6. Los prerrequisitos históricos no sustituyen la
+evidencia de cierre, ni la evidencia de cierre acredita esos benchmarks o
+autoriza otro despliegue.
 
 ## Validación de esta conciliación y su actualización
 

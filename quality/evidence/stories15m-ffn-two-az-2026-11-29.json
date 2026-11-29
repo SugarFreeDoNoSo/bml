@@ -12,12 +12,40 @@
   "build_report_sha256": "19cf1c01be045b553a42e1e00a1dd247b2921ff1b09fe316a216bad71be9b107",
   "reference_sha256": "507e44ea8b223f6f77127d269aa7ce11d8a26e78354176d3a45b89b2b5ee678a",
   "criterion": "bitwise equality to pinned monolith for all prefill and decode F32 logits, generated token IDs and expected fragment delegation",
-  "configuration": {"bos_id": 1, "prompt_template": "none", "context": 8, "requested_tokens": 2},
-  "runtime": {"architecture": "linux/amd64", "gguf_present": false, "standalone_elf_count": 8, "remote_ffn_down_layers": [1]},
+  "configuration": {
+    "bos_id": 1,
+    "prompt_template": "none",
+    "context": 8,
+    "requested_tokens": 2
+  },
+  "runtime": {
+    "architecture": "linux/amd64",
+    "gguf_present": false,
+    "standalone_elf_count": 8,
+    "remote_ffn_down_layers": [
+      1
+    ]
+  },
   "single_host_split": {
     "cases": [
-      {"prompt": "Hi", "tokens": [23717, 471], "exact_logits": 128000, "remote_calls": 4},
-      {"prompt": "Once", "tokens": [2501, 263], "exact_logits": 128000, "remote_calls": 4}
+      {
+        "prompt": "Hi",
+        "tokens": [
+          23717,
+          471
+        ],
+        "exact_logits": 128000,
+        "remote_calls": 4
+      },
+      {
+        "prompt": "Once",
+        "tokens": [
+          2501,
+          263
+        ],
+        "exact_logits": 128000,
+        "remote_calls": 4
+      }
     ],
     "invalid_bundle_prevents_app_start": true,
     "wrong_peer_pin_fails_closed": true
@@ -34,19 +62,70 @@
     "worker_manifest_digest": "sha256:6f9522e2e7279d1e4d8f93dde56b496ec3269d6abe20be648945948bc2574387",
     "driver_manifest_digest": "sha256:d97995639ea7ca3e80ae5d26f9abaf2a05b85233af1ec7f0d554822c304a2291",
     "identity_writer_manifest_digest": "sha256:0e1c3659ec04f155920fafd58df77232d2a4d9d333cd5dbce37224ccf0783692",
-    "cases": [{
-      "prompt": "Hi",
-      "tokens": [23717, 471],
-      "exact_logits": 128000,
-      "all_logits_bits_sha256": "c0a0947d0440652d42651734071fc9ad32ccfff989937f21a9a7e37857ee54cb",
-      "remote_calls_by_layer": [0, 4, 0, 0, 0, 0]
-    }],
-    "not_run": ["Once"],
-    "app_and_writer_exit_codes": {"driver": [0, 0], "worker": [0, 0]},
-    "both_stopped_after_workflow_start_seconds": 80.399,
+    "cases": [
+      {
+        "prompt": "Hi",
+        "tokens": [
+          23717,
+          471
+        ],
+        "exact_logits": 128000,
+        "all_logits_bits_sha256": "c0a0947d0440652d42651734071fc9ad32ccfff989937f21a9a7e37857ee54cb",
+        "remote_calls_by_layer": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0
+        ],
+        "both_stopped_after_workflow_start_seconds": 80.399
+      },
+      {
+        "prompt": "Once",
+        "forwarded_token_ids": [
+          1,
+          9038,
+          2501,
+          263
+        ],
+        "tokens": [
+          2501,
+          263
+        ],
+        "exact_logits": 128000,
+        "all_logits_bits_sha256": "cfdd0426abc57eb7f299f0cf518db27d57ab5e8690e1f9a8c3cbec7998b04802",
+        "remote_calls_by_layer": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0
+        ],
+        "both_stopped_after_workflow_start_seconds": 76.41,
+        "private_audit_evidence_sha256": "7b3eb420451503903082e534ffdd9619c6d862f150f71781b43fb6a3b625950f"
+      }
+    ],
+    "app_and_writer_exit_codes": {
+      "driver": [
+        0,
+        0
+      ],
+      "worker": [
+        0,
+        0
+      ]
+    },
     "forced_stop_exercised": false,
-    "throughput_benchmark": false
+    "throughput_benchmark": false,
+    "verified_across_cases": {
+      "both_tasks_stopped": true,
+      "no_active_tasks_remained": true,
+      "temporary_roles_and_network_removed": true,
+      "temporary_secrets_scheduled_for_deletion": true
+    }
   },
   "private_audit_evidence_sha256": "c2a68ca4c951c373b1df0e61a840f91c8d97561db65b2e2dbbb38d66708d9949",
-  "completion_claim": "Pilot passed for Hi only; no claim that the full two-case matrix or OpenSpec 4.6 is closed."
+  "completion_claim": "OpenSpec 4.6 local and separate-AZ validation matrix complete for Hi and Once; no release or performance claim."
 }
