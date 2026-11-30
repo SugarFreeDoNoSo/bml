@@ -47,6 +47,12 @@ struct Descriptor {
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
+fn validate_descriptor_len(len: usize, max_descriptor: u64) -> Result<(), String> {
+    if len as u64 > max_descriptor {
+        return Err("shard descriptor exceeds budget".into());
+    }
+    Ok(())
+}
 
 /// Export encoded GGUF tensor bytes for one nonempty layer range. The output
 /// directory must not exist. `max_bytes` applies to the encoded tensor payload.
@@ -113,9 +119,7 @@ pub fn export_layer_weights(
         tensors: entries,
     };
     let encoded = serde_json::to_vec(&desc).map_err(|e| e.to_string())?;
-    if encoded.len() as u64 > MAX_DESCRIPTOR {
-        return Err("shard descriptor exceeds budget".into());
-    }
+    validate_descriptor_len(encoded.len(), MAX_DESCRIPTOR)?;
     fs::create_dir(output).map_err(|e| e.to_string())?;
     let result = (|| {
         let mut f = fs::File::create(output.join("weights.bin")).map_err(|e| e.to_string())?;
@@ -282,5 +286,187 @@ impl VerifiedLayerWeights {
             .ok_or("tensor row outside payload")?;
         let dtype = bml_gguf::GgufDataType::from_u32(entry.dtype).ok_or("unknown tensor dtype")?;
         bml_gguf::decode_f32(dtype, data, columns).map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TempDir(std::path::PathBuf);
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temp_dir(tag: &str) -> TempDir {
+        let dir = std::env::temp_dir().join(format!(
+            "bml-shard-unit-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        TempDir(dir)
+    }
+
+    fn write_synthetic_shard(
+        dir: &Path,
+        artifact_sha: &str,
+        start: u32,
+        end: u32,
+        override_name: Option<(usize, &str)>,
+    ) -> String {
+        let mut payload = Vec::new();
+        let mut entries = Vec::new();
+        // Each tensor is F32 [2, 3] = 6 floats = 24 bytes with distinct values.
+        for layer in start..end {
+            for (t_idx, suffix) in TENSORS.iter().enumerate() {
+                let global_idx = (layer - start) as usize * TENSORS.len() + t_idx;
+                let offset = payload.len() as u64;
+                let base = (global_idx * 10) as f32;
+                let mut bytes = Vec::with_capacity(24);
+                for k in 0..6 {
+                    bytes.extend_from_slice(&(base + (k + 1) as f32).to_le_bytes());
+                }
+                payload.extend_from_slice(&bytes);
+                let name = match override_name {
+                    Some((idx, custom)) if idx == global_idx => custom.to_string(),
+                    _ => format!("blk.{layer}.{suffix}"),
+                };
+                entries.push(Entry {
+                    name,
+                    dims: vec![2, 3],
+                    dtype: bml_gguf::GgufDataType::F32 as u32,
+                    offset,
+                    length: bytes.len() as u64,
+                    sha256: hash(&bytes),
+                });
+            }
+        }
+        let desc = Descriptor {
+            version: 1,
+            artifact_sha256: artifact_sha.into(),
+            source_sha256: hash(b"source"),
+            start,
+            end,
+            payload_sha256: hash(&payload),
+            payload_length: payload.len() as u64,
+            tensors: entries,
+        };
+        let encoded = serde_json::to_vec(&desc).unwrap();
+        fs::write(dir.join("weights.bin"), &payload).unwrap();
+        fs::write(dir.join("weights.json"), &encoded).unwrap();
+        hash(&encoded)
+    }
+
+    #[test]
+    fn hash_descriptor_budget_and_open_guards_enforce_exact_contracts() {
+        assert_eq!(MAX_DESCRIPTOR, 16_777_216);
+        validate_descriptor_len(128, 128).unwrap();
+        assert_eq!(
+            validate_descriptor_len(129, 128).unwrap_err(),
+            "shard descriptor exceeds budget"
+        );
+        assert_eq!(
+            hash(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hash(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+
+        let artifact = hash(b"artifact");
+        let dir = temp_dir("open");
+        let digest = write_synthetic_shard(&dir.0, &artifact, 0, 2, None);
+
+        // Valid 2-layer shard opens and decodes every row using stride = length / rows.
+        let opened = VerifiedLayerWeights::open(&dir.0, &digest, &artifact, 0..2, 100_000).unwrap();
+        assert_eq!(opened.layers(), 0..2);
+        assert_eq!(
+            opened.decode_row_f32("blk.0.attn_norm.weight", 0).unwrap(),
+            vec![1.0, 2.0]
+        );
+        assert_eq!(
+            opened.decode_row_f32("blk.0.attn_norm.weight", 1).unwrap(),
+            vec![3.0, 4.0]
+        );
+        assert_eq!(
+            opened.decode_row_f32("blk.0.attn_norm.weight", 2).unwrap(),
+            vec![5.0, 6.0]
+        );
+        assert_eq!(
+            opened
+                .decode_row_f32("blk.0.attn_norm.weight", 3)
+                .unwrap_err(),
+            "invalid shard row layout"
+        );
+        assert_eq!(
+            opened.decode_row_f32("blk.1.attn_norm.weight", 1).unwrap(),
+            vec![93.0, 94.0]
+        );
+
+        // Artifact SHA mismatch must fail even when descriptor hash matches.
+        assert_eq!(
+            VerifiedLayerWeights::open(&dir.0, &digest, &hash(b"other"), 0..2, 100_000)
+                .err()
+                .as_deref(),
+            Some("shard identity, range or budget mismatch")
+        );
+
+        // Empty layer range (start == end) with matching descriptor hash must fail.
+        let empty_dir = temp_dir("empty_range");
+        let empty_digest = write_synthetic_shard(&empty_dir.0, &artifact, 1, 1, None);
+        assert_eq!(
+            VerifiedLayerWeights::open(&empty_dir.0, &empty_digest, &artifact, 1..1, 100_000)
+                .err()
+                .as_deref(),
+            Some("shard identity, range or budget mismatch")
+        );
+
+        // Misnamed tensor in layer 1 (index 9) with valid descriptor hash must fail layout check.
+        let bad_name_dir = temp_dir("bad_name");
+        let bad_name_digest = write_synthetic_shard(
+            &bad_name_dir.0,
+            &artifact,
+            0,
+            2,
+            Some((9, "blk.0.attn_norm.weight")),
+        );
+        assert_eq!(
+            VerifiedLayerWeights::open(&bad_name_dir.0, &bad_name_digest, &artifact, 0..2, 100_000)
+                .err()
+                .as_deref(),
+            Some("invalid shard tensor layout")
+        );
+
+        // Non-divisible length or zero columns/rows fails decode_row_f32 directly.
+        let mut bad_rows = opened;
+        bad_rows.descriptor.tensors[0].length = 25;
+        assert_eq!(
+            bad_rows
+                .decode_row_f32("blk.0.attn_norm.weight", 0)
+                .unwrap_err(),
+            "invalid shard row layout"
+        );
+        bad_rows.descriptor.tensors[0].length = 24;
+        bad_rows.descriptor.tensors[0].dims = vec![0, 3];
+        assert_eq!(
+            bad_rows
+                .decode_row_f32("blk.0.attn_norm.weight", 0)
+                .unwrap_err(),
+            "invalid shard row layout"
+        );
+        bad_rows.descriptor.tensors[0].dims = vec![2, 0];
+        assert_eq!(
+            bad_rows
+                .decode_row_f32("blk.0.attn_norm.weight", 0)
+                .unwrap_err(),
+            "invalid shard row layout"
+        );
     }
 }

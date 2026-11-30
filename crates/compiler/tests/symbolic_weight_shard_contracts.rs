@@ -232,6 +232,25 @@ fn shard_export_is_range_bounded_and_requires_trusted_identity() {
     .unwrap();
     let identity = checked_identity(&artifact, None).unwrap();
     let shard = root.join("shard");
+    assert_eq!(
+        export_layer_weights(&artifact, None, 1..1, &shard, 1_000_000).unwrap_err(),
+        "invalid layer range"
+    );
+    assert_eq!(
+        export_layer_weights(
+            &artifact,
+            None,
+            std::ops::Range { start: 2, end: 1 },
+            &shard,
+            1_000_000
+        )
+        .unwrap_err(),
+        "invalid layer range"
+    );
+    assert_eq!(
+        export_layer_weights(&artifact, None, 0..4, &shard, 1_000_000).unwrap_err(),
+        "invalid layer range"
+    );
     assert!(export_layer_weights(&artifact, None, 1..3, &shard, 1).is_err());
     assert!(!shard.exists());
     let digest = export_layer_weights(&artifact, None, 1..3, &shard, 1_000_000).unwrap();

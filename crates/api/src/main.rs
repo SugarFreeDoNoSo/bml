@@ -607,7 +607,7 @@ fn generate_local(
     if maximum == 0 {
         return Ok(String::new());
     }
-    let capacity = u32::try_from(ids.len() + maximum).map_err(|_| "context size overflow")?;
+    let capacity = u32::try_from(ids.len() + maximum - 1).map_err(|_| "context size overflow")?;
     let mut cache = bml_compiler::HashConsedKV::try_new(
         config.n_layers,
         compiler.n_kv_heads(),
@@ -800,6 +800,11 @@ mod tests {
         assert_eq!(complete_utf8_prefix(&[b'a', 0xe2, 0x82]), 1);
         assert_eq!(complete_utf8_prefix(&[b'a', 0xe2, 0x82, 0xac]), 4);
         assert_eq!(complete_utf8_prefix(&[0xff, 0xe2]), 1);
+        assert_eq!(
+            complete_utf8_prefix(&[b'a', b'b', 0xff, b'c', 0xe2, 0x82]),
+            4
+        );
+        assert_eq!(complete_utf8_prefix(&[b'a', 0xff, 0xff, b'b', 0xe2]), 4);
     }
 
     #[test]
@@ -960,5 +965,156 @@ mod tests {
             );
         }
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn local_scheduler_handles_json_and_sse_streaming_and_temperature_validation() {
+        let fixture = token_fixture::fixture();
+        let compiler = InferenceCompiler::open(&fixture.0).unwrap();
+        let (mut state, batches) = state(8);
+        let inner = Arc::get_mut(&mut state).unwrap();
+        inner.config = compiler.config().clone();
+        inner.backend = ModelBackend::Local(Mutex::new(LocalModel::Native(Box::new(compiler))));
+        start_scheduler(&state, batches);
+
+        for bad_temp in [-0.1, f64::NAN, f64::INFINITY] {
+            let bad = completions(
+                State(state.clone()),
+                Json(CompletionRequest {
+                    prompt: "x".into(),
+                    max_tokens: 2,
+                    temperature: bad_temp,
+                    stream: false,
+                }),
+            )
+            .await;
+            assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+        }
+        assert_eq!(state.pending_requests.load(Ordering::SeqCst), 0);
+
+        let json_resp = completions(
+            State(state.clone()),
+            Json(CompletionRequest {
+                prompt: "x".into(),
+                max_tokens: 6,
+                temperature: 0.0,
+                stream: false,
+            }),
+        )
+        .await;
+        assert_eq!(json_resp.status(), StatusCode::OK);
+        let json_body = axum::body::to_bytes(json_resp.into_body(), 65536)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&json_body).unwrap();
+        assert_eq!(parsed["choices"][0]["text"], "é");
+        assert_eq!(parsed["choices"][0]["finish_reason"], "stop");
+
+        let sse_resp = completions(
+            State(state.clone()),
+            Json(CompletionRequest {
+                prompt: "x".into(),
+                max_tokens: 6,
+                temperature: 0.0,
+                stream: true,
+            }),
+        )
+        .await;
+        assert_eq!(sse_resp.status(), StatusCode::OK);
+        assert_eq!(sse_resp.headers()["content-type"], "text/event-stream");
+        let sse_body = axum::body::to_bytes(sse_resp.into_body(), 65536)
+            .await
+            .unwrap();
+        let sse_text = String::from_utf8(sse_body.to_vec()).unwrap();
+        let mut streamed = String::new();
+        let mut done = 0usize;
+        for line in sse_text.lines().filter_map(|l| l.strip_prefix("data: ")) {
+            if line == "[DONE]" {
+                done += 1;
+                continue;
+            }
+            let event: serde_json::Value = serde_json::from_str(line).unwrap();
+            streamed.push_str(event["choices"][0]["text"].as_str().unwrap());
+        }
+        assert_eq!(streamed, "é");
+        assert_eq!(done, 1);
+    }
+
+    #[test]
+    fn local_generation_enforces_exact_context_and_final_step_decode_boundaries() {
+        let fixture = token_fixture::fixture();
+        let compiler = InferenceCompiler::open(&fixture.0).unwrap();
+        let context_limit = compiler.config().context_length as usize;
+        // Build prompts whose encoded length is exactly context_limit and context_limit + 1.
+        let mut exact_prompt = String::new();
+        while compiler.vocab().encode(&exact_prompt).unwrap().len() < context_limit {
+            exact_prompt.push('x');
+        }
+        assert_eq!(
+            compiler.vocab().encode(&exact_prompt).unwrap().len(),
+            context_limit
+        );
+        let over_prompt = format!("{exact_prompt}x");
+        assert_eq!(
+            compiler.vocab().encode(&over_prompt).unwrap().len(),
+            context_limit + 1
+        );
+
+        let mut model = LocalModel::Native(Box::new(compiler));
+        // Exact context_limit prompt succeeds with maximum == 0.
+        let exact_out = generate_local(
+            &mut model,
+            &CompletionRequest {
+                prompt: exact_prompt,
+                max_tokens: 1,
+                temperature: 0.0,
+                stream: false,
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(exact_out, "");
+
+        // context_limit + 1 must fail.
+        let over_err = generate_local(
+            &mut model,
+            &CompletionRequest {
+                prompt: over_prompt,
+                max_tokens: 1,
+                temperature: 0.0,
+                stream: false,
+            },
+            |_| true,
+        )
+        .unwrap_err();
+        assert_eq!(over_err, "prompt is empty or exceeds model context");
+
+        // max_tokens = 1 and max_tokens = 2 allocate exact capacity ids.len() + maximum - 1,
+        // so any extra forward_cached on the final step overflows KV cache capacity.
+        let one_tok = generate_local(
+            &mut model,
+            &CompletionRequest {
+                prompt: "x".into(),
+                max_tokens: 1,
+                temperature: 0.0,
+                stream: false,
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(one_tok, "\u{fffd}");
+
+        let two_tok = generate_local(
+            &mut model,
+            &CompletionRequest {
+                prompt: "x".into(),
+                max_tokens: 2,
+                temperature: 0.0,
+                stream: false,
+            },
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(two_tok, "é");
     }
 }

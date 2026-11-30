@@ -124,3 +124,80 @@ fn f16_to_f32(bits: u16) -> f32 {
     // Sign, exponent and mantissa occupy disjoint fields; adding them is exact.
     f32::from_bits(sign + magnitude)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reference_dequantize_q6_k_block(block: &[u8; 210]) -> [f32; 256] {
+        let mut out = [0.0_f32; 256];
+        let d = f16_to_f32(u16::from_le_bytes([block[208], block[209]]));
+        let ql = &block[0..128];
+        let qh = &block[128..192];
+        let sc = &block[192..208];
+        for n in (0..256).step_by(128) {
+            let ql_n = &ql[n / 2..];
+            let qh_n = &qh[n / 4..];
+            let sc_n = &sc[n / 16..];
+            for l in 0..32 {
+                let is = l / 16;
+                let q1 = ((ql_n[l] & 0xF) | ((qh_n[l] & 3) << 4)) as i32 - 32;
+                let q2 = ((ql_n[l + 32] & 0xF) | (((qh_n[l] >> 2) & 3) << 4)) as i32 - 32;
+                let q3 = ((ql_n[l] >> 4) | (((qh_n[l] >> 4) & 3) << 4)) as i32 - 32;
+                let q4 = ((ql_n[l + 32] >> 4) | (((qh_n[l] >> 6) & 3) << 4)) as i32 - 32;
+                out[n + l] = (d * f32::from(sc_n[is] as i8)) * q1 as f32;
+                out[n + l + 32] = (d * f32::from(sc_n[is + 2] as i8)) * q2 as f32;
+                out[n + l + 64] = (d * f32::from(sc_n[is + 4] as i8)) * q3 as f32;
+                out[n + l + 96] = (d * f32::from(sc_n[is + 6] as i8)) * q4 as f32;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn q6_k_decodes_all_halves_quarters_lanes_and_subscales() {
+        let mut block_a = [0u8; 210];
+        for (i, byte) in block_a[..128].iter_mut().enumerate() {
+            *byte = ((i * 17 + 5) & 0xFF) as u8;
+        }
+        for (i, byte) in block_a[128..192].iter_mut().enumerate() {
+            *byte = ((i * 37 + 0b11_10_01_00) & 0xFF) as u8;
+        }
+        let scales: [i8; 16] = [-3, 2, -1, 5, 4, -2, 7, -6, 3, -4, 1, -5, 6, -7, 2, -3];
+        for (byte, &s) in block_a[192..208].iter_mut().zip(&scales) {
+            *byte = s as u8;
+        }
+        // f16 0.5 = 0x3800
+        block_a[208..210].copy_from_slice(&0x3800_u16.to_le_bytes());
+
+        // Second block exercises signed zero when quant == 0 (low=0, high=2 => 32-32=0) and scale*subscale < 0.
+        let mut block_b = [0u8; 210];
+        block_b[128..192].fill(0b10_10_10_10);
+        block_b[192..208].fill((-2_i8) as u8);
+        block_b[208..210].copy_from_slice(&0x3800_u16.to_le_bytes());
+
+        let mut payload = Vec::with_capacity(420);
+        payload.extend_from_slice(&block_a);
+        payload.extend_from_slice(&block_b);
+
+        let decoded = decode_f32(GgufDataType::Q6_K, &payload, 512).unwrap();
+        let expected_a = reference_dequantize_q6_k_block(&block_a);
+        let expected_b = reference_dequantize_q6_k_block(&block_b);
+
+        for (i, (&got, &want)) in decoded[..256].iter().zip(&expected_a).enumerate() {
+            assert_eq!(
+                got.to_bits(),
+                want.to_bits(),
+                "Q6_K block_a mismatch at index {i}: got={got}, want={want}"
+            );
+        }
+        for (i, (&got, &want)) in decoded[256..].iter().zip(&expected_b).enumerate() {
+            assert_eq!(
+                got.to_bits(),
+                want.to_bits(),
+                "Q6_K block_b mismatch at index {i}: got={got}, want={want}"
+            );
+            assert_eq!(got.to_bits(), (-0.0_f32).to_bits());
+        }
+    }
+}

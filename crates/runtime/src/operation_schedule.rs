@@ -571,4 +571,92 @@ mod tests {
             assert!(analyze(&[fragment], &context, &buffer).is_none());
         }
     }
+
+    #[test]
+    fn index_range_read_pick_and_nesting_depth_enforce_exact_boundaries() {
+        assert_eq!(IndexRange::constant(0.0), IndexRange::Known(0, 0));
+        assert_eq!(IndexRange::constant(-0.0), IndexRange::Known(0, 0));
+        assert_eq!(
+            IndexRange::constant(f64::from(u32::MAX)),
+            IndexRange::Known(u32::MAX, u32::MAX)
+        );
+        assert_eq!(
+            IndexRange::constant(f64::from(u32::MAX) + 1.0),
+            IndexRange::Unknown
+        );
+        assert_eq!(IndexRange::constant(-1.0), IndexRange::Unknown);
+        assert_eq!(IndexRange::constant(1.5), IndexRange::Unknown);
+        assert_eq!(IndexRange::constant(f64::NAN), IndexRange::Unknown);
+        assert_eq!(IndexRange::constant(f64::INFINITY), IndexRange::Unknown);
+
+        assert_eq!(
+            IndexRange::Known(1, 2).arithmetic(IndexRange::Known(3, 4), false),
+            IndexRange::Known(4, 6)
+        );
+        assert_eq!(
+            IndexRange::Known(1, 2).arithmetic(IndexRange::Known(3, 4), true),
+            IndexRange::Known(3, 8)
+        );
+
+        // Multi-slot range read: slot_size = 4, addresses [2..=9] span slots 0, 1, 2 (not 3).
+        let buffer = ResultBuffer::new(4, 4);
+        let mut access = Access {
+            reads: vec![false; 4],
+            writes: vec![false; 4],
+            stack_capacity: 0,
+        };
+        access.read(2, IndexRange::Known(0, 7), &buffer);
+        assert_eq!(access.reads, [true, true, true, false]);
+
+        // Pick { depth: 1 } must read the deeper constant (2.0 -> slot 1), not top (4.0 -> slot 2).
+        let context = EvalContext::new(&[], &[]);
+        let slot_buf = ResultBuffer::new(4, 2);
+        let mut pick_frag = operation(0, 3);
+        pick_frag.const_pool = Some(vec![2.0, 4.0]);
+        pick_frag.fragment.ops = vec![
+            RpnOp::Const(0),
+            RpnOp::Const(1),
+            RpnOp::Pick { depth: 1 },
+            RpnOp::VarIndexed { base: 0 },
+            RpnOp::Zero,
+            RpnOp::StoreResult { slot: 3 },
+            RpnOp::Drop,
+            RpnOp::Drop,
+        ];
+        let picked = analyze(&[pick_frag], &context, &slot_buf).unwrap();
+        assert_eq!(picked[0].reads, [false, true, false, false]);
+
+        let mut bad_pick = operation(0, 3);
+        bad_pick.fragment.ops = vec![
+            RpnOp::One,
+            RpnOp::Pick { depth: 1 },
+            RpnOp::Drop,
+            RpnOp::Drop,
+        ];
+        assert!(analyze(&[bad_pick], &context, &slot_buf).is_none());
+
+        // Exact loop nesting depth 32 must be accepted; depth 33 must return None.
+        let nested_loops = |levels: usize| {
+            let mut body = vec![RpnOp::Drop];
+            for _ in 1..levels {
+                let mut outer = vec![RpnOp::Loop {
+                    count: 1,
+                    body_len: body.len() as u32,
+                }];
+                outer.extend(body);
+                outer.push(RpnOp::Drop);
+                body = outer;
+            }
+            let mut ops = vec![RpnOp::Loop {
+                count: 1,
+                body_len: body.len() as u32,
+            }];
+            ops.extend(body);
+            let mut frag = operation(0, 1);
+            frag.fragment.ops = ops;
+            frag
+        };
+        assert!(analyze(&[nested_loops(32)], &context, &slot_buf).is_some());
+        assert!(analyze(&[nested_loops(33)], &context, &slot_buf).is_none());
+    }
 }

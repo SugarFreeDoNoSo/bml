@@ -339,7 +339,7 @@ pub fn compile_operation_with_rms_bounds(
         roots,
         weights,
     } = build_dag(op, width, epsilon, nodes, bounds)?;
-    if soa.len() != nodes || soa.len() > limits.max_nodes {
+    if soa.len() != nodes {
         return Err("symbolic construction node count changed".into());
     }
     if soa.const_pool != base_signature.fixed || weights.len() != base_signature.external {
@@ -550,4 +550,202 @@ pub(super) fn finish_with_basis(
         layout,
         graphs,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operation_names_and_signatures_cover_every_variant() {
+        let names = [
+            (Operation::Dot, "dot"),
+            (Operation::DownDot, "down_dot"),
+            (Operation::AttentionDot, "attention_dot"),
+            (Operation::WeightedSum, "weighted_sum"),
+            (Operation::Norm, "rms_norm"),
+            (Operation::Rope, "rope"),
+            (Operation::Softmax, "softmax"),
+            (Operation::Swiglu, "swiglu"),
+            (Operation::Add, "residual_add"),
+            (Operation::Scale, "scale"),
+        ];
+        for (op, expected) in names {
+            assert_eq!(op.name(), expected);
+        }
+
+        for op in [Operation::Dot, Operation::DownDot] {
+            let sig = op.signature(4, 1e-5).unwrap();
+            assert_eq!(
+                sig,
+                KernelSignature {
+                    inputs: 4,
+                    external: 4,
+                    outputs: 1,
+                    fixed: vec![],
+                }
+            );
+        }
+        assert_eq!(
+            Operation::Norm.signature(4, 1e-5).unwrap(),
+            KernelSignature {
+                inputs: 4,
+                external: 4,
+                outputs: 4,
+                fixed: vec![0.25, 1e-5, 0.5],
+            }
+        );
+        assert_eq!(
+            Operation::Softmax.signature(3, 1e-5).unwrap(),
+            KernelSignature {
+                inputs: 3,
+                external: 0,
+                outputs: 3,
+                fixed: vec![std::f64::consts::LOG2_E],
+            }
+        );
+        assert_eq!(
+            Operation::Rope.signature(2, 1e-5).unwrap(),
+            KernelSignature {
+                inputs: 2,
+                external: 2,
+                outputs: 2,
+                fixed: vec![],
+            }
+        );
+        assert_eq!(
+            Operation::Swiglu.signature(1, 1e-5).unwrap(),
+            KernelSignature {
+                inputs: 2,
+                external: 0,
+                outputs: 1,
+                fixed: vec![std::f64::consts::LOG2_E],
+            }
+        );
+        for op in [Operation::Add, Operation::Scale] {
+            assert_eq!(
+                op.signature(1, 1e-5).unwrap(),
+                KernelSignature {
+                    inputs: 2,
+                    external: 0,
+                    outputs: 1,
+                    fixed: vec![],
+                }
+            );
+        }
+        assert!(Operation::AttentionDot.signature(4, 1e-5).is_err());
+        assert!(Operation::WeightedSum.signature(4, 1e-5).is_err());
+    }
+
+    #[test]
+    fn buffer_literal_count_and_symbolic_opcode_predicate_enforce_exact_contracts() {
+        let small = KernelSignature {
+            inputs: 2,
+            external: 0,
+            outputs: 3,
+            fixed: vec![1.0, 2.0],
+        };
+        assert_eq!(small.buffer_literal_count(), Ok(5));
+
+        let exact_max = KernelSignature {
+            inputs: 1,
+            external: 0,
+            outputs: u32::MAX as usize - 1,
+            fixed: vec![1.0],
+        };
+        assert_eq!(exact_max.buffer_literal_count(), Ok(u32::MAX as usize));
+
+        let over_u32 = KernelSignature {
+            inputs: 1,
+            external: 0,
+            outputs: u32::MAX as usize,
+            fixed: vec![1.0],
+        };
+        assert_eq!(
+            over_u32.buffer_literal_count(),
+            Err("symbolic output constant index overflow")
+        );
+
+        let overflow = KernelSignature {
+            inputs: 1,
+            external: 0,
+            outputs: usize::MAX,
+            fixed: vec![1.0],
+        };
+        assert_eq!(
+            overflow.buffer_literal_count(),
+            Err("symbolic output constant size overflow")
+        );
+
+        for allowed in [
+            RpnOp::One,
+            RpnOp::Var(0),
+            RpnOp::Const(0),
+            RpnOp::Bml,
+            RpnOp::Pick { depth: 0 },
+            RpnOp::Dup,
+            RpnOp::Drop,
+            RpnOp::Swap,
+            RpnOp::StoreResult { slot: 0 },
+        ] {
+            assert!(is_symbolic_opcode(&allowed), "must allow {allowed:?}");
+        }
+        for disallowed in [
+            RpnOp::Zero,
+            RpnOp::FAdd,
+            RpnOp::FMul,
+            RpnOp::FMax,
+            RpnOp::VarIndexed { base: 0 },
+            RpnOp::ContextVarIndexed { base: 0 },
+            RpnOp::ContextConstIndexed { base: 0 },
+            RpnOp::Loop {
+                count: 1,
+                body_len: 0,
+            },
+        ] {
+            assert!(
+                !is_symbolic_opcode(&disallowed),
+                "must reject {disallowed:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn compile_operation_enforces_fragment_threshold_node_budget_and_affine_width() {
+        let op_size = std::mem::size_of::<RpnOp>();
+        let mut limits = KernelLimits {
+            fragment_bytes: op_size - 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            compile_operation(Operation::Add, 1, 1e-5, limits)
+                .err()
+                .as_deref(),
+            Some("symbolic fragment threshold too small")
+        );
+        limits.fragment_bytes = op_size;
+        compile_operation(Operation::Add, 1, 1e-5, limits)
+            .expect("exact size_of::<RpnOp>() threshold must succeed");
+
+        for op in [Operation::Norm, Operation::Softmax] {
+            let exact_nodes = required_nodes(op, 4, 1e-5, None).unwrap();
+            let dag = build_dag(op, 4, 1e-5, exact_nodes, None).unwrap();
+            assert_eq!(dag.soa.len(), exact_nodes);
+
+            let mut exact_limits = KernelLimits {
+                max_nodes: exact_nodes,
+                ..Default::default()
+            };
+            compile_operation(op, 4, 1e-5, exact_limits)
+                .expect("exact required_nodes budget must succeed");
+
+            exact_limits.max_nodes = exact_nodes - 1;
+            assert_eq!(
+                compile_operation(op, 4, 1e-5, exact_limits)
+                    .err()
+                    .as_deref(),
+                Some("symbolic node budget exceeded")
+            );
+        }
+    }
 }

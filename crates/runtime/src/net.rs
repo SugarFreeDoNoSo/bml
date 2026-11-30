@@ -432,11 +432,27 @@ mod tests {
 
     #[test]
     fn msg_type_roundtrip() {
-        for i in 0..12 {
-            let mt = MsgType::from_u32(i).unwrap();
-            assert_eq!(mt as u32, i);
+        let expected = [
+            (0, MsgType::ExecuteFragment),
+            (1, MsgType::ReportResult),
+            (2, MsgType::StealWork),
+            (3, MsgType::HealthCheck),
+            (4, MsgType::BatchRequest),
+            (5, MsgType::BatchResult),
+            (6, MsgType::VectorMatmul),
+            (7, MsgType::VectorResult),
+            (8, MsgType::EnqueueFragment),
+            (9, MsgType::EnqueueResult),
+            (10, MsgType::ExecuteGraph),
+            (11, MsgType::GraphResult),
+        ];
+        for (raw, variant) in expected {
+            assert_eq!(MsgType::from_u32(raw), Some(variant));
+            assert_eq!(variant as u32, raw);
         }
-        assert!(MsgType::from_u32(99).is_none());
+        assert_eq!(MsgType::from_u32(12), None);
+        assert_eq!(MsgType::from_u32(99), None);
+        assert_eq!(MsgType::from_u32(u32::MAX), None);
     }
     #[test]
     fn node_rejects_wrong_response_types() {
@@ -481,9 +497,32 @@ mod tests {
         for count in [0, 64, u64::MAX] {
             let mut payload = vec![1];
             payload.extend_from_slice(&count.to_le_bytes());
-            assert_eq!(NodeHealth::decode(&payload).unwrap().pending, Some(count));
+            assert_eq!(
+                NodeHealth::decode(&payload).unwrap(),
+                NodeHealth {
+                    alive: true,
+                    pending: Some(count),
+                }
+            );
+            payload[0] = 0;
+            assert_eq!(
+                NodeHealth::decode(&payload).unwrap(),
+                NodeHealth {
+                    alive: false,
+                    pending: Some(count),
+                }
+            );
         }
-        for payload in [vec![], vec![2], vec![1, 0], vec![1; 8], vec![1; 10]] {
+        let mut bad_nine = vec![2];
+        bad_nine.extend_from_slice(&7_u64.to_le_bytes());
+        for payload in [
+            vec![],
+            vec![2],
+            bad_nine,
+            vec![1, 0],
+            vec![1; 8],
+            vec![1; 10],
+        ] {
             assert_eq!(
                 NodeHealth::decode(&payload).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
@@ -525,6 +564,38 @@ mod tests {
                 assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
             }
             drop(client);
+        }
+    }
+
+    #[test]
+    fn node_handle_enqueue_fragment_handles_admitted_full_and_invalid_responses() {
+        let timeout = Some(std::time::Duration::from_secs(2));
+        for (reply_type, reply_payload, expected) in [
+            (MsgType::EnqueueResult, vec![1], Some(true)),
+            (MsgType::EnqueueResult, vec![0], Some(false)),
+            (MsgType::EnqueueResult, vec![2], None),
+            (MsgType::ReportResult, vec![1], None),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(timeout).unwrap();
+                stream.set_write_timeout(timeout).unwrap();
+                let req = recv_msg(&mut stream).unwrap();
+                assert_eq!(req.msg_type, MsgType::EnqueueFragment);
+                assert_eq!(req.payload, vec![9, 8, 7]);
+                send_msg(&mut stream, &Message::new(reply_type, reply_payload)).unwrap();
+            });
+            let mut node = NodeHandle::connect(&address.to_string()).unwrap();
+            node.stream_mut().set_read_timeout(timeout).unwrap();
+            node.stream_mut().set_write_timeout(timeout).unwrap();
+            let outcome = node.enqueue_fragment(&[9, 8, 7]);
+            match expected {
+                Some(flag) => assert_eq!(outcome.unwrap(), flag),
+                None => assert_eq!(outcome.unwrap_err().kind(), io::ErrorKind::InvalidData),
+            }
+            server.join().unwrap();
         }
     }
 }
