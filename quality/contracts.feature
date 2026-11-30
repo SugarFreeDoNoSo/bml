@@ -902,3 +902,11 @@ Then it rejects the request before expensive generation
     When expressions are built with and without HashConsRegistry and linearized to RPN
     Then deduplicated DAG and RPN instruction counts scale sublinearly in logical BML ops with empty constant pools
     And deduplicated, unshared RPN and direct unshared scalar evaluations match the exact oracle bits on distinct inputs
+
+  @C120
+  Scenario: Packed F32 heads enforce payload budgets and separate opt-in FMA reports exactness or divergence
+    Given packed F32 head layouts and a separate opt-in AVX+FMA experimental module with a declared numerical policy
+    When packed head budgets, reuse, capability detection, divergence reporting and FMA projections are exercised
+    Then exact payload budgets admit packing while short or overflowing budgets reject without partial state
+    And the 32-bit FMA divergence control flags distinct bits without claiming exact parity
+    And FMA errors preserve caller output bits while supported CPUs report bit-exact widened F64 accumulation

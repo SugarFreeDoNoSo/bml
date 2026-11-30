@@ -14,6 +14,7 @@ bml-runtime = { path = "../runtime" }
 
 [dev-dependencies]
 bml-gguf = { path = "../gguf", features = ["tensor"] }
+bml-kernels = { path = "../kernels", features = ["native-f32-fma-experimental"] }
 criterion.workspace = true
 proptest.workspace = true
 loom.workspace = true
@@ -46,3 +47,7 @@ path = "../../tests/integration/bmlgraph_integration.rs"
 [[test]]
 name = "gguf_tensor_bridge"
 path = "../../tests/integration/gguf_tensor_bridge.rs"
+
+[[test]]
+name = "native_f32_contracts"
+path = "../../tests/integration/native_f32_contracts.rs"

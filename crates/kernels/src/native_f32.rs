@@ -111,7 +111,11 @@ pub struct ProjectionWork {
     pub scalar_rows: usize,
 }
 
-fn validate_shape(rows: usize, cols: usize, weight_bytes: usize) -> Result<(), ProjectionError> {
+pub(crate) fn validate_shape(
+    rows: usize,
+    cols: usize,
+    weight_bytes: usize,
+) -> Result<(), ProjectionError> {
     if cols == 0 {
         return Err(ProjectionError::EmptyInput);
     }
@@ -176,7 +180,7 @@ pub fn project(
 }
 
 #[inline]
-fn weight_at(weights: &[u8], byte_offset: usize) -> f64 {
+pub(crate) fn weight_at(weights: &[u8], byte_offset: usize) -> f64 {
     f64::from(f32::from_le_bytes(
         weights[byte_offset..][..4].try_into().unwrap(),
     ))
@@ -547,6 +551,21 @@ impl PackedHead {
     pub fn bytes(&self) -> usize {
         self.data.capacity() * 4
     }
+    /// Number of output rows represented by this packed layout.
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+    /// Number of input columns represented by this packed layout.
+    pub fn cols(&self) -> usize {
+        self.cols
+    }
+    #[cfg(all(
+        feature = "native-f32-fma-experimental",
+        any(target_arch = "x86", target_arch = "x86_64")
+    ))]
+    pub(crate) fn data(&self) -> &[f32] {
+        &self.data
+    }
     /// Apply the AVX head to one activation and write the ordered F64 sums as F32.
     pub fn run(&self, input: &[f32], out: &mut [f32]) -> Result<ProjectionWork, String> {
         if input.len() != self.cols || out.len() != self.rows || !Backend::Avx.available() {
@@ -633,7 +652,10 @@ fn head_budget_precedes_allocation() {
             .unwrap_err()
             .contains("requires 32 bytes"));
     }
-    assert_eq!(PackedHead::new(&[0; 32], 2, 4, 32).unwrap().bytes(), 32);
+    let packed = PackedHead::new(&[0; 32], 2, 4, 32).unwrap();
+    assert_eq!(packed.bytes(), 32);
+    assert_eq!(packed.rows(), 4);
+    assert_eq!(packed.cols(), 2);
     for (r, c) in [
         (usize::MAX, 2),
         (1, usize::MAX / 4 + 1),

@@ -1205,5 +1205,14 @@
       "square_repeated_chain_deduplicates_quadratic_ops_to_linear_sqrt_n_without_folding",
       "binary_repeated_tree_deduplicates_exponential_ops_to_logarithmic_without_folding"
     ]
+  },
+  "C120": {
+    "package": "bml-tests",
+    "target": "native_f32_contracts",
+    "tests": [
+      "packed_head_enforces_exact_budget_reuse_dimensions_and_overflow_bounds",
+      "experimental_fma_contract_separates_capability_policy_and_divergence_reporting",
+      "experimental_fma_preserves_output_on_error_and_reports_exact_bits_on_supported_cpu"
+    ]
   }
 }

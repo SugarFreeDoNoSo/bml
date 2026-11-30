@@ -10,6 +10,11 @@ description = "Checked experimental SIMD kernels for BML code representation"
 default = []
 tensor-simd = []
 native-f32 = []
+native-f32-fma-experimental = ["native-f32"]
 
 [dependencies]
 bml-domain = { path = "../domain", version = "1.0.0" }
+
+[[example]]
+name = "native_f32_experiment"
+required-features = ["native-f32-fma-experimental"]

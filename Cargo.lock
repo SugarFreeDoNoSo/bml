@@ -323,6 +323,7 @@ dependencies = [
  "bml-compiler",
  "bml-domain",
  "bml-gguf",
+ "bml-kernels",
  "bml-parser",
  "bml-runtime",
  "criterion",

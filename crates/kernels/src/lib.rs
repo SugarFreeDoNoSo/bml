@@ -4,6 +4,8 @@
 //! The opt-in `tensor-simd` feature separately provides native IEEE f64 add/mul.
 //! Neither API approximates exp2/log2 or rewrites symbolic trees.
 //! `native-f32` separately provides ordered native F32/F64 projection kernels.
+//! `native-f32-fma-experimental` separately evaluates opt-in FMA projections under
+//! an explicit numerical policy without altering the exact non-FMA AVX contract.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 use bml_domain::number::Bml;
@@ -16,6 +18,10 @@ pub mod tensor;
 /// Opt-in exact-order F32 projections; separate from symbolic and limb APIs.
 #[cfg(feature = "native-f32")]
 pub mod native_f32;
+
+/// Separate opt-in FMA experiment for F32 projections with explicit divergence reporting.
+#[cfg(feature = "native-f32-fma-experimental")]
+pub mod native_f32_fma_experimental;
 
 /// Requested backend. Forced unavailable backends return an error before work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
