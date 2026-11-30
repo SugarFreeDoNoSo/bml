@@ -356,6 +356,128 @@ fn native_projection_cli_preserves_signed_zero_cancellation_and_cast_oracles() {
 }
 
 #[test]
+fn cli_head_pack_bytes_enforces_eligibility_budget_and_bit_parity() {
+    let files = Files::new();
+    let f32_source = files.path("f32-pack.gguf");
+    std::fs::write(&f32_source, gguf_fixture::fixture_with_encoding(true)).unwrap();
+    let q4_source = files.source();
+    let required_bytes = 260 * 32 * 4;
+    let required_text = required_bytes.to_string();
+    let short_text = (required_bytes - 1).to_string();
+
+    // Packing without explicit AVX is always rejected before evaluation.
+    for extra in [
+        vec!["--head-pack-bytes", required_text.as_str()],
+        vec![
+            "--projection-backend",
+            "scalar",
+            "--head-pack-bytes",
+            required_text.as_str(),
+        ],
+        vec![
+            "--projection-backend",
+            "auto",
+            "--head-pack-bytes",
+            required_text.as_str(),
+        ],
+    ] {
+        let mut args = vec!["--tokens", "1", "--predict", "0"];
+        args.extend(extra);
+        let msg = rejected(&files.run(&f32_source, &args));
+        assert!(msg.contains("AVX"), "{msg}");
+    }
+
+    if !bml_inference::model::F32ProjectionBackend::Avx.available() {
+        let msg = rejected(&files.run(
+            &f32_source,
+            &[
+                "--tokens",
+                "1",
+                "--predict",
+                "0",
+                "--projection-backend",
+                "avx",
+                "--head-pack-bytes",
+                &required_text,
+            ],
+        ));
+        assert!(msg.contains("unavailable"), "{msg}");
+        return;
+    }
+
+    // Quantized head and one-byte-short budget must fail cleanly before execution.
+    let q_msg = rejected(&files.run(
+        &q4_source,
+        &[
+            "--tokens",
+            "1",
+            "--predict",
+            "0",
+            "--projection-backend",
+            "avx",
+            "--head-pack-bytes",
+            &required_text,
+        ],
+    ));
+    assert!(q_msg.contains("F32"), "{q_msg}");
+    let short_msg = rejected(&files.run(
+        &f32_source,
+        &[
+            "--tokens",
+            "1",
+            "--predict",
+            "0",
+            "--projection-backend",
+            "avx",
+            "--head-pack-bytes",
+            &short_text,
+        ],
+    ));
+    assert!(short_msg.contains("budget"), "{short_msg}");
+
+    let base_args = [
+        "--tokens",
+        "1,3,69",
+        "--context",
+        "8",
+        "--predict",
+        "2",
+        "--logits",
+    ];
+    let baseline = without_times(json(&files.run(&f32_source, &base_args)));
+    let mut packed_args = base_args.to_vec();
+    packed_args.extend([
+        "--projection-backend",
+        "avx",
+        "--head-pack-bytes",
+        &required_text,
+    ]);
+    let mut packed = without_times(json(&files.run(&f32_source, &packed_args)));
+    let head_layout = packed
+        .as_object_mut()
+        .unwrap()
+        .remove("head_layout")
+        .unwrap();
+    let backend = packed
+        .as_object_mut()
+        .unwrap()
+        .remove("projection_backend")
+        .unwrap();
+    assert_eq!(head_layout["selected"], "packed-four-rows");
+    assert_eq!(head_layout["budget_bytes"], required_bytes);
+    assert_eq!(head_layout["allocated_bytes"], required_bytes);
+    assert!(head_layout["preparation_ms"].as_f64().unwrap() >= 0.0);
+    assert_eq!(backend["selected"], "avx");
+    assert_eq!(backend["work"]["avx_vector_groups"], 445);
+    assert_eq!(packed, baseline);
+    let bits = |value: &Value| -> Vec<u32> {
+        let logits: Vec<Vec<f32>> = serde_json::from_value(value["logits"].clone()).unwrap();
+        logits.into_iter().flatten().map(f32::to_bits).collect()
+    };
+    assert_eq!(bits(&packed), bits(&baseline));
+}
+
+#[test]
 fn avx_selection_reports_quantized_fallback_without_claiming_vector_work() {
     if !bml_inference::model::F32ProjectionBackend::Avx.available() {
         return;
@@ -526,11 +648,20 @@ fn fragment_scope_admission_is_explicit_and_never_stages_invalid_models() {
     };
     // This existing fixture has a quantized tied output head. Both accepted
     // scopes must retain the F32 restriction and reject before cargo or files.
+    let expected = if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
+        "F32"
+    } else {
+        "Linux x86_64 GNU"
+    };
     let default_message = rejected(&run(&[]));
-    assert!(default_message.contains("F32"), "{default_message}");
+    assert!(default_message.contains(expected), "{default_message}");
     assert_eq!(rejected(&run(&["--scope", "head"])), default_message);
     let extended_message = rejected(&run(&["--scope", "head-ffn-down"]));
-    assert!(extended_message.contains("F32"), "{extended_message}");
+    assert!(extended_message.contains(expected), "{extended_message}");
     for scope in ["", "ffn-down", "Head", "head-ffn-up", "all"] {
         let message = rejected(&run(&["--scope", scope]));
         assert!(message.contains("scope"), "{scope:?}: {message}");

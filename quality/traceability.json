@@ -1186,5 +1186,16 @@
       "fragment_ffn_down_failure_and_invalid_results_preserve_committed_prefix",
       "fragment_ffn_down_rejects_wrong_order_and_failed_activations_before_callback"
     ]
+  },
+  "C118": {
+    "package": "bml-inference",
+    "target": "cli_contracts",
+    "tests": [
+      "native_projection_selection_reports_scalar_without_changing_f32_results",
+      "native_projection_missing_or_invalid_variants_fail_without_partial_json",
+      "native_projection_cli_preserves_signed_zero_cancellation_and_cast_oracles",
+      "cli_head_pack_bytes_enforces_eligibility_budget_and_bit_parity",
+      "avx_selection_reports_quantized_fallback_without_claiming_vector_work"
+    ]
   }
 }

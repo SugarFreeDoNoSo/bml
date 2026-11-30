@@ -472,11 +472,59 @@ fn embedded_projection_selection_preserves_outputs_and_rejects_unimplemented_isa
         };
         assert_eq!(bits(&output), bits(&expected));
     }
-    request.arguments = ordinary_args;
+    request.arguments = ordinary_args.clone();
     request
         .arguments
         .extend(arguments(&["--projection-backend", "avx2"]));
     expect_failure(&executable, &request, "backend avx2 is not implemented");
+
+    // Packing requires explicit AVX and exact payload budget before native evaluation.
+    let required_bytes = 262 * 4 * 4;
+    let required_text = required_bytes.to_string();
+    let short_text = (required_bytes - 1).to_string();
+    request.arguments = ordinary_args.clone();
+    request
+        .arguments
+        .extend(arguments(&["--head-pack-bytes", &required_text]));
+    expect_failure(&executable, &request, "AVX");
+    if bml_inference::model::F32ProjectionBackend::Avx.available() {
+        request.arguments = ordinary_args.clone();
+        request.arguments.extend(arguments(&[
+            "--projection-backend",
+            "avx",
+            "--head-pack-bytes",
+            &short_text,
+        ]));
+        expect_failure(&executable, &request, "budget");
+
+        request.arguments = ordinary_args;
+        request.arguments.extend(arguments(&[
+            "--projection-backend",
+            "avx",
+            "--head-pack-bytes",
+            &required_text,
+        ]));
+        let result = child(&executable, &request);
+        assert!(result.error.is_none(), "{:?}", result.error);
+        assert_eq!(result.native_calls, baseline.native_calls);
+        let mut output = result.output.unwrap();
+        let fields = output.as_object_mut().unwrap();
+        fields.remove("prefill_ms");
+        fields.remove("decode_ms");
+        let layout = fields.remove("head_layout").unwrap();
+        let backend = fields.remove("projection_backend").unwrap();
+        assert_eq!(layout["selected"], "packed-four-rows");
+        assert_eq!(layout["budget_bytes"], required_bytes);
+        assert_eq!(layout["allocated_bytes"], required_bytes);
+        assert_eq!(backend["selected"], "avx");
+        assert!(backend["work"]["avx_vector_groups"].as_u64().unwrap() > 0);
+        assert_eq!(output, expected);
+        let bits = |value: &Value| -> Vec<u32> {
+            let logits: Vec<Vec<f32>> = serde_json::from_value(value["logits"].clone()).unwrap();
+            logits.into_iter().flatten().map(f32::to_bits).collect()
+        };
+        assert_eq!(bits(&output), bits(&expected));
+    }
 }
 
 #[test]

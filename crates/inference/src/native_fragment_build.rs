@@ -154,7 +154,7 @@ fn source_snapshot(workspace: &Path) -> Result<BTreeMap<String, String>> {
         Ok(())
     }
     let mut hashes = BTreeMap::new();
-    for package in ["inference", "gguf"] {
+    for package in ["inference", "gguf", "kernels", "domain"] {
         visit(
             workspace,
             &workspace.join("crates").join(package).join("src"),
@@ -600,7 +600,11 @@ mod tests {
         for path in ["/", "relative", "/tmp/../target"] {
             assert!(absolute_directory_path(Path::new(path)).is_err());
         }
-        assert!(absolute_directory_path(Path::new("/tmp/fragment-staging")).is_ok());
+        let valid = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join("fragment-staging");
+        assert!(absolute_directory_path(&valid).is_ok());
     }
 
     #[test]
@@ -619,5 +623,26 @@ mod tests {
         header[16..18].copy_from_slice(&2u16.to_le_bytes());
         header[5] = 2;
         assert!(validate_elf_header(&header).is_err());
+    }
+
+    #[test]
+    fn source_snapshot_covers_all_linked_workspace_crates() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .unwrap();
+        let snapshot = source_snapshot(workspace).unwrap();
+        for required in [
+            "crates/inference/src/lib.rs",
+            "crates/gguf/src/lib.rs",
+            "crates/kernels/src/native_f32.rs",
+            "crates/domain/src/lib.rs",
+            "Cargo.lock",
+        ] {
+            assert!(
+                snapshot.contains_key(required),
+                "missing provenance entry: {required}"
+            );
+        }
     }
 }

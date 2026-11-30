@@ -9,6 +9,9 @@ on:
       - tools/test_native_kernel_campaign.py
       - crates/kernels/**
       - crates/domain/**
+      - crates/inference/**
+      - tools/audit_f32_isa_binary.py
+      - tools/test_audit_f32_isa_binary.py
       - Cargo.lock
       - rust-toolchain.toml
 permissions:
@@ -45,6 +48,11 @@ jobs:
           --expected-arch '${{ matrix.arch }}'
           --output-dir target/quality/native-kernels
           --iterations 100
+      - name: Audit x86-64 native F32 AVX disassembly
+        if: matrix.arch == 'x86_64'
+        run: >-
+          python3 tools/audit_f32_isa_binary.py
+          --output target/quality/native-kernels/f32-isa-audit.json
       - name: Preserve campaign evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

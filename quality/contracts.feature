@@ -887,3 +887,11 @@ Then it rejects the request before expensive generation
     When every ordered layer delegates its down projection by complete output-row ranges
     Then prefill and decode logits preserve every F32 bit and completed causal prefixes remain unchanged
     And invalid shape, numeric result, layer order or scope rejects without a silent local projection or committed token
+
+  @C118
+  Scenario: Native F32 head and FFN projections preserve scalar bit oracles with opt-in AVX and packed head budgets
+    Given an F32 or quantized Llama model with signed-zero, cancellation, subnormal and rounding oracles
+    When projections run with default, auto, scalar, opt-in AVX or budgeted packed-head selection
+    Then automatic selection remains scalar while forced unavailable or unimplemented backends reject before evaluation
+    And available AVX and packed-head runs preserve every output F32 bit and report explicit backend work and layout budgets
+    And quantized heads retain scalar fallback without reporting vector work or admitting packed-head layouts

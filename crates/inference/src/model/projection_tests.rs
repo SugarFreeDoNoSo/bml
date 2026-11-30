@@ -339,3 +339,49 @@ fn avx_session_preserves_logits_kv_and_head_ffn_scope() {
     );
     assert_eq!(scalar.projection_work(), ProjectionWork::default());
 }
+
+#[test]
+fn packed_head_lifecycle_checks_budget_reuse_and_invalidation() {
+    let fixture = Fixture::new(5);
+    let mut model = fixture.model().unwrap();
+    let required = VOCAB * WIDTH * std::mem::size_of::<f32>();
+    assert!(model.prepare_head(required).is_err());
+    if !F32ProjectionBackend::Avx.available() {
+        assert!(model
+            .set_projection_backend(F32ProjectionBackend::Avx)
+            .is_err());
+        return;
+    }
+    model
+        .set_projection_backend(F32ProjectionBackend::Avx)
+        .unwrap();
+    assert!(model.prepare_head(required - 1).is_err());
+    assert_eq!(model.prepare_head(required).unwrap(), required);
+    // Repeated prepare_head reuses existing packed storage if budget fits, rejects smaller budget.
+    assert_eq!(model.prepare_head(required).unwrap(), required);
+    assert!(model.prepare_head(required - 1).is_err());
+
+    let scalar_model = fixture.model().unwrap();
+    let mut scalar_session = scalar_model.session(2).unwrap();
+    let mut packed_session = model.session(2).unwrap();
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    assert_eq!(
+        bits(&scalar_session.prefill(&[1]).unwrap()),
+        bits(&packed_session.prefill(&[1]).unwrap())
+    );
+    assert_eq!(
+        bits(&scalar_session.decode(2).unwrap()),
+        bits(&packed_session.decode(2).unwrap())
+    );
+    drop(packed_session);
+
+    // Explicit clear and backend switch both release packed head storage.
+    model.clear_head_layout();
+    assert!(model.packed_head.is_none());
+    assert_eq!(model.prepare_head(required).unwrap(), required);
+    assert!(model.packed_head.is_some());
+    model
+        .set_projection_backend(F32ProjectionBackend::Scalar)
+        .unwrap();
+    assert!(model.packed_head.is_none());
+}

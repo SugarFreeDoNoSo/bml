@@ -575,6 +575,7 @@ impl PackedHead {
     }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[target_feature(enable = "avx")]
+    #[inline(never)]
     unsafe fn vector(&self, input: &[f32], out: &mut [f32]) {
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
@@ -641,5 +642,58 @@ fn head_budget_precedes_allocation() {
         assert!(PackedHead::required(r, c, usize::MAX)
             .unwrap_err()
             .contains("overflow"));
+    }
+}
+
+#[test]
+fn negative_controls_distinguish_positive_seed_reassociation_and_f32_math() {
+    // Negative control 1: +0.0 seed flips all-negative-zero product sums from -0.0 to +0.0.
+    let neg_zeros: Vec<u8> = [-0.0f32; 3]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    let mut exact = [0.0f32];
+    project(&neg_zeros, &[1.0; 3], &mut exact, Backend::Scalar).unwrap();
+    let wrong_seed = [-0.0f32; 3]
+        .iter()
+        .zip([1.0f32; 3])
+        .fold(0.0f64, |acc, (&w, x)| acc + f64::from(w) * f64::from(x)) as f32;
+    assert_eq!(exact[0].to_bits(), 0x8000_0000);
+    assert_ne!(wrong_seed.to_bits(), exact[0].to_bits());
+
+    // Negative control 2: reversing / reassociating [2^54, -2^54, 1.0] changes output bits.
+    let a = 2.0f32.powi(54);
+    let cancel = [a, -a, 1.0f32];
+    let cancel_bytes: Vec<u8> = cancel.into_iter().flat_map(f32::to_le_bytes).collect();
+    project(&cancel_bytes, &[1.0; 3], &mut exact, Backend::Scalar).unwrap();
+    let reversed = cancel
+        .iter()
+        .rev()
+        .map(|&w| f64::from(w) * 1.0f64)
+        .sum::<f64>() as f32;
+    assert_eq!(exact[0].to_bits(), 0x3f80_0000);
+    assert_ne!(reversed.to_bits(), exact[0].to_bits());
+
+    // Negative control 3: F32 accumulation loses +1 against 2^24, whereas F64 preserves it.
+    let b = 2.0f32.powi(24);
+    let f64_needed = [b, 1.0f32, -b];
+    let f64_bytes: Vec<u8> = f64_needed.into_iter().flat_map(f32::to_le_bytes).collect();
+    project(&f64_bytes, &[1.0; 3], &mut exact, Backend::Scalar).unwrap();
+    let f32_accum = f64_needed.iter().copied().sum::<f32>();
+    assert_eq!(exact[0].to_bits(), 0x3f80_0000);
+    assert_ne!(f32_accum.to_bits(), exact[0].to_bits());
+}
+
+#[test]
+fn packed_head_rejects_mismatched_shapes_and_unavailable_avx() {
+    assert!(PackedHead::new(&[], 0, 1, 64).is_err());
+    assert!(PackedHead::new(&[], 1, 0, 64).is_err());
+    assert!(PackedHead::new(&[0; 12], 2, 2, 64).is_err());
+    let packed = PackedHead::new(&[0; 32], 2, 4, 32).unwrap();
+    let mut out = [0.0f32; 4];
+    assert!(packed.run(&[1.0], &mut out).is_err());
+    assert!(packed.run(&[1.0, 2.0], &mut out[..3]).is_err());
+    if !Backend::Avx.available() {
+        assert!(packed.run(&[1.0, 2.0], &mut out).is_err());
     }
 }
