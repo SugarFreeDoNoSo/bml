@@ -1,0 +1,116 @@
+name: Native F32 ISA benchmark and parity
+on:
+  workflow_dispatch:
+    inputs:
+      warmups:
+        description: Warmup rounds per prompt per variant (excluded from stats)
+        required: false
+        default: '1'
+      repetitions:
+        description: Measured rounds per prompt per variant
+        required: false
+        default: '5'
+      predict:
+        description: Tokens to generate per prompt
+        required: false
+        default: '16'
+permissions:
+  contents: read
+concurrency:
+  group: native-f32-isa-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  benchmark_x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_STRIP: none
+      STORIES15M_URL: https://huggingface.co/ggml-org/tiny-llamas/resolve/b2bb62b5f3af7b55f8553ed037c8b7b691250b80/stories15M.gguf
+      STORIES15M_SHA256: 61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a
+      STORIES15M_BYTES: '98357920'
+      LLAMA_CPP_COMMIT: 785322d17f2d51e5185cf996a1f4e46d87640841
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust and GNU time
+        run: |
+          rustup show active-toolchain
+          if [ ! -x /usr/bin/time ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq time
+          fi
+      - name: Fetch and verify pinned Stories15M F32 GGUF
+        run: |
+          mkdir -p target/bml-1.0
+          curl -fSL --retry 3 --retry-delay 5 -o target/bml-1.0/stories15M.gguf "$STORIES15M_URL"
+          actual_bytes="$(stat -c %s target/bml-1.0/stories15M.gguf)"
+          if [ "$actual_bytes" != "$STORIES15M_BYTES" ]; then
+            echo "Unexpected Stories15M byte size: $actual_bytes != $STORIES15M_BYTES" >&2
+            exit 1
+          fi
+          echo "${STORIES15M_SHA256}  target/bml-1.0/stories15M.gguf" | sha256sum -c -
+      - name: Build pinned stock llama.cpp reference oracle
+        run: |
+          git init target/bml-1.0/llama.cpp
+          git -C target/bml-1.0/llama.cpp remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C target/bml-1.0/llama.cpp fetch --depth 1 origin "$LLAMA_CPP_COMMIT"
+          git -C target/bml-1.0/llama.cpp checkout --detach "$LLAMA_CPP_COMMIT"
+          cmake -S target/bml-1.0/llama.cpp -B target/bml-1.0/llama.cpp/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_CPU=ON \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_BLAS=OFF \
+            -DGGML_CUDA=OFF \
+            -DGGML_VULKAN=OFF \
+            -DGGML_METAL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_CURL=OFF
+          cmake --build target/bml-1.0/llama.cpp/build --target llama -j "$(nproc)"
+          python3 -c '
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          import validate_inference as v
+          v.build_reference(Path("target/bml-1.0/llama.cpp"), Path("target/bml-1.0/llama-reference"))
+          '
+      - name: Build unstripped baseline x86-64 bml-model and parity binaries
+        run: |
+          export RUSTFLAGS=""
+          export CARGO_ENCODED_RUSTFLAGS="$(printf '%s\x1f%s' '-Ctarget-cpu=x86-64' '-Ctarget-feature=-fma')"
+          cargo build -p bml-inference --release --locked --bin bml-model --example native_f32_isa_parity
+      - name: Run isolated F32 ISA benchmark, KV/logits/IDs parity, and separate stock llama.cpp contrast
+        env:
+          INPUT_WARMUPS: ${{ github.event.inputs.warmups || '1' }}
+          INPUT_REPETITIONS: ${{ github.event.inputs.repetitions || '5' }}
+          INPUT_PREDICT: ${{ github.event.inputs.predict || '16' }}
+        run: |
+          python3 tools/benchmark_f32_isa.py \
+            --model target/bml-1.0/stories15M.gguf \
+            --expected-model-sha256 "$STORIES15M_SHA256" \
+            --bml target/release/bml-model \
+            --parity-bin target/release/examples/native_f32_isa_parity \
+            --reference target/bml-1.0/llama-reference \
+            --llama-source target/bml-1.0/llama.cpp \
+            --cpu-core 0 \
+            --warmups "$INPUT_WARMUPS" \
+            --repetitions "$INPUT_REPETITIONS" \
+            --predict "$INPUT_PREDICT" \
+            --context 128 \
+            --output target/quality/f32-isa-benchmark/report.json
+      - name: Upload benchmark and parity receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-f32-isa-benchmark-x86_64-${{ github.sha }}
+          path: target/quality/f32-isa-benchmark/report.json
+          if-no-files-found: error
+          retention-days: 14

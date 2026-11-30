@@ -910,3 +910,9 @@ Then it rejects the request before expensive generation
     Then exact payload budgets admit packing while short or overflowing budgets reject without partial state
     And the 32-bit FMA divergence control flags distinct bits without claiming exact parity
     And FMA errors preserve caller output bits while supported CPUs report bit-exact widened F64 accumulation
+
+  @C121
+  Scenario: Native F32 ISA parity verifies bit-exact logits and committed KV cache across scalar, AVX and packed head
+    Given a validated F32 Llama GGUF model with multi-token prefill and autoregressive decode
+    When full logits and committed per-layer K and V cache prefixes are inspected under scalar, AVX and packed-head configurations
+    Then every committed K and V cache bit and every output logit bit match the scalar reference across all layers and positions

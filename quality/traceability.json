@@ -1214,5 +1214,12 @@
       "experimental_fma_contract_separates_capability_policy_and_divergence_reporting",
       "experimental_fma_preserves_output_on_error_and_reports_exact_bits_on_supported_cpu"
     ]
+  },
+  "C121": {
+    "package": "bml-inference",
+    "target": "cli_contracts",
+    "tests": [
+      "native_f32_kv_and_logits_parity_matches_scalar_avx_and_packed_bits"
+    ]
   }
 }

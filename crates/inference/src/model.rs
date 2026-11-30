@@ -380,11 +380,13 @@ impl<'a> Model<'a> {
         Ok(())
     }
 
-    pub(crate) fn clear_head_layout(&mut self) {
+    /// Discard any prepared packed output head buffer.
+    pub fn clear_head_layout(&mut self) {
         self.packed_head = None;
     }
 
-    pub(crate) fn prepare_head(&mut self, budget: usize) -> Result<usize> {
+    /// Prepare or reuse an AVX packed output head within `budget` bytes.
+    pub fn prepare_head(&mut self, budget: usize) -> Result<usize> {
         let tensor = &self.tensors[self.output];
         head_eligible(self.projection_backend, tensor.dtype == GgufDataType::F32)?;
         if let Some(head) = &self.packed_head {
@@ -988,6 +990,16 @@ impl<'model> Session<'model> {
             .chain(&self.values)
             .map(|v| v.len() * 4)
             .sum()
+    }
+
+    /// Committed key and value cache slices (`position * kv_width` F32 values each)
+    /// for one transformer layer, or `None` if `layer` is out of range.
+    pub fn kv_layer(&self, layer: usize) -> Option<(&[f32], &[f32])> {
+        let used = self.position * self.model.config.kv_width();
+        Some((
+            &self.keys.get(layer)?[..used],
+            &self.values.get(layer)?[..used],
+        ))
     }
 
     fn forward_token(&mut self, token: u32) -> Result<Vec<f32>> {

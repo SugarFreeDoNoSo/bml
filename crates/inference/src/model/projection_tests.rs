@@ -385,3 +385,53 @@ fn packed_head_lifecycle_checks_budget_reuse_and_invalidation() {
         .unwrap();
     assert!(model.packed_head.is_none());
 }
+
+#[test]
+fn kv_layer_exposes_committed_prefix_and_matches_across_backends() {
+    let mut fixture = Fixture::new(5);
+    for (tensor_idx, weight) in fixture.weights.iter_mut().enumerate() {
+        if weight.dims.len() == 2 {
+            let values = (0..(weight.bytes.len() - 1) / 4)
+                .map(|i| (((i * (tensor_idx + 1) + tensor_idx * 5) % 11) as f32 - 5.0) * 0.03125);
+            weight.bytes = std::iter::once(0xa5)
+                .chain(values.flat_map(f32::to_le_bytes))
+                .collect();
+        }
+    }
+    let scalar_model = fixture.model().unwrap();
+    let kv_width = scalar_model.config().kv_width();
+    assert_eq!(kv_width, 2);
+
+    let mut scalar = scalar_model.session(2).unwrap();
+    assert_eq!(scalar.kv_layer(0), Some((&[][..], &[][..])));
+    assert_eq!(scalar.kv_layer(1), None);
+
+    scalar.prefill(&[1]).unwrap();
+    let (k1, v1) = scalar.kv_layer(0).unwrap();
+    assert_eq!(k1.len(), kv_width);
+    assert_eq!(v1.len(), kv_width);
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    assert_eq!(bits(k1), bits(&scalar.keys[0][..kv_width]));
+    assert_eq!(bits(v1), bits(&scalar.values[0][..kv_width]));
+    assert_ne!(bits(k1), bits(v1));
+
+    scalar.decode(2).unwrap();
+    let (k2, v2) = scalar.kv_layer(0).unwrap();
+    assert_eq!(k2.len(), 2 * kv_width);
+    assert_eq!(v2.len(), 2 * kv_width);
+
+    if F32ProjectionBackend::Avx.available() {
+        let mut avx_model = fixture.model().unwrap();
+        avx_model
+            .set_projection_backend(F32ProjectionBackend::Avx)
+            .unwrap();
+        let required = VOCAB * WIDTH * std::mem::size_of::<f32>();
+        avx_model.prepare_head(required).unwrap();
+        let mut packed = avx_model.session(2).unwrap();
+        packed.prefill(&[1]).unwrap();
+        packed.decode(2).unwrap();
+        let (pk, pv) = packed.kv_layer(0).unwrap();
+        assert_eq!(bits(pk), bits(k2));
+        assert_eq!(bits(pv), bits(v2));
+    }
+}

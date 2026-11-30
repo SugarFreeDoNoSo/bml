@@ -1142,3 +1142,77 @@ fn layer_worker_cli_rejects_missing_and_invalid_limits() {
         assert!(!result.status.success());
     }
 }
+
+#[test]
+fn native_f32_kv_and_logits_parity_matches_scalar_avx_and_packed_bits() {
+    use bml_gguf::GgufReader;
+    use bml_inference::model::{F32ProjectionBackend, Model};
+
+    let files = Files::new();
+    let f32_source = files.path("f32-kv-parity.gguf");
+    std::fs::write(&f32_source, gguf_fixture::fixture_with_encoding(true)).unwrap();
+    let reader = GgufReader::open(&f32_source).unwrap();
+
+    let run_variant = |backend: F32ProjectionBackend, pack: bool| {
+        let mut model = Model::from_gguf(&reader).unwrap();
+        model.set_projection_backend(backend).unwrap();
+        if pack {
+            let head_bytes = model.output_tensor().data.len();
+            assert_eq!(model.prepare_head(head_bytes).unwrap(), head_bytes);
+        } else {
+            model.clear_head_layout();
+        }
+        let mut session = model.session(8).unwrap();
+        assert_eq!(session.kv_layer(0), Some((&[][..], &[][..])));
+        assert_eq!(session.kv_layer(model.config().block_count), None);
+        let mut logits = vec![session.prefill(&[1, 3, 69]).unwrap()];
+        for _ in 0..2 {
+            let last = logits.last().unwrap();
+            let next = last
+                .iter()
+                .enumerate()
+                .max_by(|(ia, a), (ib, b)| a.total_cmp(b).then_with(|| ib.cmp(ia)))
+                .map(|(i, _)| i as u32)
+                .unwrap();
+            logits.push(session.decode(next).unwrap());
+        }
+        let mut keys = Vec::new();
+        let mut values = Vec::new();
+        for layer in 0..model.config().block_count {
+            let (k, v) = session.kv_layer(layer).unwrap();
+            assert_eq!(
+                k.len(),
+                session.position() * model.config().head_dimension() * model.config().head_count_kv
+            );
+            assert_eq!(v.len(), k.len());
+            keys.push(k.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+            values.push(v.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+        }
+        let logit_bits: Vec<Vec<u32>> = logits
+            .iter()
+            .map(|row| row.iter().map(|x| x.to_bits()).collect())
+            .collect();
+        (
+            session.position(),
+            logit_bits,
+            keys,
+            values,
+            model.projection_work(),
+        )
+    };
+
+    let (s_pos, s_logits, s_k, s_v, s_work) = run_variant(F32ProjectionBackend::Scalar, false);
+    assert_eq!(s_pos, 5);
+    assert_eq!(s_work.avx_vector_groups, 0);
+
+    if F32ProjectionBackend::Avx.available() {
+        for pack in [false, true] {
+            let (pos, logits, k, v, work) = run_variant(F32ProjectionBackend::Avx, pack);
+            assert_eq!(pos, s_pos);
+            assert!(work.avx_vector_groups > 0);
+            assert_eq!(logits, s_logits);
+            assert_eq!(k, s_k);
+            assert_eq!(v, s_v);
+        }
+    }
+}
