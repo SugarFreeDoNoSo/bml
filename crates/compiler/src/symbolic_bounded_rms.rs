@@ -342,3 +342,272 @@ pub(crate) fn compile_rms_program(
         const_pool: Vec::new(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linearize_stage_emits_exact_stack_administration_for_all_branches() {
+        // Branch 1: distinct single-use operands already on top of stack -> no Pick/Swap/Drop.
+        let mut dag = NodeSoA::new();
+        let a = dag.push_var(0);
+        let b = dag.push_var(1);
+        let r = dag.push_bml(a, b);
+        assert_eq!(
+            linearize_stage(&dag, r).ops,
+            vec![RpnOp::Var(0), RpnOp::Var(1), RpnOp::Bml]
+        );
+
+        // Branch 2: identical operand on top of stack with uses == 2 -> Dup + Bml.
+        let mut dag = NodeSoA::new();
+        let a = dag.push_var(0);
+        let r = dag.push_bml(a, a);
+        assert_eq!(
+            linearize_stage(&dag, r).ops,
+            vec![RpnOp::Var(0), RpnOp::Dup, RpnOp::Bml]
+        );
+
+        // Branch 4 (inner: right on top, left shared) followed by Branch 3 (outer: left on top, right shared).
+        let mut dag = NodeSoA::new();
+        let a = dag.push_var(0);
+        let b = dag.push_var(1);
+        let inner = dag.push_bml(a, b);
+        let r = dag.push_bml(inner, a);
+        assert_eq!(
+            linearize_stage(&dag, r).ops,
+            vec![
+                RpnOp::Var(0),
+                RpnOp::Var(1),
+                RpnOp::Pick { depth: 1 },
+                RpnOp::Swap,
+                RpnOp::Bml,
+                RpnOp::Pick { depth: 1 },
+                RpnOp::Bml,
+                RpnOp::Swap,
+                RpnOp::Drop,
+            ]
+        );
+
+        // Branch 4 (inner) followed by Branch 1 (outer consumes [a, inner] directly).
+        let mut dag = NodeSoA::new();
+        let a = dag.push_var(0);
+        let b = dag.push_var(1);
+        let inner = dag.push_bml(a, b);
+        let r = dag.push_bml(a, inner);
+        assert_eq!(
+            linearize_stage(&dag, r).ops,
+            vec![
+                RpnOp::Var(0),
+                RpnOp::Var(1),
+                RpnOp::Pick { depth: 1 },
+                RpnOp::Swap,
+                RpnOp::Bml,
+                RpnOp::Bml,
+            ]
+        );
+
+        // Branch 5: both operands shared (uses > 1) -> two Picks, plus One/Zero/Const handling.
+        let mut dag = NodeSoA::new();
+        dag.const_pool.push(2.0);
+        let one = dag.push_one();
+        let zero = dag.push_zero();
+        let c = dag.push_const(0);
+        let a = dag.push_bml(one, zero);
+        let b = dag.push_bml(a, c);
+        let d = dag.push_bml(b, a);
+        let r = dag.push_bml(d, b);
+        let ops = linearize_stage(&dag, r).ops;
+        assert!(ops.contains(&RpnOp::One));
+        assert!(ops.contains(&RpnOp::Zero));
+        assert!(ops.contains(&RpnOp::Const(0)));
+        assert!(ops.contains(&RpnOp::Swap));
+        assert!(ops.contains(&RpnOp::Drop));
+        // Double-check compact_stage deduplicates identical nodes and remaps roots.
+        let dup_one = dag.push_one();
+        let dup_zero = dag.push_zero();
+        let dup_a = dag.push_bml(dup_one, dup_zero);
+        let (compact, roots) = compact_stage(dag, vec![a, dup_a]);
+        assert_eq!(roots[0], roots[1]);
+        assert!(compact.len() < 10);
+    }
+
+    #[test]
+    fn stage_rejects_modified_literal_layout_and_append_stage_checks_stack() {
+        let cfg = BoundedRmsConfig::new(4, 1e-5, 4.0, 4.0).unwrap();
+        let err = stage(&cfg, 1, |builder, _| Ok(vec![builder.constant(42.0)])).unwrap_err();
+        assert_eq!(err, "bounded RMS stage literal layout changed");
+
+        let mut out = Vec::new();
+        let bad_op = RpnProgram {
+            ops: vec![RpnOp::FAdd],
+            const_pool: Vec::new(),
+        };
+        assert_eq!(
+            append_stage(&mut out, bad_op, |_, _| Ok(vec![])).unwrap_err(),
+            "invalid RMS stage instruction"
+        );
+        let empty = RpnProgram::new();
+        assert_eq!(
+            append_stage(&mut out, empty, |_, _| Ok(vec![])).unwrap_err(),
+            "bounded RMS stage must return one scalar"
+        );
+        let underflow = RpnProgram {
+            ops: vec![RpnOp::Drop],
+            const_pool: Vec::new(),
+        };
+        assert_eq!(
+            append_stage(&mut out, underflow, |_, _| Ok(vec![])).unwrap_err(),
+            "invalid RMS stage stack"
+        );
+    }
+
+    #[test]
+    fn compile_rms_program_enforces_exact_budgets_and_weight_overflow() {
+        let cfg = BoundedRmsConfig::new(4, 1e-5, 4.0, 4.0).unwrap();
+        let base_limits = KernelLimits {
+            max_programs: 1,
+            max_nodes: 100_000,
+            max_ops: 100_000,
+            max_output_ops: 100_000,
+            fragment_bytes: 1_000_000,
+        };
+
+        assert_eq!(
+            compile_rms_program(
+                &cfg,
+                17,
+                0,
+                KernelLimits {
+                    max_programs: 0,
+                    ..base_limits
+                }
+            )
+            .unwrap_err(),
+            "bounded RMS program/node budget exceeded"
+        );
+        assert_eq!(
+            compile_rms_program(
+                &cfg,
+                17,
+                0,
+                KernelLimits {
+                    max_nodes: 0,
+                    ..base_limits
+                }
+            )
+            .unwrap_err(),
+            "bounded RMS program/node budget exceeded"
+        );
+
+        // Exact inclusive boundary for weight_const_base + (width - 1) <= u32::MAX.
+        let max_valid_base = u32::MAX - 3;
+        let program = compile_rms_program(&cfg, max_valid_base, 2, base_limits).unwrap();
+        assert!(program.ops.contains(&RpnOp::ContextConstIndexed {
+            base: max_valid_base
+        }));
+        assert!(program.ops.contains(&RpnOp::ContextVarIndexed { base: 0 }));
+        assert!(program.ops.contains(&RpnOp::StoreResult { slot: 2 }));
+        assert_eq!(
+            compile_rms_program(&cfg, max_valid_base + 1, 2, base_limits).unwrap_err(),
+            "RMS weight constant index overflow"
+        );
+
+        // Exact inclusive boundary for max_nodes.
+        let (r, _) = stage(&cfg, 2, |b, i| {
+            b.rms_norm_bounded_reduce(i, &cfg)
+                .map(|x| vec![x])
+                .map_err(|e| e.to_string())
+        })
+        .unwrap();
+        let (p, _) = stage(&cfg, 1, |b, i| {
+            b.rms_norm_bounded_prepare(i, &cfg)
+                .map(|x| x.to_vec())
+                .map_err(|e| e.to_string())
+        })
+        .unwrap();
+        let (o, _) = stage(&cfg, 4, |b, i| {
+            b.rms_norm_bounded_output(i, &cfg)
+                .map(|x| vec![x])
+                .map_err(|e| e.to_string())
+        })
+        .unwrap();
+        let exact_nodes = r.len() + p.len() + o.len();
+        assert!(compile_rms_program(
+            &cfg,
+            17,
+            0,
+            KernelLimits {
+                max_nodes: exact_nodes,
+                ..base_limits
+            }
+        )
+        .is_ok());
+        assert_eq!(
+            compile_rms_program(
+                &cfg,
+                17,
+                0,
+                KernelLimits {
+                    max_nodes: exact_nodes - 1,
+                    ..base_limits
+                }
+            )
+            .unwrap_err(),
+            "symbolic node budget exceeded"
+        );
+
+        // Exact inclusive boundaries for max_ops, max_output_ops, and fragment_bytes.
+        let exact_ops = program.ops.len();
+        let exact_bytes = exact_ops * std::mem::size_of::<RpnOp>();
+        assert!(compile_rms_program(
+            &cfg,
+            17,
+            0,
+            KernelLimits {
+                max_ops: exact_ops,
+                max_output_ops: exact_ops,
+                fragment_bytes: exact_bytes,
+                ..base_limits
+            }
+        )
+        .is_ok());
+        assert_eq!(
+            compile_rms_program(
+                &cfg,
+                17,
+                0,
+                KernelLimits {
+                    max_ops: exact_ops - 1,
+                    ..base_limits
+                }
+            )
+            .unwrap_err(),
+            "bounded RMS opcode budget exceeded"
+        );
+        assert_eq!(
+            compile_rms_program(
+                &cfg,
+                17,
+                0,
+                KernelLimits {
+                    max_output_ops: exact_ops - 1,
+                    ..base_limits
+                }
+            )
+            .unwrap_err(),
+            "bounded RMS opcode budget exceeded"
+        );
+        assert!(compile_rms_program(
+            &cfg,
+            17,
+            0,
+            KernelLimits {
+                fragment_bytes: exact_bytes - 1,
+                ..base_limits
+            }
+        )
+        .unwrap_err()
+        .contains("symbolic loop body exceeds fragment budget"));
+    }
+}

@@ -503,14 +503,14 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<WorkerState>>) {
                     }
                 };
 
-                let weight_mb = frag.weights.len() as f64 * 4.0 / (1024.0 * 1024.0);
+                let weight_count = frag.weights.len();
                 println!(
-                    "[{peer}] ExecuteFragment: id={} capas {}-{} {} tensores {:.1} MB",
+                    "[{peer}] ExecuteFragment: id={} capas {}-{} {} tensores {} pesos",
                     frag.fragment_id,
                     frag.layer_start,
                     frag.layer_end,
                     frag.tensors.len(),
-                    weight_mb,
+                    weight_count,
                 );
 
                 // Cargar el fragmento en el estado del worker
@@ -570,10 +570,10 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<WorkerState>>) {
                     }
                 };
 
-                let weight_mb = vf.weights_size_bytes() as f64 / (1024.0 * 1024.0);
+                let weight_bytes = vf.weights_size_bytes();
                 println!(
-                    "[{peer}] VectorMatmul: frag={} n_in={} n_cols={} {:.1} MB",
-                    vf.fragment_id, vf.n_in, vf.n_cols, weight_mb,
+                    "[{peer}] VectorMatmul: frag={} n_in={} n_cols={} {} B",
+                    vf.fragment_id, vf.n_in, vf.n_cols, weight_bytes,
                 );
 
                 // Ejecutar el matmul del fragmento
@@ -1459,5 +1459,229 @@ mod connection_tests {
         let state = state.lock().unwrap();
         assert!(state.pending.is_empty());
         assert_eq!(state.fragment.as_ref().unwrap().fragment_id, 9);
+    }
+
+    #[test]
+    fn read_prepared_plan_enforces_size_digest_header_and_assignment_contracts() {
+        struct TempDir(PathBuf);
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = TempDir(std::env::temp_dir().join(format!(
+            "bml-worker-plan-unit-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )));
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let plan_path = dir.0.join("plan.json");
+
+        let valid_hash_a = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let valid_hash_b = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        let base_plan = || {
+            serde_json::json!({
+                "version": 1,
+                "artifact": "artifact",
+                "artifact_sha256": valid_hash_a,
+                "workers": [
+                    {
+                        "index": 0,
+                        "layer_start": 0,
+                        "layer_end": 2,
+                        "directory": "shard-0",
+                        "shard_sha256": valid_hash_a
+                    },
+                    {
+                        "index": 1,
+                        "layer_start": 2,
+                        "layer_end": 5,
+                        "directory": "shard-1",
+                        "shard_sha256": valid_hash_b
+                    }
+                ]
+            })
+        };
+
+        let mut exact_max = serde_json::to_vec(&base_plan()).unwrap();
+        exact_max.resize(1024 * 1024, b' ');
+        std::fs::write(&plan_path, &exact_max).unwrap();
+        let (art, art_hash, shard, shard_hash, start, end) =
+            read_prepared_plan(&dir.0, 1).expect("exact 1 MiB plan must succeed");
+        assert_eq!(art, dir.0.join("artifact"));
+        assert_eq!(art_hash, valid_hash_a);
+        assert_eq!(shard, dir.0.join("shard-1"));
+        assert_eq!(shard_hash, valid_hash_b);
+        assert_eq!((start, end), (2, 5));
+        assert_eq!(
+            read_prepared_plan(&dir.0, 2).unwrap_err(),
+            "worker index outside plan"
+        );
+
+        exact_max.push(b' ');
+        std::fs::write(&plan_path, &exact_max).unwrap();
+        assert_eq!(
+            read_prepared_plan(&dir.0, 0).unwrap_err(),
+            "plan exceeds byte budget"
+        );
+
+        let write_plan = |value: &serde_json::Value| {
+            std::fs::write(&plan_path, serde_json::to_vec(value).unwrap()).unwrap();
+        };
+
+        // Header checks: version, artifact name, digest length/charset, empty workers.
+        for bad_digest in [
+            &valid_hash_a[..63],
+            &format!("{valid_hash_a}0"),
+            &format!("A{}", &valid_hash_a[1..]),
+            &format!("g{}", &valid_hash_a[1..]),
+        ] {
+            let mut plan = base_plan();
+            plan["artifact_sha256"] = bad_digest.into();
+            write_plan(&plan);
+            assert_eq!(
+                read_prepared_plan(&dir.0, 0).unwrap_err(),
+                "invalid plan header"
+            );
+
+            let mut plan_worker = base_plan();
+            plan_worker["workers"][0]["shard_sha256"] = bad_digest.into();
+            write_plan(&plan_worker);
+            assert_eq!(
+                read_prepared_plan(&dir.0, 0).unwrap_err(),
+                "invalid plan assignment"
+            );
+        }
+
+        let mut bad_version = base_plan();
+        bad_version["version"] = 2.into();
+        write_plan(&bad_version);
+        assert_eq!(
+            read_prepared_plan(&dir.0, 0).unwrap_err(),
+            "invalid plan header"
+        );
+
+        let mut bad_artifact = base_plan();
+        bad_artifact["artifact"] = "other".into();
+        write_plan(&bad_artifact);
+        assert_eq!(
+            read_prepared_plan(&dir.0, 0).unwrap_err(),
+            "invalid plan header"
+        );
+
+        let mut empty_workers = base_plan();
+        empty_workers["workers"] = serde_json::json!([]);
+        write_plan(&empty_workers);
+        assert_eq!(
+            read_prepared_plan(&dir.0, 0).unwrap_err(),
+            "invalid plan header"
+        );
+
+        // Assignment checks: index, layer_start, layer_end <= next, directory.
+        for mutate in [
+            Box::new(|p: &mut serde_json::Value| p["workers"][0]["index"] = 1.into())
+                as Box<dyn Fn(&mut serde_json::Value)>,
+            Box::new(|p: &mut serde_json::Value| p["workers"][0]["layer_start"] = 1.into()),
+            Box::new(|p: &mut serde_json::Value| p["workers"][0]["layer_end"] = 0.into()),
+            Box::new(|p: &mut serde_json::Value| p["workers"][1]["directory"] = "shard-9".into()),
+        ] {
+            let mut plan = base_plan();
+            mutate(&mut plan);
+            write_plan(&plan);
+            assert_eq!(
+                read_prepared_plan(&dir.0, 0).unwrap_err(),
+                "invalid plan assignment"
+            );
+        }
+    }
+
+    #[test]
+    fn handle_connection_executes_graph_rpc_and_stays_open() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            handle_connection(
+                stream,
+                Arc::new(Mutex::new(WorkerState {
+                    fragment: None,
+                    pending: Arc::new(bml_runtime::queue::PendingWork::new(1).unwrap()),
+                    max_payload_bytes: DEFAULT_MAX_PAYLOAD_BYTES,
+                })),
+            );
+        });
+        let mut client = TcpStream::connect(address).unwrap();
+        client
+            .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+            .unwrap();
+        client
+            .set_write_timeout(Some(std::time::Duration::from_secs(2)))
+            .unwrap();
+        send_msg(&mut client, &Message::new(MsgType::ExecuteGraph, vec![])).unwrap();
+        let reply = recv_msg(&mut client).unwrap();
+        assert_eq!(reply.msg_type, MsgType::GraphResult);
+        let mut expected = 1u32.to_le_bytes().to_vec();
+        expected.extend_from_slice(&1u32.to_le_bytes());
+        assert_eq!(reply.payload, expected);
+        send_msg(&mut client, &Message::new(MsgType::HealthCheck, vec![])).unwrap();
+        let health = recv_msg(&mut client).unwrap();
+        assert_eq!(health.msg_type, MsgType::HealthCheck);
+        assert_eq!(health.payload[0], 1);
+        drop(client);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn validate_legacy_fragment_and_decoder_enforce_exact_boundaries() {
+        let mut fragment = fragment_fixture();
+        // Exact boundary layer ranges must succeed directly in validate_legacy_fragment.
+        fragment.layer_start = 0;
+        fragment.layer_end = 0;
+        validate_legacy_fragment(&fragment).unwrap();
+        fragment.layer_start = fragment.config.n_layers;
+        fragment.layer_end = fragment.config.n_layers;
+        validate_legacy_fragment(&fragment).unwrap();
+
+        // layer_start > layer_end and layer_end > n_layers must fail directly.
+        fragment.layer_start = 1;
+        fragment.layer_end = 0;
+        assert_eq!(
+            validate_legacy_fragment(&fragment).unwrap_err(),
+            "invalid layer range"
+        );
+        fragment.layer_start = 0;
+        fragment.layer_end = fragment.config.n_layers + 1;
+        assert_eq!(
+            validate_legacy_fragment(&fragment).unwrap_err(),
+            "invalid layer range"
+        );
+
+        // Exact tensor end == weights.len() succeeds; end == weights.len() + 1 fails directly.
+        let mut storage = fragment_fixture();
+        storage.weights = vec![1.0, 2.0];
+        storage.tensors[0].offset = 1;
+        storage.tensors[0].n_rows = 1;
+        storage.tensors[0].n_cols = 1;
+        validate_legacy_fragment(&storage).unwrap();
+        storage.tensors[0].offset = 2;
+        assert_eq!(
+            validate_legacy_fragment(&storage).unwrap_err(),
+            "tensor exceeds weight storage"
+        );
+
+        // 19 trailing bytes with n_tensors == 1 must fail at the envelope check before reading name.
+        let mut minimal = fragment_fixture();
+        minimal.tensors[0].name.clear();
+        let mut truncated = serialize_fragment_to_bytes(&minimal);
+        let count_at = truncated.len() - 20 - 4;
+        truncated[count_at + 4..count_at + 8].copy_from_slice(&u32::MAX.to_le_bytes());
+        truncated.pop();
+        assert_eq!(
+            deserialize_fragment_from_bytes(&truncated).unwrap_err(),
+            "truncated tensor metadata"
+        );
     }
 }

@@ -881,3 +881,453 @@ pub fn compile_attention_fragment(
     .expect("unsupported default attention; use the checked constructor")
     .into_operation()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bml_domain::symbolic::Basis;
+
+    fn exec_ops(
+        ops: &[RpnOp],
+        const_pool: &[f64],
+        stack: &mut Vec<f64>,
+        buffer: &mut [f64],
+        slot_size: usize,
+    ) {
+        let mut pc = 0usize;
+        while pc < ops.len() {
+            match ops[pc] {
+                RpnOp::One => stack.push(1.0),
+                RpnOp::Zero => stack.push(0.0),
+                RpnOp::Const(id) => stack.push(const_pool[id as usize]),
+                RpnOp::Bml => {
+                    let b = stack.pop().expect("bml right operand");
+                    let a = stack.pop().expect("bml left operand");
+                    let out = Basis::Bml.apply_real(a, b).expect("finite real BML");
+                    stack.push(out);
+                }
+                RpnOp::Dup => {
+                    let top = *stack.last().expect("dup operand");
+                    stack.push(top);
+                }
+                RpnOp::Drop => {
+                    stack.pop().expect("drop operand");
+                }
+                RpnOp::Swap => {
+                    let len = stack.len();
+                    stack.swap(len - 2, len - 1);
+                }
+                RpnOp::Pick { depth } => {
+                    let idx = stack.len() - 1 - depth as usize;
+                    stack.push(stack[idx]);
+                }
+                RpnOp::FAdd => {
+                    let b = stack.pop().expect("fadd right");
+                    let a = stack.pop().expect("fadd left");
+                    stack.push(a + b);
+                }
+                RpnOp::FMul => {
+                    let b = stack.pop().expect("fmul right");
+                    let a = stack.pop().expect("fmul left");
+                    stack.push(a * b);
+                }
+                RpnOp::FMax => {
+                    let b = stack.pop().expect("fmax right");
+                    let a = stack.pop().expect("fmax left");
+                    stack.push(crate::rpn::finite_max(a, b));
+                }
+                RpnOp::VarIndexed { base } => {
+                    let offset = stack.pop().expect("var_indexed offset") as usize;
+                    stack.push(buffer[base as usize + offset]);
+                }
+                RpnOp::StoreResult { slot } => {
+                    let offset = stack.pop().expect("store offset") as usize;
+                    let value = stack.pop().expect("store value");
+                    buffer[slot as usize * slot_size + offset] = value;
+                }
+                RpnOp::Loop { count, body_len } => {
+                    let start = pc + 1;
+                    let end = start + body_len as usize;
+                    let body = &ops[start..end];
+                    for iter in 0..count {
+                        stack.push(f64::from(iter));
+                        exec_ops(body, const_pool, stack, buffer, slot_size);
+                    }
+                    pc = end;
+                    continue;
+                }
+                other => panic!("unexpected RpnOp in attention fragment: {other:?}"),
+            }
+            pc += 1;
+        }
+    }
+
+    fn reference_attention(
+        query: &[f64],
+        keys: &[f64],
+        values: &[f64],
+        head_dim: usize,
+        context: usize,
+    ) -> (Vec<f64>, Vec<f64>) {
+        let scale = 1.0 / (head_dim as f64).sqrt();
+        let scores: Vec<f64> = (0..context)
+            .map(|pos| {
+                let row = &keys[pos * head_dim..(pos + 1) * head_dim];
+                query.iter().zip(row).map(|(q, k)| q * k).sum::<f64>() * scale
+            })
+            .collect();
+        let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let exps: Vec<f64> = scores.iter().map(|&s| (s - max_score).exp()).collect();
+        let denom: f64 = exps.iter().sum();
+        let probs: Vec<f64> = exps.iter().map(|&e| e / denom).collect();
+        let mut out = vec![0.0; head_dim];
+        for (pos, &p) in probs.iter().enumerate() {
+            let row = &values[pos * head_dim..(pos + 1) * head_dim];
+            for d in 0..head_dim {
+                out[d] += p * row[d];
+            }
+        }
+        (probs, out)
+    }
+
+    #[test]
+    fn stage_evaluate_computes_exact_values_and_propagates_domain_errors() {
+        let mut pool = Vec::new();
+        let stages = Stages::new(&mut pool, AttentionBounds::default(), 2).unwrap();
+        let mut workspace = vec![0.0; stages.capacity()];
+
+        let dot = stages
+            .dot
+            .evaluate(&[1.5, 2.0, 3.0], &mut workspace)
+            .unwrap();
+        assert!((dot - 7.5).abs() < 1e-9, "unexpected dot={dot}");
+
+        let scaled = stages.scale.evaluate(&[6.0, 0.5], &mut workspace).unwrap();
+        assert!((scaled - 3.0).abs() < 1e-9, "unexpected scale={scaled}");
+
+        let exp = stages.exp.evaluate(&[1.0, 2.0], &mut workspace).unwrap();
+        assert!(
+            (exp - (-1.0_f64).exp()).abs() < 1e-9,
+            "unexpected exp={exp}"
+        );
+
+        let err = stages
+            .dot
+            .evaluate(&[f64::NAN, 1.0, 1.0], &mut workspace)
+            .unwrap_err();
+        assert!(err.contains("attention BML node"), "unexpected err: {err}");
+    }
+
+    #[test]
+    fn compile_dimensions_and_constants_enforce_exact_boundaries() {
+        let bounds = AttentionBounds::default();
+        for (head_dim, context) in [(0, 1), (65537, 1), (1, 0), (1, 65537)] {
+            let err =
+                compile_attention_fragment_checked("bad", 0, 0, 0, 1, head_dim, context, bounds)
+                    .unwrap_err();
+            assert_eq!(err, "attention dimensions must be in 1..=65536");
+        }
+
+        let max_dim = compile_attention_fragment_checked("max_dim", 0, 0, 0, 1, 65536, 1, bounds)
+            .expect("head_dim == 65536 is inclusive");
+        assert_eq!(max_dim.head_dim(), 65536);
+        assert_eq!(max_dim.context(), 1);
+
+        let max_ctx = compile_attention_fragment_checked("max_ctx", 0, 0, 0, 1, 1, 65536, bounds)
+            .expect("context == 65536 is inclusive");
+        assert_eq!(max_ctx.head_dim(), 1);
+        assert_eq!(max_ctx.context(), 65536);
+
+        let frag = compile_attention_fragment_checked("d4", 0, 4, 16, 4, 4, 3, bounds).unwrap();
+        let constants = frag.constants();
+        assert_eq!(constants, frag.operation().const_pool.as_deref().unwrap());
+        assert!(constants.len() >= 3);
+        assert_eq!(constants[constants.len() - 3], 4.0);
+        assert_eq!(constants[constants.len() - 2], 0.5);
+        assert_eq!(constants[constants.len() - 1], -bounds.score);
+    }
+
+    #[test]
+    fn validate_layout_enforces_exact_capacity_u32_limit_and_overlap_boundaries() {
+        let bounds = AttentionBounds::default();
+
+        // Exact end == u32::MAX + 1 must succeed while total == u32::MAX fails.
+        let high = compile_attention_fragment_checked(
+            "u32_edge",
+            u32::MAX,
+            u32::MAX,
+            u32::MAX,
+            0,
+            1,
+            1,
+            bounds,
+        )
+        .unwrap();
+        high.validate_layout(1, (u32::MAX as usize) + 1)
+            .expect("end == u32::MAX + 1 is addressable");
+        assert_eq!(
+            high.validate_layout(1, u32::MAX as usize).unwrap_err(),
+            "attention operand exceeds buffer"
+        );
+
+        // Output exceeding u32::MAX + 1 even when end <= total must be rejected.
+        let wide_out =
+            compile_attention_fragment_checked("u32_over", 0, 0, 0, u32::MAX, 2, 1, bounds)
+                .unwrap();
+        assert_eq!(
+            wide_out
+                .validate_layout(2, (u32::MAX as usize) + 1)
+                .unwrap_err(),
+            "attention operand exceeds buffer"
+        );
+
+        // Adjacent non-overlapping read ranges on both sides of output [2..4] must succeed.
+        let left_adj =
+            compile_attention_fragment_checked("left_adj", 0, 0, 0, 1, 2, 1, bounds).unwrap();
+        left_adj
+            .validate_layout(2, 4)
+            .expect("read [0..2] touching output [2..4] does not overlap");
+
+        let right_adj =
+            compile_attention_fragment_checked("right_adj", 4, 4, 4, 1, 2, 1, bounds).unwrap();
+        right_adj
+            .validate_layout(2, 4)
+            .expect("read [4..6] touching output [2..4] does not overlap");
+
+        // 1-element overlaps on left [1..3] and right [3..5] against output [2..4] must fail.
+        for base in [1u32, 3u32] {
+            let overlapping =
+                compile_attention_fragment_checked("ov", base, 0, 0, 1, 2, 1, bounds).unwrap();
+            assert_eq!(
+                overlapping.validate_layout(2, 4).unwrap_err(),
+                "attention output overlaps operands"
+            );
+        }
+
+        // Scratch adjacent to output [2..4] at slot 2 [4..5] succeeds; overlapping fails.
+        let with_scratch = compile_attention_fragment_with_scratch_checked(
+            "scratch_adj",
+            0,
+            0,
+            0,
+            1,
+            2,
+            1,
+            bounds,
+            AttentionScratch { slot: 2, base: 4 },
+        )
+        .unwrap();
+        with_scratch.validate_layout(2, 4).unwrap();
+
+        let scratch_overlap = compile_attention_fragment_with_scratch_checked(
+            "scratch_ov",
+            4,
+            0,
+            0,
+            1,
+            2,
+            1,
+            bounds,
+            AttentionScratch { slot: 2, base: 4 },
+        )
+        .unwrap();
+        assert_eq!(
+            scratch_overlap.validate_layout(2, 4).unwrap_err(),
+            "attention scratch overlaps operands or output"
+        );
+    }
+
+    #[test]
+    fn validate_values_checks_product_cache_shape_and_inclusive_bounds() {
+        let bounds = AttentionBounds {
+            attention: 4.0,
+            value: 3.0,
+            scale_input: 64.0,
+            score: 16.0,
+        };
+        // head_dim = 2, context = 3 -> cache = 2 * 3 = 6 (distinct from 2 + 3 = 5 and 2 / 3 = 0).
+        let frag = compile_attention_fragment_checked("shape", 0, 2, 8, 7, 2, 3, bounds).unwrap();
+
+        // Exact inclusive bounds on query and value (with zero keys so intermediates stay in range).
+        frag.validate_values(&[4.0, -4.0], &[0.0; 6], &[3.0, -3.0, 0.0, 0.0, 3.0, -3.0])
+            .expect("exact inclusive query and value bounds must succeed");
+        // Exact inclusive bounds on keys (with zero query).
+        frag.validate_values(&[0.0, 0.0], &[4.0, -4.0, 0.0, 0.0, 4.0, -4.0], &[0.0; 6])
+            .expect("exact inclusive key bounds must succeed");
+
+        for (q, k, v) in [
+            (vec![0.0; 1], vec![0.0; 6], vec![0.0; 6]),
+            (vec![0.0; 3], vec![0.0; 6], vec![0.0; 6]),
+            (vec![0.0; 2], vec![0.0; 5], vec![0.0; 6]),
+            (vec![0.0; 2], vec![0.0; 7], vec![0.0; 6]),
+            (vec![0.0; 2], vec![0.0; 6], vec![0.0; 5]),
+            (vec![0.0; 2], vec![0.0; 6], vec![0.0; 7]),
+        ] {
+            assert_eq!(
+                frag.validate_values(&q, &k, &v).unwrap_err(),
+                "attention operand shape mismatch"
+            );
+        }
+
+        for bad in [4.001, -4.001, f64::NAN, f64::INFINITY] {
+            let err_q = frag
+                .validate_values(&[bad, 0.0], &[0.0; 6], &[0.0; 6])
+                .unwrap_err();
+            assert!(err_q.contains("attention query bound"), "{err_q}");
+
+            let err_k = frag
+                .validate_values(&[0.0, 0.0], &[0.0, bad, 0.0, 0.0, 0.0, 0.0], &[0.0; 6])
+                .unwrap_err();
+            assert!(err_k.contains("attention key bound"), "{err_k}");
+        }
+        for bad in [3.001, -3.001, f64::NAN, f64::NEG_INFINITY] {
+            let err_v = frag
+                .validate_values(&[0.0, 0.0], &[0.0; 6], &[0.0, 0.0, bad, 0.0, 0.0, 0.0])
+                .unwrap_err();
+            assert!(err_v.contains("attention value bound"), "{err_v}");
+        }
+    }
+
+    #[test]
+    fn remove_below_top_and_compiled_attention_match_softmax_oracle() {
+        let mut ops = vec![RpnOp::One];
+        remove_below_top(&mut ops, 0);
+        assert_eq!(ops, vec![RpnOp::One]);
+        remove_below_top(&mut ops, 1);
+        assert_eq!(ops, vec![RpnOp::One, RpnOp::Swap, RpnOp::Drop]);
+        remove_below_top(&mut ops, 2);
+        assert_eq!(
+            ops,
+            vec![
+                RpnOp::One,
+                RpnOp::Swap,
+                RpnOp::Drop,
+                RpnOp::Swap,
+                RpnOp::Drop,
+                RpnOp::Swap,
+                RpnOp::Drop,
+            ]
+        );
+
+        let head_dim = 4usize;
+        let context = 3usize;
+        let query = [1.0, -0.5, 0.75, 0.25];
+        let keys = [
+            0.5, 1.0, -0.25, 0.75, // token 0
+            -1.0, 0.25, 1.5, -0.5, // token 1
+            1.25, -0.75, 0.5, 1.0, // token 2
+        ];
+        let values = [
+            1.0, -2.0, 0.5, 3.0, // token 0
+            -1.5, 0.75, 2.5, -0.5, // token 1
+            0.25, 1.5, -1.0, 2.0, // token 2
+        ];
+        let (expected_probs, expected_out) =
+            reference_attention(&query, &keys, &values, head_dim, context);
+
+        let slot_size = 12usize;
+        let slots = 5usize;
+        let q_base = 0u32;
+        let k_base = slot_size as u32;
+        let v_base = (2 * slot_size) as u32;
+        let output_slot = 3u32;
+        let scratch = AttentionScratch {
+            slot: 4,
+            base: (4 * slot_size) as u32,
+        };
+        let bounds = AttentionBounds::default();
+
+        let uncached = compile_attention_fragment_checked(
+            "attn_uncached",
+            q_base,
+            k_base,
+            v_base,
+            output_slot,
+            head_dim as u32,
+            context as u32,
+            bounds,
+        )
+        .unwrap();
+        let cached = compile_attention_fragment_with_scratch_checked(
+            "attn_cached",
+            q_base,
+            k_base,
+            v_base,
+            output_slot,
+            head_dim as u32,
+            context as u32,
+            bounds,
+            scratch,
+        )
+        .unwrap();
+
+        uncached.validate_layout(slot_size, slots).unwrap();
+        uncached.validate_values(&query, &keys, &values).unwrap();
+        cached.validate_layout(slot_size, slots).unwrap();
+        cached.validate_values(&query, &keys, &values).unwrap();
+
+        let make_buffer = || {
+            let mut buf = vec![0.0; slot_size * slots];
+            buf[q_base as usize..q_base as usize + head_dim].copy_from_slice(&query);
+            buf[k_base as usize..k_base as usize + keys.len()].copy_from_slice(&keys);
+            buf[v_base as usize..v_base as usize + values.len()].copy_from_slice(&values);
+            buf
+        };
+
+        let mut buf_uncached = make_buffer();
+        let mut stack = vec![42.0];
+        exec_ops(
+            &uncached.operation().fragment.ops,
+            uncached.constants(),
+            &mut stack,
+            &mut buf_uncached,
+            slot_size,
+        );
+        assert_eq!(stack, vec![42.0], "uncached attention must preserve stack");
+        let out_uncached = &buf_uncached
+            [output_slot as usize * slot_size..output_slot as usize * slot_size + head_dim];
+
+        let mut buf_cached = make_buffer();
+        let mut stack_cached = vec![42.0];
+        exec_ops(
+            &cached.operation().fragment.ops,
+            cached.constants(),
+            &mut stack_cached,
+            &mut buf_cached,
+            slot_size,
+        );
+        assert_eq!(
+            stack_cached,
+            vec![42.0],
+            "cached attention must preserve stack"
+        );
+        let out_cached = &buf_cached
+            [output_slot as usize * slot_size..output_slot as usize * slot_size + head_dim];
+        let scratch_probs = &buf_cached[scratch.base as usize..scratch.base as usize + context];
+
+        for (i, (&got, &want)) in scratch_probs.iter().zip(&expected_probs).enumerate() {
+            assert!(
+                (got - want).abs() < 1e-8,
+                "prob[{i}]: got={got}, want={want}"
+            );
+        }
+        for d in 0..head_dim {
+            assert!(
+                (out_uncached[d] - expected_out[d]).abs() < 1e-8,
+                "uncached[{d}]: got={}, want={}",
+                out_uncached[d],
+                expected_out[d]
+            );
+            assert!(
+                (out_cached[d] - expected_out[d]).abs() < 1e-8,
+                "cached[{d}]: got={}, want={}",
+                out_cached[d],
+                expected_out[d]
+            );
+            assert!(
+                (out_uncached[d] - out_cached[d]).abs() < 1e-9,
+                "uncached/cached mismatch at {d}"
+            );
+        }
+    }
+}

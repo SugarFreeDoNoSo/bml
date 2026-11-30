@@ -37,6 +37,29 @@ fn bound(value: f64) -> Result<(), BoundedBuildError> {
     }
 }
 
+fn exceeds_softmax_stage_capacity(nodes: usize, constants: usize) -> bool {
+    nodes
+        .checked_add(16384)
+        .is_none_or(|size| size > u32::MAX as usize)
+        || constants > u32::MAX as usize - 10
+}
+
+fn exceeds_operation_capacity(
+    inputs: usize,
+    nodes: usize,
+    constants: usize,
+    literal_count: usize,
+) -> bool {
+    inputs
+        .checked_mul(4096)
+        .and_then(|n| n.checked_add(16384))
+        .and_then(|n| n.checked_add(nodes))
+        .is_none_or(|n| n > u32::MAX as usize)
+        || constants
+            .checked_add(literal_count)
+            .is_none_or(|n| n > u32::MAX as usize)
+}
+
 impl BoundedOpConfig {
     /// Signed product of two inputs with inclusive absolute operand bounds.
     /// Their bound product must be at most 480, leaving exponential headroom.
@@ -278,13 +301,7 @@ impl BMLTransformer {
                 return Err(BoundedBuildError::InvalidNode(node));
             }
         }
-        if self
-            .soa
-            .len()
-            .checked_add(16384)
-            .is_none_or(|size| size > u32::MAX as usize)
-            || self.soa.const_pool.len() > u32::MAX as usize - 10
-        {
+        if exceeds_softmax_stage_capacity(self.soa.len(), self.soa.const_pool.len()) {
             return Err(BoundedBuildError::SizeOverflow);
         }
         let mut literals = [0; 10];
@@ -429,19 +446,12 @@ impl BMLTransformer {
             }
         }
         let literals = config.fixed_literals();
-        if config
-            .inputs()
-            .checked_mul(4096)
-            .and_then(|n| n.checked_add(16384))
-            .and_then(|n| n.checked_add(self.soa.len()))
-            .is_none_or(|n| n > u32::MAX as usize)
-            || self
-                .soa
-                .const_pool
-                .len()
-                .checked_add(literals.len())
-                .is_none_or(|n| n > u32::MAX as usize)
-        {
+        if exceeds_operation_capacity(
+            config.inputs(),
+            self.soa.len(),
+            self.soa.const_pool.len(),
+            literals.len(),
+        ) {
             return Err(BoundedBuildError::SizeOverflow);
         }
         let mut output = Vec::new();
@@ -508,5 +518,243 @@ impl BMLTransformer {
             }
         }
         Ok(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{symbolic::Basis, NodeKind, NodeSoA};
+
+    fn eval_dag(dag: &NodeSoA, root: NodeId, inputs: &[f64]) -> f64 {
+        let mut values = vec![0.0; dag.len()];
+        for (i, kind) in dag.kinds.iter().enumerate() {
+            values[i] = match *kind {
+                NodeKind::One => 1.0,
+                NodeKind::Zero => 0.0,
+                NodeKind::Var(id) => inputs[id as usize],
+                NodeKind::Const(id) => dag.const_pool[id as usize],
+                NodeKind::Bml => Basis::Bml
+                    .apply_real(
+                        values[dag.lefts[i] as usize],
+                        values[dag.rights[i] as usize],
+                    )
+                    .unwrap(),
+            };
+        }
+        values[root as usize]
+    }
+
+    #[test]
+    fn constructors_and_metadata_enforce_inclusive_boundaries() {
+        assert!(BoundedOpConfig::product(240.0, 2.0).is_ok());
+        assert_eq!(
+            BoundedOpConfig::product(240.0, 2.01),
+            Err(BoundedBuildError::Parameter("operand_bound_product"))
+        );
+        assert!(BoundedOpConfig::add(240.0, 240.0).is_ok());
+        assert_eq!(
+            BoundedOpConfig::add(240.0, 240.01),
+            Err(BoundedBuildError::Parameter("addition_range"))
+        );
+        assert!(BoundedOpConfig::rope(240.0).is_ok());
+        assert_eq!(
+            BoundedOpConfig::rope(240.01),
+            Err(BoundedBuildError::Parameter("rotation_range"))
+        );
+        assert!(BoundedOpConfig::swiglu(18.0, 1.0).is_ok());
+        assert_eq!(
+            BoundedOpConfig::swiglu(18.0001, 1.0),
+            Err(BoundedBuildError::Parameter("sigmoid_range"))
+        );
+        assert!(BoundedOpConfig::softmax(65536, 16.0).is_ok());
+        assert_eq!(
+            BoundedOpConfig::softmax(0, 1.0),
+            Err(BoundedBuildError::Parameter("softmax_width"))
+        );
+        assert_eq!(
+            BoundedOpConfig::softmax(65537, 1.0),
+            Err(BoundedBuildError::Parameter("softmax_width"))
+        );
+        assert_eq!(
+            BoundedOpConfig::softmax(1, 16.01),
+            Err(BoundedBuildError::Parameter("softmax_range"))
+        );
+
+        let product = BoundedOpConfig::product(3.0, 5.0).unwrap();
+        let add = BoundedOpConfig::add(3.0, 5.0).unwrap();
+        let dot = BoundedOpConfig::dot_step(3.0, 5.0).unwrap();
+        let rope = BoundedOpConfig::rope(3.0).unwrap();
+        let swiglu = BoundedOpConfig::swiglu(3.0, 5.0).unwrap();
+        let softmax = BoundedOpConfig::softmax(4, 3.0).unwrap();
+
+        assert_eq!(
+            (product.inputs(), product.external(), product.outputs()),
+            (2, 0, 1)
+        );
+        assert_eq!((add.inputs(), add.external(), add.outputs()), (2, 0, 1));
+        assert_eq!((dot.inputs(), dot.external(), dot.outputs()), (3, 0, 1));
+        assert_eq!((rope.inputs(), rope.external(), rope.outputs()), (2, 2, 2));
+        assert_eq!(
+            (swiglu.inputs(), swiglu.external(), swiglu.outputs()),
+            (2, 0, 1)
+        );
+        assert_eq!(
+            (softmax.inputs(), softmax.external(), softmax.outputs()),
+            (5, 0, 4)
+        );
+    }
+
+    #[test]
+    fn fixed_literals_match_exact_formulas_for_all_kinds() {
+        let prod = |l: f64, r: f64| [2.0 * l, 1.0 / l, 2.0 * r, 1.0 / r, l * r, 2.0 * l * r];
+
+        let mut expected_product = vec![64.0, 2.0];
+        expected_product.extend(prod(3.0, 5.0));
+        assert_eq!(
+            BoundedOpConfig::product(3.0, 5.0).unwrap().fixed_literals(),
+            expected_product
+        );
+
+        assert_eq!(
+            BoundedOpConfig::add(3.0, 5.0).unwrap().fixed_literals(),
+            vec![64.0, 2.0, 6.0]
+        );
+
+        let mut expected_dot = vec![64.0, 2.0];
+        expected_dot.extend(prod(3.0, 5.0));
+        expected_dot.push(256.0);
+        assert_eq!(
+            BoundedOpConfig::dot_step(3.0, 5.0)
+                .unwrap()
+                .fixed_literals(),
+            expected_dot
+        );
+
+        let mut expected_rope = vec![64.0, 2.0];
+        expected_rope.extend(prod(3.0, 1.0));
+        expected_rope.push(6.0);
+        assert_eq!(
+            BoundedOpConfig::rope(3.0).unwrap().fixed_literals(),
+            expected_rope
+        );
+
+        let mut expected_swiglu_16 = vec![
+            64.0,
+            2.0,
+            -16.0,
+            32.0,
+            (-16.0_f64).exp(),
+            std::f64::consts::LOG2_E,
+        ];
+        expected_swiglu_16.extend(prod(32.0, 2.0));
+        expected_swiglu_16.extend(prod(16.0, 1.0));
+        expected_swiglu_16.extend(prod(16.0, 5.0));
+        assert_eq!(
+            BoundedOpConfig::swiglu(16.0, 5.0).unwrap().fixed_literals(),
+            expected_swiglu_16
+        );
+
+        let mut expected_swiglu_17 = vec![
+            64.0,
+            2.0,
+            -8.0,
+            34.0,
+            (-8.0_f64).exp(),
+            std::f64::consts::LOG2_E,
+        ];
+        expected_swiglu_17.extend(prod(34.0, 2.0));
+        expected_swiglu_17.extend(prod(17.0, 1.0));
+        expected_swiglu_17.extend(prod(17.0, 5.0));
+        expected_swiglu_17.push(2.0_f64.powf(-(-8.0_f64).exp()));
+        assert_eq!(
+            BoundedOpConfig::swiglu(17.0, 5.0).unwrap().fixed_literals(),
+            expected_swiglu_17
+        );
+
+        let mut expected_softmax = vec![64.0, 2.0, 6.0, std::f64::consts::LOG2_E];
+        expected_softmax.extend(prod(6.0, 2.0));
+        assert_eq!(
+            BoundedOpConfig::softmax(4, 3.0).unwrap().fixed_literals(),
+            expected_softmax
+        );
+    }
+
+    #[test]
+    fn capacity_guards_enforce_exact_u32_limits() {
+        let max = u32::MAX as usize;
+        assert!(!exceeds_softmax_stage_capacity(max - 16384, max - 10));
+        assert!(exceeds_softmax_stage_capacity(max - 16383, 0));
+        assert!(exceeds_softmax_stage_capacity(usize::MAX, 0));
+        assert!(exceeds_softmax_stage_capacity(0, max - 9));
+
+        assert!(!exceeds_operation_capacity(
+            2,
+            max - 16384 - 8192,
+            max - 8,
+            8
+        ));
+        assert!(exceeds_operation_capacity(2, max - 16384 - 8191, 0, 8));
+        assert!(exceeds_operation_capacity(usize::MAX, 0, 0, 8));
+        assert!(exceeds_operation_capacity(2, 0, max - 7, 8));
+        assert!(exceeds_operation_capacity(2, 0, usize::MAX, 1));
+    }
+
+    #[test]
+    fn softmax_stages_reject_non_softmax_config_and_normalize_matches_oracle() {
+        let bad = BoundedOpConfig::product(2.0, 2.0).unwrap();
+        let good = BoundedOpConfig::softmax(2, 4.0).unwrap();
+
+        let mut b = BMLTransformer::new();
+        let v0 = b.var(0);
+        let v1 = b.var(1);
+        let v2 = b.var(2);
+        assert_eq!(
+            b.softmax_bounded_exp(&[v0, v1], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_reduce(&[v0, v1, v2], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_sum(&[v0, v1], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_inverse(&[v0], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_output(&[v0, v1, v2], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_normalize(&[v0, v1], &bad),
+            Err(BoundedBuildError::Parameter("softmax_stage"))
+        );
+        assert_eq!(
+            b.softmax_bounded_normalize(&[v0], &good),
+            Err(BoundedBuildError::Shape)
+        );
+        assert_eq!(
+            b.softmax_bounded_normalize(&[v0, 99], &good),
+            Err(BoundedBuildError::InvalidNode(99))
+        );
+
+        let e0 = b.softmax_bounded_exp(&[v0, v2], &good).unwrap();
+        let e1 = b.softmax_bounded_exp(&[v1, v2], &good).unwrap();
+        let total = b.softmax_bounded_sum(&[e0, e1], &good).unwrap();
+        let inv = b.softmax_bounded_inverse(&[total], &good).unwrap();
+        let p0 = b.softmax_bounded_normalize(&[e0, inv], &good).unwrap();
+        let p1 = b.softmax_bounded_normalize(&[e1, inv], &good).unwrap();
+        let dag = b.into_soa();
+
+        let (x0, x1, max) = (1.5_f64, -0.5_f64, 1.5_f64);
+        let got0 = eval_dag(&dag, p0, &[x0, x1, max]);
+        let got1 = eval_dag(&dag, p1, &[x0, x1, max]);
+        let ref_sum = (x0 - max).exp() + (x1 - max).exp();
+        assert!((got0 - (x0 - max).exp() / ref_sum).abs() < 1e-12);
+        assert!((got1 - (x1 - max).exp() / ref_sum).abs() < 1e-12);
     }
 }

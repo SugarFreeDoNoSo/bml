@@ -423,41 +423,14 @@ pub fn bml_swiglu_program(
     // The loop's element index stays below the scalar evaluation stack. Each
     // variable loads through a copy of that index; local Pick depths remain
     // valid because all other stack effects match the scalar program exactly.
-    let mut body = Vec::with_capacity(scalar.ops.len() + 4);
-    let mut depth = 0;
-    for op in scalar.ops {
-        match op {
-            RpnOp::Var(id) => {
-                let base = match id {
-                    0 => gate_base,
-                    1 => up_base,
-                    _ => unreachable!("SwiGLU has two scalar inputs"),
-                };
-                body.push(RpnOp::Pick { depth });
-                body.push(RpnOp::VarIndexed { base });
-                depth += 1;
-            }
-            RpnOp::Const(_) => {
-                body.push(op);
-                depth += 1;
-            }
-            RpnOp::Bml => {
-                body.push(op);
-                depth -= 1;
-            }
-            RpnOp::Pick { .. } | RpnOp::Dup => {
-                body.push(op);
-                depth += 1;
-            }
-            RpnOp::Drop => {
-                body.push(op);
-                depth -= 1;
-            }
-            RpnOp::Swap => body.push(op),
-            _ => unreachable!("SwiGLU lowering uses only BML and stack operations"),
-        }
-    }
-    assert_eq!(depth, 1, "scalar lowering leaves exactly one result");
+    let mut body = indexed_scalar_body(&scalar, |id, depth| {
+        let base = match id {
+            0 => gate_base,
+            1 => up_base,
+            _ => unreachable!("SwiGLU has two scalar inputs"),
+        };
+        vec![RpnOp::Pick { depth }, RpnOp::VarIndexed { base }]
+    });
     body.push(RpnOp::Swap);
     body.push(RpnOp::StoreResult { slot: output_slot });
     let mut program = RpnProgram::new();
@@ -935,5 +908,194 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    #[test]
+    fn rms_scale_checked_enforces_all_bounds_and_learned_product_range() {
+        let bounds = RmsScaleBounds {
+            input: 8.0,
+            reciprocal: 4.0,
+            weight: 15.0,
+        };
+        // Exact boundary: 8.0 * 4.0 * 15.0 == 480.0 and reciprocal_rms == bounds.reciprocal.
+        let checked = bml_rmsnorm_scale_program_checked(0, 4, 2, 4.0, 0, bounds).unwrap();
+        checked
+            .validate_values(&[8.0, -8.0], &[15.0, -15.0])
+            .unwrap();
+
+        // Learned bound product exceeds 480: (16 * 4) * 8 = 512 > 480, whereas (16 / 4) * 8 = 32
+        // and (16 + 4) * 8 = 160 would have succeeded.
+        let over_learned = RmsScaleBounds {
+            input: 16.0,
+            reciprocal: 4.0,
+            weight: 8.0,
+        };
+        assert!(bml_rmsnorm_scale_program_checked(0, 4, 2, 1.0, 0, over_learned).is_err());
+
+        for bad_recip in [f64::NAN, f64::INFINITY, 0.0, -0.5, 4.0001] {
+            assert_eq!(
+                bml_rmsnorm_scale_program_checked(0, 4, 2, bad_recip, 0, bounds).unwrap_err(),
+                "invalid precomputed inverse RMS"
+            );
+        }
+
+        // validate_values independent shape, finiteness, and inclusive bound checks.
+        assert_eq!(
+            checked.validate_values(&[1.0], &[1.0, 1.0]).unwrap_err(),
+            "RMS scale operand shape mismatch"
+        );
+        assert_eq!(
+            checked.validate_values(&[1.0, 1.0], &[1.0]).unwrap_err(),
+            "RMS scale operand shape mismatch"
+        );
+        for (xs, ws) in [
+            ([f64::NAN, 0.0], [1.0, 1.0]),
+            ([8.001, 0.0], [1.0, 1.0]),
+            ([-8.001, 0.0], [1.0, 1.0]),
+            ([1.0, 0.0], [f64::INFINITY, 1.0]),
+            ([1.0, 0.0], [15.001, 1.0]),
+            ([1.0, 0.0], [-15.001, 1.0]),
+        ] {
+            assert!(checked.validate_values(&xs, &ws).is_err());
+        }
+    }
+
+    #[test]
+    fn indexed_scalar_body_lowers_every_supported_op_and_tracks_depth() {
+        let scalar = RpnProgram {
+            ops: vec![
+                RpnOp::One,
+                RpnOp::Zero,
+                RpnOp::Const(0),
+                RpnOp::Var(0),
+                RpnOp::Pick { depth: 1 },
+                RpnOp::Dup,
+                RpnOp::Swap,
+                RpnOp::Drop,
+                RpnOp::Bml,
+                RpnOp::Bml,
+                RpnOp::Bml,
+                RpnOp::Bml,
+            ],
+            const_pool: vec![2.0],
+        };
+        let lowered = indexed_scalar_body(&scalar, |id, depth| {
+            vec![RpnOp::Pick { depth }, RpnOp::VarIndexed { base: 10 + id }]
+        });
+        assert_eq!(
+            lowered,
+            vec![
+                RpnOp::One,
+                RpnOp::Zero,
+                RpnOp::Const(0),
+                RpnOp::Pick { depth: 3 },
+                RpnOp::VarIndexed { base: 10 },
+                RpnOp::Pick { depth: 1 },
+                RpnOp::Dup,
+                RpnOp::Swap,
+                RpnOp::Drop,
+                RpnOp::Bml,
+                RpnOp::Bml,
+                RpnOp::Bml,
+                RpnOp::Bml,
+            ]
+        );
+    }
+
+    #[test]
+    fn rope_vector_program_validates_config_coefficients_and_values() {
+        let base_cfg = RopeVectorConfig {
+            heads: 2,
+            head_dim: 4,
+            position: 3,
+            frequency_base: 10_000.0,
+            input_bound: 4.0,
+        };
+        for bad in [
+            RopeVectorConfig {
+                heads: 0,
+                ..base_cfg
+            },
+            RopeVectorConfig {
+                head_dim: 0,
+                ..base_cfg
+            },
+            RopeVectorConfig {
+                head_dim: 3,
+                ..base_cfg
+            },
+            RopeVectorConfig {
+                heads: 2,
+                head_dim: 32_770,
+                ..base_cfg
+            },
+        ] {
+            assert!(bml_rope_vector_program(0, 0, bad).is_err());
+        }
+        for bad_freq in [f64::NAN, f64::INFINITY, 0.0, -10.0] {
+            assert_eq!(
+                bml_rope_vector_program(
+                    0,
+                    0,
+                    RopeVectorConfig {
+                        frequency_base: bad_freq,
+                        ..base_cfg
+                    }
+                )
+                .unwrap_err(),
+                "invalid RoPE frequency base"
+            );
+        }
+
+        // position == 0 guard prevents 0.0 * inf = NaN when frequency_base is tiny subnormal.
+        let zero_pos = bml_rope_vector_program(
+            0,
+            0,
+            RopeVectorConfig {
+                heads: 1,
+                head_dim: 64,
+                position: 0,
+                frequency_base: f64::from_bits(1),
+                input_bound: 4.0,
+            },
+        )
+        .unwrap();
+        let pool_tail = &zero_pos.program().const_pool[zero_pos.program().const_pool.len() - 64..];
+        for pair in pool_tail.as_chunks::<2>().0 {
+            assert_eq!(*pair, [1.0, 0.0]);
+        }
+
+        // Multi-head, head_dim == 4, position == 3 exercises pair 0 and pair 1 with distinct angles.
+        let checked = bml_rope_vector_program(0, 0, base_cfg).unwrap();
+        let pool = &checked.program().const_pool;
+        let coeffs = &pool[pool.len() - 8..];
+        let a0 = 3.0_f64;
+        let a1 = 3.0_f64 * 10_000.0_f64.powf(-2.0 * 1.0 / 4.0);
+        let expected = [
+            a0.cos(),
+            a0.sin(),
+            a1.cos(),
+            a1.sin(),
+            a0.cos(),
+            a0.sin(),
+            a1.cos(),
+            a1.sin(),
+        ];
+        for (got, exp) in coeffs.iter().zip(expected) {
+            assert!((got - exp).abs() < 1e-12, "got={got} exp={exp}");
+        }
+
+        checked
+            .validate_values(&[4.0, -4.0, 1.0, -1.0, 0.5, -0.5, 2.0, -2.0])
+            .unwrap();
+        assert_eq!(
+            checked.validate_values(&[1.0; 7]).unwrap_err(),
+            "RoPE input shape mismatch"
+        );
+        for bad_val in [f64::NAN, f64::INFINITY, 4.001, -4.001] {
+            let mut v = [0.0; 8];
+            v[5] = bad_val;
+            assert!(checked.validate_values(&v).is_err());
+        }
     }
 }

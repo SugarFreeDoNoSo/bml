@@ -1131,3 +1131,38 @@ fn transferred_stories_workers_match_native_logits() {
     b.close().unwrap();
     println!("transferred_stories logits={} argmax={selected} native_argmax={native} max_abs_error={max}", actual.len());
 }
+
+#[test]
+fn cli_rejects_zero_max_message_bytes_and_accepts_positive_budget_and_shard_flag() {
+    let mut zero = Command::new(env!("CARGO_BIN_EXE_bml-worker"));
+    zero.args(["--max-message-bytes", "0"]);
+    let out_zero = run_expecting_exit(&mut zero, Duration::from_secs(10));
+    assert_eq!(out_zero.status.code(), Some(2));
+    let err_zero = String::from_utf8_lossy(&out_zero.stderr);
+    assert!(
+        err_zero.contains("--max-message-bytes requires a positive u32 byte budget"),
+        "{err_zero}"
+    );
+
+    let mut one = Command::new(env!("CARGO_BIN_EXE_bml-worker"));
+    one.args(["--max-message-bytes", "1", "--unknown-flag"]);
+    let out_one = run_expecting_exit(&mut one, Duration::from_secs(10));
+    assert_eq!(out_one.status.code(), Some(2));
+    let err_one = String::from_utf8_lossy(&out_one.stderr);
+    assert!(err_one.contains("unknown option"), "{err_one}");
+    assert!(
+        !err_one.contains("--max-message-bytes requires a positive u32 byte budget"),
+        "{err_one}"
+    );
+
+    let mut shard = Command::new(env!("CARGO_BIN_EXE_bml-worker"));
+    shard.args(["--symbolic-shard", "/nonexistent/shard", "--unknown-flag"]);
+    let out_shard = run_expecting_exit(&mut shard, Duration::from_secs(10));
+    assert_eq!(out_shard.status.code(), Some(2));
+    let err_shard = String::from_utf8_lossy(&out_shard.stderr);
+    assert!(err_shard.contains("unknown option"), "{err_shard}");
+    assert!(
+        !err_shard.contains("invalid shard byte budget"),
+        "{err_shard}"
+    );
+}
