@@ -971,3 +971,20 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn supported_layout_distinguishes_uncompressed_supported_quant_and_unsupported_dtypes() {
+        assert!(supported_layout(GgufDataType::F32));
+        assert!(supported_layout(GgufDataType::F16));
+        assert!(supported_layout(GgufDataType::Q4_0));
+        assert!(supported_layout(GgufDataType::Q8_0));
+        assert!(supported_layout(GgufDataType::Q6_K));
+        assert!(!supported_layout(GgufDataType::Q4_1));
+        assert!(!supported_layout(GgufDataType::Q5_0));
+        assert!(!supported_layout(GgufDataType::Q4_K));
+    }
+}

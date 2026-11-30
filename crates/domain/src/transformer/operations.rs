@@ -224,3 +224,41 @@ impl BMLTransformer {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+    use crate::ast::{evaluate, EvalContext, Node};
+
+    #[test]
+    fn matmul_indexes_rectangular_right_matrix_by_k_times_columns_plus_column() {
+        // 2x2 * 2x3 with all distinct entries distinguishes `k * columns + column`
+        // from `k * columns - column` and `k * columns * column`.
+        let left_vals = [0.25, -0.5, 0.75, 0.125];
+        let right_vals = [0.1, -0.2, 0.3, 0.4, 0.5, -0.6];
+        let mut t = BMLTransformer::new();
+        let left: Vec<NodeId> = (0..4).map(|i| t.var(i)).collect();
+        let right: Vec<NodeId> = (4..10).map(|i| t.var(i)).collect();
+        let out = t.matmul(&left, &right, 2, 2, 3).unwrap();
+        assert_eq!(out.len(), 6);
+
+        let soa = t.into_soa();
+        let nodes: Vec<Node> = (0..soa.len() as NodeId).map(|i| soa.get(i)).collect();
+        let mut inputs = Vec::with_capacity(10);
+        inputs.extend_from_slice(&left_vals);
+        inputs.extend_from_slice(&right_vals);
+        let ctx = EvalContext::new(&inputs, &soa.const_pool);
+
+        for row in 0..2 {
+            for col in 0..3 {
+                let expected = left_vals[row * 2] * right_vals[col]
+                    + left_vals[row * 2 + 1] * right_vals[3 + col];
+                let actual = evaluate(&nodes, out[row * 3 + col], &ctx);
+                assert!(
+                    (actual - expected).abs() < 1e-6,
+                    "({row},{col}): actual={actual}, expected={expected}"
+                );
+            }
+        }
+    }
+}

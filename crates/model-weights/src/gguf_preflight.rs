@@ -285,4 +285,32 @@ mod tests {
         }) if n == expected));
         drop(cleanup);
     }
+
+    #[test]
+    fn preflight_scans_four_byte_scalar_metadata_kinds_four_five_and_six() {
+        let mut bytes = b"GGUF".to_vec();
+        bytes.extend(3u32.to_le_bytes());
+        bytes.extend(0u64.to_le_bytes()); // 0 tensors
+        bytes.extend(3u64.to_le_bytes()); // 3 metadata entries: types 4 (U32), 5 (I32), 6 (F32)
+        for (idx, kind) in [4u32, 5u32, 6u32].into_iter().enumerate() {
+            let key = format!("k{idx}");
+            bytes.extend((key.len() as u64).to_le_bytes());
+            bytes.extend(key.as_bytes());
+            bytes.extend(kind.to_le_bytes());
+            bytes.extend(0x1234_5678u32.to_le_bytes());
+        }
+        let path =
+            std::env::temp_dir().join(format!("bml-preflight-4byte-kinds-{}", std::process::id()));
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+        let cleanup = Cleanup(path.clone());
+        std::fs::write(&path, &bytes).unwrap();
+        let options = ConversionOptions::default();
+        assert!(inspect(&path, &options).unwrap() > 0);
+        drop(cleanup);
+    }
 }

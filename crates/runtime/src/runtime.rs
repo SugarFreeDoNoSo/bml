@@ -391,3 +391,73 @@ mod tests {
         assert_normalization(&buffer, 8, &expected);
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+    use crate::append_only::AppendOnlyResults;
+    use bml_compiler::distributed::SubFragment;
+    use bml_compiler::{RpnOp, RpnProgram};
+
+    #[test]
+    fn execute_append_only_publishes_distinct_indices_and_reports_full_storage() {
+        let mut rt = Runtime::new(1024, 16);
+        let output = AppendOnlyResults::new(2).unwrap();
+
+        let mut two = RpnProgram::new();
+        two.ops = vec![RpnOp::One, RpnOp::One, RpnOp::Bml];
+        let mut three = RpnProgram::new();
+        three.ops = vec![
+            RpnOp::One,
+            RpnOp::One,
+            RpnOp::Bml,
+            RpnOp::One,
+            RpnOp::One,
+            RpnOp::Bml,
+            RpnOp::Bml,
+        ];
+
+        assert_eq!(rt.execute_append_only(&two, &output), Ok(0));
+        assert_eq!(rt.execute_append_only(&three, &output), Ok(1));
+        assert_eq!(output.get(0), Some(2.0));
+        assert_eq!(output.get(1), Some(3.0));
+        assert_eq!(rt.execute_append_only(&two, &output), Err(2.0));
+    }
+
+    #[test]
+    fn execute_sub_fragments_clears_stale_stack_and_returns_top_value() {
+        let mut rt = Runtime::new(1024, 16);
+        let ctx = bml_domain::EvalContext::new(&[], &[]);
+        let mut buf = ResultBuffer::new(1, 1);
+
+        let leave_two_items = SubFragment {
+            fragment_id: 0,
+            sub_id: 0,
+            layer_start: 0,
+            layer_end: 1,
+            ops: vec![RpnOp::One, RpnOp::One, RpnOp::Bml, RpnOp::One],
+            weight_refs: vec![],
+            depends_on: vec![],
+        };
+        assert_eq!(
+            rt.execute_sub_fragments(&[leave_two_items], &ctx, &mut buf),
+            1.0
+        );
+        // The previous call left 2.0 on the stack; clearing the stack makes an empty run yield NaN.
+        assert!(rt.execute_sub_fragments(&[], &ctx, &mut buf).is_nan());
+
+        let compute_two = SubFragment {
+            fragment_id: 0,
+            sub_id: 1,
+            layer_start: 0,
+            layer_end: 1,
+            ops: vec![RpnOp::One, RpnOp::One, RpnOp::Bml],
+            weight_refs: vec![],
+            depends_on: vec![],
+        };
+        assert_eq!(
+            rt.execute_sub_fragments(&[compute_two], &ctx, &mut buf),
+            2.0
+        );
+    }
+}

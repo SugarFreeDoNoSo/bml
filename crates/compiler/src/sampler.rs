@@ -349,3 +349,18 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn zero_temperature_and_temperature_weight_division_hold() {
+        assert_eq!(sample(&[0.1, 0.2, 5.0], 0.0, 0), Some(2));
+        assert_eq!(sample(&[0.1, f64::NAN, 5.0], 0.0, 0), None);
+        // difference = 1.0 - 3.0 = -2.0; -2.0 / 2.0 = -1.0 -> exp(-1.0).
+        // Mutating `/` to `*` gives exp(-4.0) and `%` gives exp(0.0) = 1.0.
+        let w = temperature_weight(1.0, 3.0, 2.0);
+        assert!((w - (-1.0_f64).exp()).abs() < 1e-12, "w={w}");
+    }
+}

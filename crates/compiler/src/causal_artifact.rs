@@ -115,9 +115,7 @@ pub(crate) fn required_projections(
         .checked_mul(7)
         .and_then(|n| n.checked_add(1))
         .ok_or("projection count overflow")?;
-    if count > MAX_PROJECTIONS {
-        return Err("too many causal projections".into());
-    }
+    check_projection_count(count)?;
     let mut names = Vec::with_capacity(count);
     for layer in 0..model.config().n_layers {
         for suffix in [
@@ -244,14 +242,12 @@ pub fn load_directory(
     let bytes = read_bounded(&directory.join(MANIFEST), MAX_MANIFEST)?;
     let manifest: Manifest =
         serde_json::from_slice(&bytes).map_err(|e| format!("artifact manifest: {e}"))?;
-    if manifest.version != 1
-        || manifest.profile != PROFILE
-        || manifest.programs.is_empty()
-        || manifest.programs.len() > MAX_PROGRAMS
-        || manifest.projections.len() > MAX_PROJECTIONS
-    {
-        return Err("unsupported causal artifact profile or table size".into());
-    }
+    validate_manifest_header(
+        manifest.version,
+        &manifest.profile,
+        manifest.programs.len(),
+        manifest.projections.len(),
+    )?;
     let parser =
         GgufParser::open(source_override.unwrap_or(&manifest.source)).map_err(|e| e.to_string())?;
     if hash(parser.bytes()) != manifest.source_sha256 {
@@ -316,4 +312,51 @@ pub fn load_directory(
         manifest,
         graphs,
     })
+}
+
+fn check_projection_count(count: usize) -> Result<(), String> {
+    if count > MAX_PROJECTIONS {
+        return Err("too many causal projections".into());
+    }
+    Ok(())
+}
+
+fn validate_manifest_header(
+    version: u32,
+    profile: &str,
+    programs: usize,
+    projections: usize,
+) -> Result<(), String> {
+    if version != 1
+        || profile != PROFILE
+        || programs == 0
+        || programs > MAX_PROGRAMS
+        || projections > MAX_PROJECTIONS
+    {
+        return Err("unsupported causal artifact profile or table size".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn projection_and_manifest_header_limits_are_enforced_at_exact_boundaries() {
+        check_projection_count(0).unwrap();
+        check_projection_count(MAX_PROJECTIONS).unwrap();
+        assert_eq!(
+            check_projection_count(MAX_PROJECTIONS + 1).unwrap_err(),
+            "too many causal projections"
+        );
+
+        validate_manifest_header(1, PROFILE, 1, 0).unwrap();
+        validate_manifest_header(1, PROFILE, MAX_PROGRAMS, MAX_PROJECTIONS).unwrap();
+        assert!(validate_manifest_header(2, PROFILE, 1, 1).is_err());
+        assert!(validate_manifest_header(1, "other", 1, 1).is_err());
+        assert!(validate_manifest_header(1, PROFILE, 0, 1).is_err());
+        assert!(validate_manifest_header(1, PROFILE, MAX_PROGRAMS + 1, 1).is_err());
+        assert!(validate_manifest_header(1, PROFILE, 1, MAX_PROJECTIONS + 1).is_err());
+    }
 }

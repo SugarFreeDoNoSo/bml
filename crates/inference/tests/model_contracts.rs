@@ -1575,3 +1575,17 @@ fn remote_coordinator_invalidates_all_stages_after_partial_commit() {
         }
     });
 }
+
+#[test]
+fn native_token_plan_finish_rejects_incomplete_layer_execution() {
+    let fixture = Fixture::empty_projections(8, 2, 2, 8);
+    let model = fixture.model().unwrap();
+    let mut session = model.session(2).unwrap();
+    let plan = session.begin_token(TOKENS[0]).unwrap();
+    let err = plan.finish().unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("native token plan ended before all layers executed"),
+        "unexpected error: {err}"
+    );
+}

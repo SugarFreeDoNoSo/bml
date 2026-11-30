@@ -353,3 +353,28 @@ mod tests {
         println!("SHM available: {}", channel.is_shm_available());
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn write_fragment_rejects_context_indexed_ops_and_roundtrips_supported_ops() {
+        let shm = ShmChannel::new();
+        for op in [
+            RpnOp::ContextVarIndexed { base: 0 },
+            RpnOp::ContextConstIndexed { base: 1 },
+        ] {
+            let err = shm.write_fragment(&Fragment { ops: vec![op] }).unwrap_err();
+            assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        }
+
+        let frag = Fragment {
+            ops: vec![RpnOp::One, RpnOp::One, RpnOp::Bml],
+        };
+        let path = shm.write_fragment(&frag).unwrap();
+        let read = ShmChannel::read_fragment(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        assert_eq!(read.ops, frag.ops);
+    }
+}

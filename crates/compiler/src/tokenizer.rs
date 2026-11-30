@@ -208,3 +208,74 @@ mod tests {
         assert_eq!(ids[0], vocab.bos_token_id);
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    fn gguf_with_tokens(string_tokens: bool) -> Vec<u8> {
+        let mut bytes = b"GGUF".to_vec();
+        bytes.extend(3u32.to_le_bytes());
+        bytes.extend(0u64.to_le_bytes()); // 0 tensors
+        bytes.extend(2u64.to_le_bytes()); // 2 metadata entries
+
+        // 1) tokenizer.ggml.model = "llama"
+        let k1 = b"tokenizer.ggml.model";
+        bytes.extend((k1.len() as u64).to_le_bytes());
+        bytes.extend(k1);
+        bytes.extend(8u32.to_le_bytes()); // String
+        let v1 = b"llama";
+        bytes.extend((v1.len() as u64).to_le_bytes());
+        bytes.extend(v1);
+
+        // 2) tokenizer.ggml.tokens = Array(String or U32)
+        let k2 = b"tokenizer.ggml.tokens";
+        bytes.extend((k2.len() as u64).to_le_bytes());
+        bytes.extend(k2);
+        bytes.extend(9u32.to_le_bytes()); // Array
+        if string_tokens {
+            bytes.extend(8u32.to_le_bytes()); // elem type: String
+            bytes.extend(2u64.to_le_bytes()); // len: 2
+            for tok in [b"<unk>".as_slice(), b"<s>".as_slice()] {
+                bytes.extend((tok.len() as u64).to_le_bytes());
+                bytes.extend(tok);
+            }
+        } else {
+            bytes.extend(4u32.to_le_bytes()); // elem type: U32
+            bytes.extend(1u64.to_le_bytes()); // len: 1
+            bytes.extend(7u32.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn from_projection_fixture_accepts_string_tokens_and_rejects_non_string_token_entries() {
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+        let pid = std::process::id();
+        let ok_path = std::env::temp_dir().join(format!("bml-tok-ok-{pid}.gguf"));
+        let _c1 = Cleanup(ok_path.clone());
+        std::fs::write(&ok_path, gguf_with_tokens(true)).unwrap();
+        let parser_ok = GgufParser::open(&ok_path).unwrap();
+        let vocab = Vocabulary::from_projection_fixture(&parser_ok).unwrap();
+        assert_eq!(
+            vocab.id_to_token,
+            vec!["<unk>".to_string(), "<s>".to_string()]
+        );
+        assert_eq!(vocab.token_to_id.get("<unk>"), Some(&0));
+        assert_eq!(vocab.token_to_id.get("<s>"), Some(&1));
+
+        let bad_path = std::env::temp_dir().join(format!("bml-tok-bad-{pid}.gguf"));
+        let _c2 = Cleanup(bad_path.clone());
+        std::fs::write(&bad_path, gguf_with_tokens(false)).unwrap();
+        let parser_bad = GgufParser::open(&bad_path).unwrap();
+        assert_eq!(
+            Vocabulary::from_projection_fixture(&parser_bad).unwrap_err(),
+            "projection vocabulary contains a non-string token"
+        );
+    }
+}

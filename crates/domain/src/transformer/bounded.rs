@@ -461,3 +461,30 @@ impl BMLTransformer {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn bounded_rms_epsilon_getter_and_validate_values_input_boundaries_hold() {
+        let config = BoundedRmsConfig::new(2, 1e-5, 4.0, 2.0).unwrap();
+        assert_eq!(config.epsilon(), 1e-5);
+        assert_eq!(config.width(), 2);
+        assert_eq!(config.input_bound(), 4.0);
+        assert_eq!(config.weight_bound(), 2.0);
+
+        // Inclusive boundaries are accepted.
+        config.validate_values(&[4.0, -4.0], &[2.0, -2.0]).unwrap();
+        // NaN fails !value.is_finite() even though NAN.abs() > input_bound is false.
+        assert_eq!(
+            config.validate_values(&[f64::NAN, 0.0], &[1.0, 1.0]),
+            Err(BoundedBuildError::Input(0))
+        );
+        // Finite out-of-range value fails value.abs() > input_bound.
+        assert_eq!(
+            config.validate_values(&[0.0, 4.25], &[1.0, 1.0]),
+            Err(BoundedBuildError::Input(1))
+        );
+    }
+}

@@ -434,3 +434,29 @@ impl SearchRun<'_> {
         });
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn factor_search_counts_trials_and_uses_exact_quotient_for_composite_integer() {
+        let mut search = ExactSearcher::new(ExactSearchOptions::default());
+        let target = ExactRational::from_i64(15);
+        let result = search.search(&target);
+        assert_eq!(result.report.factor_trials, 2);
+        let factor = result
+            .report
+            .candidates
+            .iter()
+            .find(|c| c.strategy == ExactStrategy::Factors && c.parameter == Some(3))
+            .expect("divisor 3 candidate for 15");
+        assert!(
+            matches!(factor.outcome, CandidateOutcome::Certified(_)),
+            "unexpected outcome: {:?}",
+            factor.outcome
+        );
+        let best = result.best.expect("exact representation of 15");
+        assert_eq!(best.target(), &target);
+    }
+}

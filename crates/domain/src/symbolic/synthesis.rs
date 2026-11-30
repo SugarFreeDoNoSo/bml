@@ -204,3 +204,35 @@ pub fn synthesize(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+    use crate::symbolic::{complex::LogBranch, Basis};
+
+    #[test]
+    fn complex_synthesis_matches_nonzero_imaginary_target() {
+        // B(1, B(1, B(B(B(1, 1), 1), 1))) = 2 - log2(-2) = 1 - i * (pi / ln 2) has 11 nodes.
+        let target = Complex64 {
+            re: 1.0,
+            im: -std::f64::consts::PI / std::f64::consts::LN_2,
+        };
+        let result = synthesize(
+            target,
+            Interpretation::Complex {
+                basis: Basis::Bml,
+                branch: LogBranch { turns: 0 },
+            },
+            1e-9,
+            SynthesisBudget {
+                max_nodes: 11,
+                max_candidates: 256,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.stop, StopReason::ToleranceMet);
+        let best = result.best.expect("complex candidate");
+        assert!(best.error <= 1e-9, "error={}", best.error);
+        assert!((best.value.im - target.im).abs() <= 1e-9);
+    }
+}

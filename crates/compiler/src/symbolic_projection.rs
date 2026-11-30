@@ -72,3 +72,19 @@ pub fn compile_row(columns: usize, max_nodes: usize) -> Result<SymbolicProjectio
         nodes,
     })
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn compile_row_computes_exact_node_budget_for_multi_column_rows() {
+        assert!(compile_row(0, 1024).is_err());
+        let proj = compile_row(2, usize::MAX).unwrap();
+        assert_eq!(proj.columns, 2);
+        assert!(proj.nodes > 0);
+        // Exact budget succeeds; one fewer node fails.
+        assert_eq!(compile_row(2, proj.nodes).unwrap().nodes, proj.nodes);
+        assert!(compile_row(2, proj.nodes - 1).is_err());
+    }
+}

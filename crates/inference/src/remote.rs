@@ -444,4 +444,44 @@ mod tests {
             .contains("uncertain state"));
         server.join().unwrap();
     }
+
+    #[test]
+    fn layer_client_reset_acknowledges_ack_and_rejects_unexpected_response() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let limits = RemoteLimits::default();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _: Request = receive(&mut stream, limits.frame_bytes).unwrap();
+            send(
+                &mut stream,
+                &Response::Ready {
+                    start: 0,
+                    end: 1,
+                    width: 2,
+                },
+                limits.frame_bytes,
+            )
+            .unwrap();
+            let req1: Request = receive(&mut stream, limits.frame_bytes).unwrap();
+            assert!(matches!(req1, Request::Reset));
+            send(&mut stream, &Response::Ack, limits.frame_bytes).unwrap();
+
+            let req2: Request = receive(&mut stream, limits.frame_bytes).unwrap();
+            assert!(matches!(req2, Request::Reset));
+            send(
+                &mut stream,
+                &Response::Output {
+                    position: 0,
+                    hidden: vec![1.0, 2.0],
+                },
+                limits.frame_bytes,
+            )
+            .unwrap();
+        });
+        let mut client = LayerClient::connect(address, 2, [0; 32], limits).unwrap();
+        client.reset().unwrap();
+        assert!(client.reset().is_err());
+        server.join().unwrap();
+    }
 }

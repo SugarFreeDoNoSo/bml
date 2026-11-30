@@ -278,3 +278,61 @@ impl NodeHandle {
         result
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+    use bml_compiler::{Fragment, RpnOp};
+
+    #[test]
+    fn execute_request_slices_inputs_before_initial_buffer_and_decode_checks_exact_length() {
+        let graph = BmlGraph {
+            fragments: vec![Fragment {
+                ops: vec![
+                    RpnOp::Zero,
+                    RpnOp::VarIndexed { base: 0 },
+                    RpnOp::One,
+                    RpnOp::VarIndexed { base: 0 },
+                    RpnOp::FAdd,
+                    RpnOp::Var(0),
+                    RpnOp::FAdd,
+                    RpnOp::Var(1),
+                    RpnOp::FAdd,
+                ],
+            }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        let graph_bytes = graph.serialize();
+        let inputs = [3.0_f64, 5.0_f64];
+        let initial = [10.0_f64, 20.0_f64];
+
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1u32.to_le_bytes());
+        payload.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
+        payload.extend_from_slice(&1u32.to_le_bytes()); // slots
+        payload.extend_from_slice(&(initial.len() as u32).to_le_bytes()); // slot_size
+        payload.extend_from_slice(&(graph_bytes.len() as u32).to_le_bytes());
+        for v in inputs {
+            payload.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in initial {
+            payload.extend_from_slice(&v.to_le_bytes());
+        }
+        payload.extend_from_slice(&graph_bytes);
+
+        let result = execute_request(&payload).unwrap();
+        assert_eq!(result.value, 38.0);
+        assert_eq!(result.buffer, vec![10.0, 20.0]);
+
+        let response = handle_request(&payload);
+        let decoded = decode_response(&response, 2).unwrap();
+        assert_eq!(decoded, result);
+
+        // Trailing byte with matching `count == expected_values` must fail length check.
+        let mut bad_len = response;
+        bad_len.push(0);
+        let err = decode_response(&bad_len, 2).unwrap_err();
+        assert!(err.to_string().contains("graph response length mismatch"));
+    }
+}

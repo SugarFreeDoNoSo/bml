@@ -223,3 +223,23 @@ fn structurally_valid_unjustified_weight_loads_but_execution_has_no_float_fallba
         }))
     ));
 }
+
+#[test]
+fn prepared_projection_exposes_name_and_enforces_exact_scalar_max_bits() {
+    // Second entry "100" has bit_len == 3; tensor name in container() is "w".
+    let fixture = Fixture::new(&container(&["0", "100", "0", "0", "0", "0"]));
+    let mut reader = fixture.reader();
+
+    let mut exact = MatrixLimits::default();
+    exact.scalar.max_bits = 3;
+    let proj = PreparedProjection::load(&mut reader, TensorId(0), exact).unwrap();
+    assert_eq!(proj.name(), "w");
+    assert_eq!(proj.tensor_id(), TensorId(0));
+
+    let mut tight = MatrixLimits::default();
+    tight.scalar.max_bits = 2;
+    assert!(matches!(
+        PreparedProjection::load(&mut reader, TensorId(0), tight),
+        Err(ProjectionError::Matrix(MatrixError::Limit))
+    ));
+}

@@ -1353,3 +1353,13 @@ fn head_layout_ineligible_selection_and_dtype() {
     assert!(head_eligible(F32ProjectionBackend::Scalar, true).is_err());
     assert!(head_eligible(F32ProjectionBackend::Avx, false).is_err());
 }
+
+#[test]
+fn encoding_reports_exact_block_and_byte_sizes_for_each_supported_dtype() {
+    assert_eq!(encoding(GgufDataType::F32).unwrap(), (1, 4));
+    assert_eq!(encoding(GgufDataType::F16).unwrap(), (1, 2));
+    assert_eq!(encoding(GgufDataType::Q4_0).unwrap(), (32, 18));
+    assert_eq!(encoding(GgufDataType::Q8_0).unwrap(), (32, 34));
+    assert_eq!(encoding(GgufDataType::Q6_K).unwrap(), (256, 210));
+    assert!(encoding(GgufDataType::Q4_1).is_err());
+}

@@ -846,3 +846,42 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn context_indexed_opcodes_require_context_version_and_allow_higher_versions() {
+        let graph = BmlGraph {
+            fragments: vec![Fragment {
+                ops: vec![
+                    RpnOp::Zero,
+                    RpnOp::ContextVarIndexed { base: 3 },
+                    RpnOp::Zero,
+                    RpnOp::ContextConstIndexed { base: 5 },
+                    RpnOp::FAdd,
+                ],
+            }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        let bytes = graph.serialize();
+        assert_eq!(&bytes[4..8], &BMLGRAPH_CONTEXT_VERSION.to_le_bytes());
+        let decoded = BmlGraph::deserialize(&bytes, 0).unwrap();
+        assert_eq!(decoded.fragments[0].ops, graph.fragments[0].ops);
+
+        // Higher version (selection version) must still accept opcodes 14 and 15.
+        let mut higher = bytes.clone();
+        higher[4..8].copy_from_slice(&BMLGRAPH_SELECTION_VERSION.to_le_bytes());
+        let decoded_higher = BmlGraph::deserialize(&higher, 0).unwrap();
+        assert_eq!(decoded_higher.fragments[0].ops, graph.fragments[0].ops);
+
+        // Version below BMLGRAPH_CONTEXT_VERSION must reject opcodes 14 and 15.
+        let mut older = bytes;
+        older[4..8].copy_from_slice(&(BMLGRAPH_CONTEXT_VERSION - 1).to_le_bytes());
+        assert!(BmlGraph::deserialize(&older, 0)
+            .unwrap_err()
+            .contains("tag desconocido"));
+    }
+}

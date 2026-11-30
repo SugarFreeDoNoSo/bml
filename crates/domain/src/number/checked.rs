@@ -430,3 +430,24 @@ macro_rules! reverse_tree_numeric {
     )* };
 }
 reverse_tree_numeric!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f64);
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn push_step_enforces_exact_max_steps_boundary() {
+        let options = ExactSynthesisOptions {
+            max_steps: 2,
+            ..ExactSynthesisOptions::default()
+        };
+        let mut steps = Vec::new();
+        assert_eq!(append(&mut steps, ExactStep::One, options), Ok(0));
+        assert_eq!(append(&mut steps, ExactStep::One, options), Ok(1));
+        assert_eq!(
+            append(&mut steps, ExactStep::One, options),
+            Err(ExactError::Limit)
+        );
+        assert_eq!(steps.len(), 2);
+    }
+}

@@ -1047,7 +1047,7 @@ fn distribute(
             .write_all(&piece)
             .and_then(|_| output.flush())
             .map_err(|error| error.to_string())?;
-        if step + 1 < num_tokens {
+        if needs_next_step(step, num_tokens) {
             logits = pipeline.forward(token)?;
         }
     }
@@ -1214,5 +1214,23 @@ mod artifact_detection_tests {
             std::fs::remove_file(path).unwrap();
             assert!(!is_bmlgraph_dir(&root));
         }
+    }
+}
+
+fn needs_next_step(step: u32, num_tokens: u32) -> bool {
+    step + 1 < num_tokens
+}
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::needs_next_step;
+
+    #[test]
+    fn needs_next_step_stops_before_forwarding_past_final_token() {
+        assert!(!needs_next_step(0, 1));
+        assert!(needs_next_step(0, 2));
+        assert!(!needs_next_step(1, 2));
+        assert!(!needs_next_step(2, 3));
+        assert!(needs_next_step(2, 5));
     }
 }

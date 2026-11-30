@@ -34,7 +34,9 @@ mod tests {
     #[test]
     fn simultaneous_owners_share_inclusive_cap_and_peak() {
         let budget = MemoryBudget::default();
+        assert_eq!(budget.external(), 0);
         budget.set_external(60);
+        assert_eq!(budget.external(), 60);
         budget.check(40, 100).unwrap();
         assert!(budget.check(41, 100).is_err());
         assert_eq!(budget.peak(), 100);

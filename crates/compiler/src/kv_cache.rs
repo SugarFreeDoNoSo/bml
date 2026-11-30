@@ -399,3 +399,20 @@ mod tests {
         assert!(probs.is_empty());
     }
 }
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::*;
+
+    #[test]
+    fn matches_layout_checks_layer_start_count_head_dim_and_head_count_independently() {
+        let full = HashConsedKV::new(2, 2, 4, 8);
+        assert!(full.matches_layout(2, 2, 4));
+        assert!(!full.matches_layout(3, 2, 4));
+        assert!(!full.matches_layout(2, 3, 4));
+        assert!(!full.matches_layout(2, 2, 8));
+
+        let shifted = HashConsedKV::try_new_layer_range(1..3, 2, 4, 8, 4096).unwrap();
+        assert!(!shifted.matches_layout(2, 2, 4));
+    }
+}

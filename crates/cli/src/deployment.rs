@@ -6,6 +6,7 @@ use std::{
     process::Command,
 };
 const MAX_PLAN: u64 = 1024 * 1024;
+const MAX_MANIFEST_COPY_BYTES: u64 = 16_777_216;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -173,7 +174,7 @@ pub fn deploy(prepared: &Path, nodes: &[String], max_bytes: u64) -> Result<(), S
     copy_bounded(
         &artifact.join("symbolic.bmlgraph.json"),
         &staged_artifact.join("symbolic.bmlgraph.json"),
-        16 * 1024 * 1024,
+        MAX_MANIFEST_COPY_BYTES,
     )?;
     for (kernel, count) in file_counts.into_iter().enumerate() {
         for program in 0..count {
@@ -310,5 +311,15 @@ mod tests {
         let missing_copy = root.join("missing-copy");
         assert!(copy_bounded(&root.join("missing"), &missing_copy, 8).is_err());
         assert!(!missing_copy.exists());
+    }
+}
+
+#[cfg(test)]
+mod wave9_tests {
+    use super::MAX_MANIFEST_COPY_BYTES;
+
+    #[test]
+    fn manifest_copy_limit_equals_sixteen_mebibytes() {
+        assert_eq!(MAX_MANIFEST_COPY_BYTES, 16 * 1024 * 1024);
     }
 }
