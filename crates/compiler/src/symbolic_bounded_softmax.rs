@@ -150,3 +150,73 @@ pub(super) fn compile_softmax_program(
         const_pool: Vec::new(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stage_rejects_mismatched_literal_layout_and_preserves_valid_root() {
+        let config = BoundedOpConfig::softmax(3, 8.0).unwrap();
+        let (dag, roots) = stage(&config, 2, |builder, inputs| {
+            builder
+                .softmax_bounded_exp(inputs, &config)
+                .map_err(|e| e.to_string())
+        })
+        .expect("valid softmax exp stage");
+        assert_eq!(roots.len(), 1);
+        assert_eq!(dag.const_pool, config.fixed_literals());
+
+        let err = stage(&config, 2, |_builder, inputs| Ok(inputs[0]))
+            .expect_err("empty const_pool must fail literal layout check");
+        assert!(err.contains("literal layout changed"), "{err}");
+    }
+
+    #[test]
+    fn compile_softmax_program_enforces_exact_op_output_and_fragment_byte_budgets() {
+        let config = BoundedOpConfig::softmax(3, 8.0).unwrap();
+        let baseline = compile_softmax_program(&config, 0, KernelLimits::default())
+            .expect("default limits compile softmax");
+        let exact_ops = baseline.ops.len();
+        let exact_bytes = exact_ops * std::mem::size_of::<RpnOp>();
+
+        let exact = KernelLimits {
+            max_ops: exact_ops,
+            max_output_ops: exact_ops,
+            fragment_bytes: exact_bytes,
+            ..Default::default()
+        };
+        assert_eq!(
+            compile_softmax_program(&config, 0, exact)
+                .expect("exact inclusive budgets must succeed")
+                .ops,
+            baseline.ops
+        );
+
+        let under_ops = KernelLimits {
+            max_ops: exact_ops - 1,
+            max_output_ops: usize::MAX,
+            fragment_bytes: usize::MAX,
+            ..Default::default()
+        };
+        assert!(compile_softmax_program(&config, 0, under_ops).is_err());
+
+        let under_output_ops = KernelLimits {
+            max_ops: usize::MAX,
+            max_output_ops: exact_ops - 1,
+            fragment_bytes: usize::MAX,
+            ..Default::default()
+        };
+        assert!(compile_softmax_program(&config, 0, under_output_ops).is_err());
+
+        let under_bytes = KernelLimits {
+            max_ops: exact_ops,
+            max_output_ops: exact_ops,
+            fragment_bytes: exact_bytes - 1,
+            ..Default::default()
+        };
+        let err = compile_softmax_program(&config, 0, under_bytes)
+            .expect_err("bytes > fragment_bytes must fail");
+        assert!(err.contains("fragment budget"), "{err}");
+    }
+}

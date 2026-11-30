@@ -1247,6 +1247,221 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    fn write_minimal_gguf(
+        path: &Path,
+        metadata: &[(&str, u32, Vec<u8>)],
+        tensors: &[(&str, &[u64], &[f32])],
+    ) {
+        let mut out = Vec::new();
+        out.extend_from_slice(b"GGUF");
+        out.extend_from_slice(&3u32.to_le_bytes());
+        out.extend_from_slice(&(tensors.len() as u64).to_le_bytes());
+        out.extend_from_slice(&(metadata.len() as u64).to_le_bytes());
+        for (k, ty, val) in metadata {
+            out.extend_from_slice(&(k.len() as u64).to_le_bytes());
+            out.extend_from_slice(k.as_bytes());
+            out.extend_from_slice(&ty.to_le_bytes());
+            out.extend_from_slice(val);
+        }
+        let mut data = Vec::new();
+        for (name, dims, values) in tensors {
+            let offset = data.len() as u64;
+            out.extend_from_slice(&(name.len() as u64).to_le_bytes());
+            out.extend_from_slice(name.as_bytes());
+            out.extend_from_slice(&(dims.len() as u32).to_le_bytes());
+            for &d in *dims {
+                out.extend_from_slice(&d.to_le_bytes());
+            }
+            out.extend_from_slice(&0u32.to_le_bytes()); // F32
+            out.extend_from_slice(&offset.to_le_bytes());
+            for &v in *values {
+                data.extend_from_slice(&v.to_le_bytes());
+            }
+            while !data.len().is_multiple_of(32) {
+                data.push(0);
+            }
+        }
+        while !out.len().is_multiple_of(32) {
+            out.push(0);
+        }
+        out.extend_from_slice(&data);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn gguf_str(s: &str) -> Vec<u8> {
+        let mut v = (s.len() as u64).to_le_bytes().to_vec();
+        v.extend_from_slice(s.as_bytes());
+        v
+    }
+
+    fn gguf_str_array(items: &[&str]) -> Vec<u8> {
+        let mut v = Vec::new();
+        v.extend_from_slice(&8u32.to_le_bytes()); // STRING element type
+        v.extend_from_slice(&(items.len() as u64).to_le_bytes());
+        for s in items {
+            v.extend_from_slice(&gguf_str(s));
+        }
+        v
+    }
+
+    #[test]
+    fn config_i64_manifest_gqa_mapped_dims_and_projection_guards_hold() {
+        let base = std::env::temp_dir().join(format!("bml_gguf_wave7_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+
+        // 1. read_model_config accepts I64 metadata and rejects negative I64.
+        let p_i64 = base.join("i64_ok.gguf");
+        write_minimal_gguf(
+            &p_i64,
+            &[
+                ("general.architecture", 8, gguf_str("llama")),
+                ("llama.block_count", 11, 2i64.to_le_bytes().to_vec()),
+                ("llama.attention.head_count", 4, 2u32.to_le_bytes().to_vec()),
+                ("llama.embedding_length", 4, 4u32.to_le_bytes().to_vec()),
+                ("llama.context_length", 4, 8u32.to_le_bytes().to_vec()),
+            ],
+            &[],
+        );
+        let cfg = read_model_config(&GgufParser::open(&p_i64).unwrap()).unwrap();
+        assert_eq!(cfg.n_layers, 2);
+
+        let p_i64_neg = base.join("i64_neg.gguf");
+        write_minimal_gguf(
+            &p_i64_neg,
+            &[
+                ("general.architecture", 8, gguf_str("llama")),
+                ("llama.block_count", 11, (-1i64).to_le_bytes().to_vec()),
+            ],
+            &[],
+        );
+        assert!(read_model_config(&GgufParser::open(&p_i64_neg).unwrap()).is_err());
+
+        // 2. from_authenticated_manifest rejects non-divisible kv_heads while accepting valid GQA.
+        let mut tokens = vec!["<unk>".into(), "<s>".into(), "</s>".into()];
+        let mut scores = vec![0.0, 0.0, 0.0];
+        let mut token_types = vec![2, 3, 3];
+        for byte in 0u8..=255 {
+            tokens.push(format!("<0x{byte:02X}>"));
+            scores.push(0.0);
+            token_types.push(6);
+        }
+        let mut manifest = symbolic_artifact::Manifest {
+            version: 2,
+            profile: symbolic_artifact::PROFILE.into(),
+            rms_bounds: None,
+            bounded_profile: None,
+            source: p_i64.clone(),
+            source_sha256: "0".repeat(64),
+            config: ModelConfig {
+                architecture: "llama".into(),
+                n_layers: 1,
+                n_heads: 4,
+                n_embd: 8,
+                context_length: 4,
+                vocab_size: tokens.len() as u32,
+            },
+            kv_heads: 2,
+            rms_norm_epsilon: 1e-5,
+            rope_frequency_base: 10000.0,
+            tokenizer: bml_inference::tokenizer::TokenizerSpec {
+                tokens,
+                scores,
+                token_types,
+                bos_id: 1,
+                eos_id: 2,
+                unk_id: 0,
+                add_bos: true,
+                add_eos: false,
+                add_space_prefix: true,
+            },
+            context_length: 4,
+            fragment_bytes: 32 * 1024,
+            kernels: vec![],
+        };
+        assert!(InferenceCompiler::from_authenticated_manifest(&manifest).is_ok());
+        manifest.kv_heads = 3;
+        assert!(InferenceCompiler::from_authenticated_manifest(&manifest).is_err());
+
+        // 3. from_parser_storage rejects n_embd not divisible by n_heads.
+        let p_bad_heads = base.join("bad_heads.gguf");
+        write_minimal_gguf(
+            &p_bad_heads,
+            &[
+                ("general.architecture", 8, gguf_str("llama")),
+                ("llama.block_count", 4, 0u32.to_le_bytes().to_vec()),
+                ("llama.attention.head_count", 4, 3u32.to_le_bytes().to_vec()),
+                ("llama.embedding_length", 4, 4u32.to_le_bytes().to_vec()),
+                ("llama.context_length", 4, 4u32.to_le_bytes().to_vec()),
+            ],
+            &[],
+        );
+        assert!(InferenceCompiler::open(&p_bad_heads).is_err());
+
+        // 4. open_mapped records 1D and 2D tensors, ignores 3D tensors, and projects rows accurately.
+        let p_mapped = base.join("mapped_dims.gguf");
+        let embd_weights = [1.5f32, -2.0, 4.0, 0.5, -3.0, 2.5, 1.0, -1.5];
+        write_minimal_gguf(
+            &p_mapped,
+            &[
+                ("general.architecture", 8, gguf_str("llama")),
+                ("llama.block_count", 4, 0u32.to_le_bytes().to_vec()),
+                ("llama.attention.head_count", 4, 2u32.to_le_bytes().to_vec()),
+                ("llama.embedding_length", 4, 4u32.to_le_bytes().to_vec()),
+                ("llama.context_length", 4, 4u32.to_le_bytes().to_vec()),
+                ("tokenizer.ggml.model", 8, gguf_str("llama")),
+                ("tokenizer.ggml.tokens", 9, gguf_str_array(&["a", "b"])),
+            ],
+            &[
+                ("output_norm.weight", &[4], &[1.0, 1.0, 1.0, 1.0]),
+                ("token_embd.weight", &[4, 2], &embd_weights),
+                ("extra_3d.weight", &[2, 2, 2], &[0.0; 8]),
+            ],
+        );
+        let mapped = InferenceCompiler::open_mapped(&p_mapped).expect("open_mapped");
+        assert_eq!(mapped.tensor_dims.get("output_norm.weight"), Some(&(4, 1)));
+        assert_eq!(mapped.tensor_dims.get("token_embd.weight"), Some(&(4, 2)));
+        assert_eq!(mapped.tensor_dims.get("extra_3d.weight"), None);
+
+        let x = [2.0, 3.0, -5.0, 7.0];
+        let expected = vec![
+            2.0 * 1.5 + 3.0 * -2.0 + -5.0 * 4.0 + 7.0 * 0.5,
+            2.0 * -3.0 + 3.0 * 2.5 + -5.0 * 1.0 + 7.0 * -1.5,
+        ];
+        assert_eq!(
+            mapped.matmul_f64(&x, "token_embd.weight").unwrap(),
+            expected
+        );
+
+        // 5. project_checked rejects wrong input length and non-finite input independently.
+        let mut passthrough = |inp: &[f64], name: &str| mapped.matmul_f64(inp, name);
+        assert_eq!(
+            mapped
+                .project_checked(&x, "token_embd.weight", &mut passthrough)
+                .unwrap(),
+            expected
+        );
+        assert!(mapped
+            .project_checked(&[1.0, 2.0, 3.0], "token_embd.weight", &mut passthrough)
+            .is_err());
+        assert!(mapped
+            .project_checked(
+                &[1.0, f64::NAN, 3.0, 4.0],
+                "token_embd.weight",
+                &mut passthrough
+            )
+            .is_err());
+        assert!(mapped
+            .project_checked(
+                &[1.0, 2.0, f64::INFINITY, 4.0],
+                "token_embd.weight",
+                &mut passthrough
+            )
+            .is_err());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     #[ignore = "requires BML_TEST_GGUF pointing to a TinyLlama GGUF"]
     fn compile_real_tinyllama() {

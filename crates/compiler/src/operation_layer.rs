@@ -546,3 +546,69 @@ pub fn compile_layer_fragments(
     .expect("unsupported layer layout; use compile_layer_fragments_checked")
     .into_operations()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn range_layout_accessor_and_large_embedding_rms_weight_scaling_hold() {
+        assert_eq!(range(10, 4).unwrap(), (10, 14));
+        assert_eq!(
+            range(u32::MAX - 1, 2).unwrap(),
+            (u64::from(u32::MAX - 1), u64::from(u32::MAX) + 1)
+        );
+        assert!(range(u32::MAX - 1, 3).is_err());
+
+        let expected_layout = LayerLayout {
+            slot_size: 4,
+            input_base: 8,
+            output_slot: 22,
+            first_scratch_slot: 4,
+            key_cache_slot: 20,
+            value_cache_slot: 21,
+        };
+        let compiled = compile_layer_fragments_checked(
+            0,
+            expected_layout,
+            LayerWeights {
+                norm: 200,
+                query: 220,
+                key: 250,
+                value: 280,
+                output: 310,
+                ffn_norm: 340,
+                gate: 360,
+                up: 390,
+                down: 420,
+            },
+            LayerConfig {
+                embedding: 4,
+                feed_forward: 4,
+                position: 0,
+                epsilon: 1e-5,
+                frequency_base: 10000.0,
+                bounds: BoundedProfile::default(),
+            },
+        )
+        .expect("valid checked layer layout");
+        let actual = compiled.layout();
+        assert_eq!(actual.slot_size, expected_layout.slot_size);
+        assert_eq!(actual.input_base, expected_layout.input_base);
+        assert_eq!(actual.output_slot, expected_layout.output_slot);
+        assert_eq!(
+            actual.first_scratch_slot,
+            expected_layout.first_scratch_slot
+        );
+        assert_eq!(actual.key_cache_slot, expected_layout.key_cache_slot);
+        assert_eq!(actual.value_cache_slot, expected_layout.value_cache_slot);
+
+        // At n_embd = 1024, k = sqrt(1024) + 1 = 33 so 479.0 / k = 14.515... < 16.0;
+        // replacing `/` with `*` or `%` clamps rms.weight to 16.0 and exceeds the 480 scale limit.
+        let large_ops = compile_layer_fragments(
+            0, 0, 1024, 20_000, 22_000, 1_100_000, 2_200_000, 3_300_000, 4_400_000, 4_500_000,
+            5_600_000, 6_700_000, 0,
+        );
+        assert!(!large_ops.is_empty());
+    }
+}

@@ -381,3 +381,108 @@ impl Bml {
         Ok(result)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_rejects_non_positive_operands_on_both_sides_of_positive_rules() {
+        let options = ExactSynthesisOptions::default();
+        // step 0 = 1, step 1 = 0, step 2 = -1
+        for (rule, name) in [
+            (ExactStep::PositiveMul(0, 1), "mul right zero"),
+            (ExactStep::PositiveMul(1, 0), "mul left zero"),
+            (ExactStep::PositiveMul(0, 2), "mul right negative"),
+            (ExactStep::PositiveMul(2, 0), "mul left negative"),
+            (ExactStep::PositiveDiv(0, 1), "div right zero"),
+            (ExactStep::PositiveDiv(1, 0), "div left zero"),
+            (ExactStep::PositiveDiv(0, 2), "div right negative"),
+            (ExactStep::PositiveDiv(2, 0), "div left negative"),
+        ] {
+            let proof = ExactDerivation {
+                steps: vec![ExactStep::One, ExactStep::Zero, ExactStep::Neg(0), rule],
+                root: 3,
+            };
+            assert_eq!(
+                proof.certify(options),
+                Err(ExactError::DomainNotJustified),
+                "{name} must fail with DomainNotJustified"
+            );
+        }
+        let ok_mul = ExactDerivation {
+            steps: vec![ExactStep::One, ExactStep::PositiveMul(0, 0)],
+            root: 1,
+        };
+        assert_eq!(
+            ok_mul.certify(options).unwrap().target(),
+            &ExactRational::from_i64(1)
+        );
+    }
+
+    #[test]
+    fn replay_enforces_exact_term_and_rational_bit_limits() {
+        let one = ExactDerivation {
+            steps: vec![ExactStep::One],
+            root: 0,
+        };
+        let exact_one = ExactSynthesisOptions {
+            rational: ExactInputLimits {
+                max_bits: 1,
+                ..Default::default()
+            },
+            max_bits: 1,
+            max_total_bits: 1,
+            ..Default::default()
+        };
+        assert!(one.certify(exact_one).is_ok());
+
+        let zero_term_limit = ExactSynthesisOptions {
+            max_bits: 0,
+            max_total_bits: 16,
+            ..Default::default()
+        };
+        assert_eq!(one.certify(zero_term_limit), Err(ExactError::Limit));
+
+        // Zero has numerator bit_len == 0 and denominator bit_len == 1, isolating
+        // the denominator rational.max_bits check from both term and numerator checks.
+        let zero = ExactDerivation {
+            steps: vec![ExactStep::Zero],
+            root: 0,
+        };
+        let zero_rational_limit = ExactSynthesisOptions {
+            rational: ExactInputLimits {
+                max_bits: 0,
+                ..Default::default()
+            },
+            max_bits: 64,
+            max_total_bits: 64,
+            ..Default::default()
+        };
+        assert_eq!(zero.certify(zero_rational_limit), Err(ExactError::Limit));
+    }
+
+    #[test]
+    fn integer_synthesis_enforces_exact_recursion_depth_limit() {
+        // 3 = 2^2 - 1 decomposes 3 (depth 0) -> 2 (depth 1) -> 1 (depth 2).
+        let exact_depth = ExactSynthesisOptions {
+            max_recursion: 2,
+            ..Default::default()
+        };
+        assert_eq!(
+            Bml::from_f64_exact_with_options(3.0, exact_depth)
+                .unwrap()
+                .target(),
+            &ExactRational::from_i64(3)
+        );
+
+        let too_shallow = ExactSynthesisOptions {
+            max_recursion: 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            Bml::from_f64_exact_with_options(3.0, too_shallow),
+            Err(ExactError::Limit)
+        );
+    }
+}

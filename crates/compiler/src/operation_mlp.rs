@@ -780,9 +780,7 @@ pub fn compile_mlp_fragment_with_scratch_checked(
             let block = ops
                 .get(cursor..end)
                 .ok_or("MLP stage loop escapes operation")?;
-            if std::mem::size_of_val(block) > 32768 {
-                return Err(format!("MLP {stage} loop exceeds the 32 KiB plan budget"));
-            }
+            validate_mlp_stage_budget(stage, block, MAX_MLP_STAGE_BYTES)?;
             operations.push(OperationFragment {
                 fragment: Fragment {
                     ops: block.to_vec(),
@@ -843,4 +841,69 @@ pub fn compile_mlp_fragment(
     )
     .expect("invalid square bounded MLP dimensions or addresses")
     .into_operation()
+}
+
+const MAX_MLP_STAGE_BYTES: usize = 32_768;
+
+fn validate_mlp_stage_budget(stage: &str, block: &[RpnOp], max_bytes: usize) -> Result<(), String> {
+    if std::mem::size_of_val(block) > max_bytes {
+        return Err(format!("MLP {stage} loop exceeds the 32 KiB plan budget"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stage_append_constants_check_read_down_indexing_and_stage_budget_hold() {
+        assert_eq!(MAX_MLP_STAGE_BYTES, 32_768);
+        assert!(check_read(u32::MAX, 0, "input").is_ok());
+        assert!(check_read(u32::MAX - 3, 4, "input").is_ok());
+        assert!(check_read(u32::MAX - 3, 5, "input").is_err());
+
+        let bounds = MlpBounds::default();
+        let compiled = compile_mlp_fragment_checked("mlp_test", 0, 50, 100, 200, 300, 4, 3, bounds)
+            .expect("compile rectangular 4x3 MLP");
+        assert!(!compiled.constants().is_empty());
+        assert_eq!(
+            compiled.constants(),
+            compiled.operation().const_pool.as_deref().unwrap()
+        );
+
+        // Place an out-of-bounds weight only at (row=3, hidden=1) -> index 3 * 3 + 1 = 10.
+        let input = vec![0.25; 4];
+        let gate_weights = vec![0.25; 3 * 4];
+        let up_weights = vec![0.25; 3 * 4];
+        let mut down_weights = vec![0.25; 4 * 3];
+        down_weights[3 * 3 + 1] = bounds.down_weight + 1.0;
+        let err = compiled
+            .validate_values(&input, &gate_weights, &up_weights, &down_weights)
+            .expect_err("out-of-bounds down weight at (3, 1) must fail");
+        assert!(
+            err.contains("MLP down row 3, column 1"),
+            "unexpected error: {err}"
+        );
+
+        let mut shifted_stage = compiled.stages[0].clone();
+        shifted_stage.constant_base = 17;
+        let mut shifted_ops = Vec::new();
+        shifted_stage
+            .append(&mut shifted_ops, |id, _| Ok(vec![RpnOp::Var(id)]))
+            .expect("stage append with nonzero constant_base");
+        assert!(shifted_ops
+            .iter()
+            .any(|op| matches!(op, RpnOp::Const(idx) if *idx >= 17)));
+        shifted_stage.constant_base = u32::MAX;
+        let mut overflow_ops = Vec::new();
+        assert!(shifted_stage
+            .append(&mut overflow_ops, |id, _| Ok(vec![RpnOp::Var(id)]))
+            .is_err());
+
+        let sample = vec![RpnOp::One; 4];
+        let exact_bytes = std::mem::size_of_val(sample.as_slice());
+        assert!(validate_mlp_stage_budget("gate", &sample, exact_bytes).is_ok());
+        assert!(validate_mlp_stage_budget("gate", &sample, exact_bytes - 1).is_err());
+    }
 }

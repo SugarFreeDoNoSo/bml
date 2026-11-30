@@ -1460,3 +1460,147 @@ mod vector_fragment_tests {
         assert_eq!(y_full.len(), 8);
     }
 }
+
+#[cfg(test)]
+mod reader_boundary_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TempDir(std::path::PathBuf);
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "bml_dist_boundary_{label}_{}_{id}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn build_header(magic: u32, version: u32, arch: &[u8], n_layers: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&magic.to_le_bytes());
+        out.extend_from_slice(&version.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes()); // n_fragments
+        out.extend_from_slice(&(arch.len() as u64).to_le_bytes());
+        out.extend_from_slice(arch);
+        out.extend_from_slice(&n_layers.to_le_bytes());
+        out.extend_from_slice(&2u32.to_le_bytes()); // n_heads
+        out.extend_from_slice(&4u32.to_le_bytes()); // n_embd
+        out.extend_from_slice(&8u32.to_le_bytes()); // context_length
+        out.extend_from_slice(&3u32.to_le_bytes()); // vocab_size
+        out
+    }
+
+    fn build_fragment_prefix(version: u32, n_ops: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&BMLGRAPH_MAGIC.to_le_bytes());
+        out.extend_from_slice(&version.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes()); // fragment_id
+        out.extend_from_slice(&0u32.to_le_bytes()); // layer_start
+        out.extend_from_slice(&1u32.to_le_bytes()); // layer_end
+        out.extend_from_slice(&n_ops.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn distributed_reader_validates_magic_utf8_names_and_exact_op_budget() {
+        let dir = TempDir::new("exact");
+        let header_path = dir.0.join("header.bmlgraph");
+        let frag_path = dir.0.join("fragment_0.bmlgraph");
+
+        // Invalid magic rejected before version/fields.
+        std::fs::write(
+            &header_path,
+            build_header(BMLGRAPH_MAGIC ^ 1, BMLGRAPH_VERSION, b"llama", 2),
+        )
+        .unwrap();
+        let err = load_distributed_header(&dir.0).expect_err("bad magic must fail");
+        assert!(err.contains("magic"), "{err}");
+
+        // Invalid UTF-8 rejected in DistributedReader::text.
+        std::fs::write(
+            &header_path,
+            build_header(BMLGRAPH_MAGIC, BMLGRAPH_VERSION, &[0xff, 0xfe], 2),
+        )
+        .unwrap();
+        let err = load_distributed_header(&dir.0).expect_err("invalid utf8 must fail");
+        assert!(err.contains("UTF-8"), "{err}");
+
+        // Valid header + v4 fragment with FMax and named tensor.
+        std::fs::write(
+            &header_path,
+            build_header(BMLGRAPH_MAGIC, BMLGRAPH_VERSION, b"llama", 2),
+        )
+        .unwrap();
+        let (cfg, n_frags) = load_distributed_header(&dir.0).expect("valid header");
+        assert_eq!(cfg.architecture, "llama");
+        assert_eq!(n_frags, 1);
+
+        let mut valid_frag = build_fragment_prefix(BMLGRAPH_SELECTION_VERSION, 1);
+        valid_frag.push(16); // RpnOp::FMax (requires BMLGRAPH_SELECTION_VERSION)
+        valid_frag.extend_from_slice(&2u64.to_le_bytes()); // n_weights
+        valid_frag.extend_from_slice(&1.5f32.to_le_bytes());
+        valid_frag.extend_from_slice(&(-2.5f32).to_le_bytes());
+        valid_frag.extend_from_slice(&1u32.to_le_bytes()); // n_tensors
+        let tname = b"blk.0.attn_q.weight";
+        valid_frag.extend_from_slice(&(tname.len() as u32).to_le_bytes());
+        valid_frag.extend_from_slice(tname);
+        valid_frag.extend_from_slice(&0u64.to_le_bytes()); // offset
+        valid_frag.extend_from_slice(&1u32.to_le_bytes()); // n_rows
+        valid_frag.extend_from_slice(&2u32.to_le_bytes()); // n_cols
+        valid_frag.extend_from_slice(&1u32.to_le_bytes()); // n_kv_heads
+        valid_frag.extend_from_slice(&2u32.to_le_bytes()); // head_dim
+        std::fs::write(&frag_path, &valid_frag).unwrap();
+
+        let loaded = load_distributed_fragment(&frag_path).expect("valid fragment");
+        assert_eq!(loaded.config.architecture, "llama");
+        assert_eq!(loaded.ops, vec![RpnOp::FMax]);
+        assert_eq!(loaded.weights, vec![1.5, -2.5]);
+        assert_eq!(loaded.tensors.len(), 1);
+        assert_eq!(loaded.tensors[0].name, "blk.0.attn_q.weight");
+
+        // Exact MAX_DISTRIBUTED_OPS accepted (kills `>` -> `>=`).
+        let mut exact_max = build_fragment_prefix(BMLGRAPH_VERSION, MAX_DISTRIBUTED_OPS as u32);
+        exact_max.resize(exact_max.len() + MAX_DISTRIBUTED_OPS, 0u8); // RpnOp::One
+        exact_max.extend_from_slice(&0u64.to_le_bytes()); // n_weights
+        exact_max.extend_from_slice(&0u32.to_le_bytes()); // n_tensors
+        exact_max.extend_from_slice(&1u32.to_le_bytes()); // n_kv_heads
+        exact_max.extend_from_slice(&2u32.to_le_bytes()); // head_dim
+        std::fs::write(&frag_path, &exact_max).unwrap();
+        let loaded_max = load_distributed_fragment(&frag_path).expect("exact MAX_DISTRIBUTED_OPS");
+        assert_eq!(loaded_max.ops.len(), MAX_DISTRIBUTED_OPS);
+
+        // MAX_DISTRIBUTED_OPS + 1 with MORE remaining bytes than n_ops isolates the
+        // `n_ops > MAX_DISTRIBUTED_OPS` guard from `n_ops > reader.bytes.len()`.
+        let mut over_max =
+            build_fragment_prefix(BMLGRAPH_VERSION, (MAX_DISTRIBUTED_OPS + 1) as u32);
+        over_max.resize(over_max.len() + MAX_DISTRIBUTED_OPS + 16, 0u8);
+        std::fs::write(&frag_path, &over_max).unwrap();
+        let err = load_distributed_fragment(&frag_path).expect_err("over MAX_DISTRIBUTED_OPS");
+        assert!(err.contains("exceeds budget"), "{err}");
+
+        // n_ops == reader.bytes.len() passes the budget guard and fails on missing trailer.
+        let mut exact_bytes = build_fragment_prefix(BMLGRAPH_VERSION, 4);
+        exact_bytes.extend_from_slice(&[0u8; 4]);
+        std::fs::write(&frag_path, &exact_bytes).unwrap();
+        let err = load_distributed_fragment(&frag_path).expect_err("missing trailer");
+        assert!(err.contains("truncated"), "{err}");
+
+        // n_ops == reader.bytes.len() + 1 fails at the budget/available-bytes guard.
+        let mut over_bytes = build_fragment_prefix(BMLGRAPH_VERSION, 5);
+        over_bytes.extend_from_slice(&[0u8; 4]);
+        std::fs::write(&frag_path, &over_bytes).unwrap();
+        let err = load_distributed_fragment(&frag_path).expect_err("n_ops > bytes");
+        assert!(err.contains("exceeds budget"), "{err}");
+    }
+}

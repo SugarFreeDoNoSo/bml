@@ -607,7 +607,7 @@ fn generate_local(
     if maximum == 0 {
         return Ok(String::new());
     }
-    let capacity = u32::try_from(ids.len() + maximum - 1).map_err(|_| "context size overflow")?;
+    let capacity = local_kv_capacity(ids.len(), maximum)?;
     let mut cache = bml_compiler::HashConsedKV::try_new(
         config.n_layers,
         compiler.n_kv_heads(),
@@ -639,6 +639,10 @@ fn generate_local(
         let _ = emit(&tail);
     }
     Ok(text)
+}
+
+fn local_kv_capacity(prompt_len: usize, maximum: usize) -> Result<u32, String> {
+    u32::try_from(prompt_len + maximum - 1).map_err(|_| "context size overflow".into())
 }
 
 // Keep incomplete UTF-8 across generated pieces; malformed or unfinished bytes
@@ -1061,6 +1065,10 @@ mod tests {
         );
 
         let mut model = LocalModel::Native(Box::new(compiler));
+        assert_eq!(local_kv_capacity(3, 1).unwrap(), 3);
+        assert_eq!(local_kv_capacity(3, 2).unwrap(), 4);
+        assert!(local_kv_capacity(u32::MAX as usize, 2).is_err());
+
         // Exact context_limit prompt succeeds with maximum == 0.
         let exact_out = generate_local(
             &mut model,

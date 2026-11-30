@@ -879,3 +879,108 @@ fn subnormal_weights_exceeding_explicit_tree_budget_are_not_rounded_to_zero() {
         dir.assert_no_output();
     }
 }
+
+#[test]
+fn cache_exact_byte_cap_memory_accounting_and_block_byte_flush_boundaries() {
+    // 1. Exact max_cache_bytes inclusive boundary (`next_cache <= max_cache_bytes`).
+    let dir = Directory::new();
+    std::fs::write(
+        dir.source(),
+        gguf(&[("w", vec![2], 0, floats(&[1.0, 1.0]))]),
+    )
+    .unwrap();
+    let mut opts = ConversionOptions::default();
+    opts.write.conversion.max_cache_bytes = 1 << 20;
+    let baseline = convert::from_gguf(dir.source(), dir.output(), opts).unwrap();
+    std::fs::remove_file(dir.output()).unwrap();
+    let exact_charge = baseline.peak_cache_bytes;
+    assert!(exact_charge > 0);
+    assert_eq!(baseline.weights_reused, 1);
+
+    opts.write.conversion.max_cache_bytes = exact_charge;
+    let at_cap = convert::from_gguf(dir.source(), dir.output(), opts).unwrap();
+    std::fs::remove_file(dir.output()).unwrap();
+    assert_eq!(at_cap.peak_cache_bytes, exact_charge);
+    assert_eq!(at_cap.weights_reused, 1);
+    assert_eq!(at_cap.weights_synthesized, 1);
+
+    opts.write.conversion.max_cache_bytes = exact_charge - 1;
+    let below_cap = convert::from_gguf(dir.source(), dir.output(), opts).unwrap();
+    std::fs::remove_file(dir.output()).unwrap();
+    assert_eq!(below_cap.peak_cache_bytes, 0);
+    assert_eq!(below_cap.weights_reused, 0);
+    assert_eq!(below_cap.weights_synthesized, 2);
+
+    // 2. External memory accounting for cache delta (`cache_bytes - previous_cache`):
+    // With three distinct cached weights and max_block_terms = 1, the exact peak
+    // resident budget fits `working + delta` but rejects `working + (cache + previous)`.
+    let dir_mem = Directory::new();
+    std::fs::write(
+        dir_mem.source(),
+        gguf(&[("w", vec![3], 0, floats(&[1.0, 2.0, 4.0]))]),
+    )
+    .unwrap();
+    let mut mem_opts = ConversionOptions::default();
+    mem_opts.write.conversion.max_block_terms = 1;
+    mem_opts.write.conversion.max_cache_bytes = 1 << 20;
+    mem_opts.synthesis.max_steps = 32;
+    mem_opts.synthesis.max_total_bits = 4096;
+    mem_opts.synthesis.rational.max_bits = 64;
+    let loose = convert::from_gguf(dir_mem.source(), dir_mem.output(), mem_opts).unwrap();
+    std::fs::remove_file(dir_mem.output()).unwrap();
+    // Converge to the exact self-consistent peak (metadata JSON length depends on digit count).
+    let mut exact_peak = loose.peak_resident_bytes;
+    for _ in 0..3 {
+        mem_opts.write.conversion.max_resident_bytes = exact_peak + 64;
+        let probe = convert::from_gguf(dir_mem.source(), dir_mem.output(), mem_opts).unwrap();
+        std::fs::remove_file(dir_mem.output()).unwrap();
+        exact_peak = probe.peak_resident_bytes;
+    }
+    mem_opts.write.conversion.max_resident_bytes = exact_peak;
+    let tight = convert::from_gguf(dir_mem.source(), dir_mem.output(), mem_opts).unwrap();
+    assert_eq!(tight.peak_resident_bytes, exact_peak);
+    assert!(tight.peak_cache_bytes > 0);
+
+    // 3. Exact `add(24, next_bits.div_ceil(8)) > max_bytes` block-flush boundary
+    // isolated from `pending.len() >= max_terms`.
+    let dir_blk = Directory::new();
+    let pair = [12.375f32, 13.375f32];
+    std::fs::write(dir_blk.source(), gguf(&[("w", vec![2], 0, floats(&pair))])).unwrap();
+    let mut blk_opts = ConversionOptions::default();
+    blk_opts.write.conversion.max_block_terms = 10;
+    let one_block = convert::from_gguf(dir_blk.source(), dir_blk.output(), blk_opts).unwrap();
+    std::fs::remove_file(dir_blk.output()).unwrap();
+    assert_eq!(one_block.write.summary.block_count, 1);
+    let exact_two_term_bytes = 24 + one_block.tree_bits.div_ceil(8);
+
+    blk_opts.write.conversion.max_block_bytes = exact_two_term_bytes;
+    blk_opts.write.limits.max_block_bytes = exact_two_term_bytes;
+    let exact_single = convert::from_gguf(dir_blk.source(), dir_blk.output(), blk_opts).unwrap();
+    std::fs::remove_file(dir_blk.output()).unwrap();
+    assert_eq!(exact_single.write.summary.block_count, 1);
+
+    blk_opts.write.conversion.max_block_bytes = exact_two_term_bytes - 1;
+    blk_opts.write.limits.max_block_bytes = exact_two_term_bytes - 1;
+    let flushed_two = convert::from_gguf(dir_blk.source(), dir_blk.output(), blk_opts).unwrap();
+    assert_eq!(flushed_two.write.summary.block_count, 2);
+}
+
+#[test]
+fn non_not_found_destination_lookup_error_reports_destination_path() {
+    let dir = Directory::new();
+    let blocker = dir.output();
+    std::fs::write(&blocker, b"regular file").unwrap();
+    let nested = blocker.join("child.bmlgguf");
+    let err = convert::from_gguf(dir.source(), &nested, ConversionOptions::default()).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            Error::Io {
+                operation: IoOperation::Open,
+                path,
+                ..
+            } if path == &nested
+        ),
+        "expected destination Io error before reading missing source, got: {err}"
+    );
+}
