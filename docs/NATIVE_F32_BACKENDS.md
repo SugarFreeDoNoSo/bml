@@ -421,3 +421,55 @@ All kernel executions recorded `0` heap allocations and `0` requested bytes per 
 - Divergence reporter control: `f32_fma_divergence_control` flagged `1` finite bit divergence (`0x0000_0000` vs `0xa880_0000`, `abs_diff_f64 = 2^-46 = 1.421e-14`), verifying that real FMA bit differences are never masked.
 - Performance vs exact non-FMA AVX: row-major FMA was `0.97×` (`small`), `1.00×` (`medium`), and `0.99×` (`stories15m_head`); packed FMA was **slower** than exact AVX at `0.90×` (`small`), `0.78×` (`medium`: 305.5 vs 237.1 µs), and `0.78×` (`stories15m_head`: 2.425 vs 1.896 ms), because single-accumulator strictly ordered `vfmadd213pd` lengthens the loop-carried accumulator latency chain compared to `vmulpd` + `vaddpd`.
 - **Decision**: Do **not** promote FMA into `bml-model` or `Backend::Avx`; the exact non-FMA AVX path is both more portable (AVX-only) and faster under the ordered F64 accumulation contract.
+
+## Isolated Linux x86-64 Stories15M benchmark, KV/logits/IDs parity, and separate stock llama.cpp contrast (`3.2` and `3.3`)
+
+On commit `b45d25a9cf9934c69a15ff2136c842a82a35c9dc`, GitHub Actions `Native F32 ISA benchmark and parity` (run `46439660495`, runner `ubuntu-24.04` `x86_64`) executed `tools/benchmark_f32_isa.py` against the pinned **Stories15M F32 GGUF** and archived the complete receipt at `quality/evidence/native-f32-isa-benchmark-x86_64.json`:
+
+- **Companion CI quality gates (`b45d25a`)**: `Rust quality` run `46439658094` (`Contracts and static analysis` ✓ with `425` Python tests, full workspace Rust tests, `0` contract discrepancies, `120/120` traceability including `@C121`, Clippy `50/192` with `0` new; `Coverage baseline` ✓ `88.76%` lines / `80.48%` functions; `Mutation of changed code` ✓ **19/19 caught mutants, 0 missed, 0 timeouts = `100.00%`**) and `Native kernel campaign` run `46439658065` (`ubuntu-24.04` `x86_64` and `ubuntu-24.04-arm` `aarch64` ✓).
+- **Host & protocol**: Linux `7.0.0-1020-azure` `x86_64`, `AMD EPYC 7763 64-Core Processor`, detected host flags `{avx: true, avx2: true, fma: true, f16c: true, bmi2: true, avx512f: false}`, pinned to CPU 0 via `/usr/bin/taskset -c 0`, 1 CPU thread per engine, `add_bos=true` (no chat template), greedy decoding (`temp=0`, lowest token ID tie-break), `context=128`, `predict=16`, 1 warmup (excluded from stats) + 5 measured rounds with cyclic variant rotation per round across `scalar`, `avx`, and `avx-packed`. Sustained decode excludes BOS, prompt tokens, and EOS; per-process peak RSS is measured via `/usr/bin/time %M`.
+- **Model**: `stories15M.gguf`, `98,357,920` bytes, SHA-256 `61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a`, F32 head payload `36,864,000` bytes (`32,000 × 288 × 4`).
+- **Static ELF disassembly of the executed `bml-model` binary** (SHA-256 `58a5996e4ea78bcbd44696d5cacd36405e4db90441707e57843816a2f5fa8f55`, `rustc 1.98.1`, `-Ctarget-cpu=x86-64 -Ctarget-feature=-fma`):
+  - Classification: `avx-only` (`avx2_required: false`, `fma_detected: false`).
+  - `bml_kernels::native_f32::project_avx_rows`: 247 instructions, `vmulpd` and `vaddpd` present, 0 FMA, 0 AVX2-only.
+  - `<bml_kernels::native_f32::PackedHead>::vector`: 127 instructions, `vmulpd` and `vaddpd` present, 0 FMA, 0 AVX2-only.
+
+### Complete internal bit-exact parity (`3.3`, `native_f32_isa_parity` + `@C121`)
+
+Using `Session::kv_layer` (read-only committed KV prefix) and `crates/inference/examples/native_f32_isa_parity.rs` (`#![forbid(unsafe_code)]`), every F32 logit bit across all prefill/decode steps, every committed K and V element across all 6 transformer layers, and every output token ID and UTF-8 byte matched bit-for-bit (`0` differing bits) across `scalar`, `avx`, and `avx-packed`:
+
+| Prompt | Prompt IDs | Generated (16 tok, `eos=false`) | Logits checked (`diff`) | K elements (`diff`) | V elements (`diff`) | Layers × positions |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `"Once upon a time"` | `[1, 9038, 2501, 263, 931]` | `", there was a little girl named Lily. She loved to play outside in"` | `544,000` (`0`) | `36,288` (`0`) | `36,288` (`0`) | `6 × 21` |
+| `"Hello"` | `[1, 15043]` | `" was a little girl who loved to play with her toys. She had a"` | `544,000` (`0`) | `31,104` (`0`) | `31,104` (`0`) | `6 × 18` |
+
+### Isolated BML ISA matrix (`3.2`, same `bml-model` binary, warmups excluded)
+
+| Prompt | Variant | Prep med | Prefill med | `TTFT + prep` med | Decode med | `ms/tok` med | Sustained decode `tok/s` (med / mean ± σ / range) | Total incl. prep med | Peak RSS med | AVX groups (tails / fallbacks) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `"Once upon a time"` (5 prompt, 16 gen) | `scalar` | `0.00 ms` | `71.10 ms` | `71.10 ms` | `228.43 ms` | `14.28` | `70.04` / `70.05 ± 0.03` (`70.02–70.10`) | `299.51 ms` | `107.6 MiB` | `0` (`0 / 0`) |
+| `"Once upon a time"` (5 prompt, 16 gen) | `avx` | `0.00 ms` | `60.20 ms` (`1.18×`) | `60.20 ms` | `193.91 ms` (`1.18×`) | `12.12` | `82.51` / `82.34 ± 0.72` (`81.01–83.07`) | `254.68 ms` (`1.18×`) | `107.5 MiB` | `225,456` (`0 / 0`) |
+| `"Once upon a time"` (5 prompt, 16 gen) | `avx-packed` | `23.92 ms` | `37.16 ms` (`1.92×`) | `61.00 ms` | `118.75 ms` (`1.92×`) | `7.42` | `134.74` / `134.50 ± 0.74` (`133.10–135.23`) | `179.96 ms` (`1.66×`) | `142.6 MiB` | `225,456` (`0 / 0`) |
+| `"Hello"` (2 prompt, 16 gen) | `scalar` | `0.00 ms` | `28.48 ms` | `28.48 ms` | `228.00 ms` | `14.25` | `70.17` / `70.16 ± 0.04` (`70.10–70.20`) | `256.49 ms` | `107.5 MiB` | `0` (`0 / 0`) |
+| `"Hello"` (2 prompt, 16 gen) | `avx` | `0.00 ms` | `24.48 ms` (`1.12×`) | `24.48 ms` | `194.09 ms` (`1.17×`) | `12.13` | `82.44` / `81.91 ± 1.15` (`79.89–83.01`) | `218.30 ms` (`1.16×`) | `107.6 MiB` | `193,248` (`0 / 0`) |
+| `"Hello"` (2 prompt, 16 gen) | `avx-packed` | `23.85 ms` | `14.75 ms` (`1.93×`) | `38.59 ms` | `119.03 ms` (`1.84×`) | `7.44` | `134.42` / `129.56 ± 9.61` (`110.39–135.10`) | `157.41 ms` (`1.57×`) | `142.6 MiB` | `193,248` (`0 / 0`) |
+
+- Speedup ratios in parentheses use the report's mean-based `relative_comparisons` (`avx-packed` vs `scalar` decode `1.92×` / `1.84×`, vs `avx` decode `1.63×` / `1.57×`; total including preparation `1.66×` / `1.57×` vs `scalar`, `1.41×` / `1.36×` vs `avx`).
+- **Preparation vs TTFT trade-off**: On `"Hello"` (2 prompt tokens), one-time head packing (`23.85 ms` median) makes `TTFT + prep` (`38.59 ms`) **slower** than both `scalar` (`28.48 ms`) and row-major `avx` (`24.48 ms`), while amortizing to a `1.57×` total speedup over 16 generated tokens at a `+35.1 MiB` peak RSS cost (`142.6` vs `107.5 MiB`). On `"Once upon a time"` (5 prompt tokens), `TTFT + prep` (`61.00 ms`) already improves on `scalar` (`71.10 ms`) and matches `avx` (`60.20 ms`).
+
+### Strictly separate stock `llama.cpp` contrast (`3.3`)
+
+Stock `llama.cpp` is reported separately from BML's isolated ISA matrix:
+
+- **Pinned reference**: `llama.cpp` commit `785322d17f2d51e5185cf996a1f4e46d87640841`, `tools/llama_reference.cpp` compiled with GCC `13.3.0` (`-std=c++17 -O2`, binary SHA-256 `23429469454d27f7b88f8fdd887e12b60d12dc3933e1aa57c576932ab796eaee`), CMake Release flags `GGML_AVX=ON`, `GGML_AVX2=ON`, `GGML_FMA=ON`, `GGML_F16C=ON`, `GGML_BMI2=ON`, `GGML_LLAMAFILE=ON`, `GGML_CPU_REPACK=ON`, `GGML_AVX512=OFF`, `GGML_NATIVE=OFF`, `GGML_OPENMP=OFF`; runtime `threads=1`, `kv_dtype=f32`, `flash_attention=false`, `weight_repacking=false`, `taskset -c 0`.
+- **Full logits & token parity (`abs(actual - ref) <= 1e-4 + 1e-4 * |ref|`)**:
+  - `"Once upon a time"`: `passed=true`, `17 × 32,000 = 544,000` logits, `0` violations, identical 16 generated token IDs, `max_abs_err = 9.985e-6`, `max_budget_ratio = 4.744e-2` (identical across `scalar`, `avx`, `avx-packed`).
+  - `"Hello"`: `passed=true`, `17 × 32,000 = 544,000` logits, `0` violations, identical 16 generated token IDs, `max_abs_err = 1.149e-5`, `max_budget_ratio = 5.811e-2` (identical across `scalar`, `avx`, `avx-packed`).
+- **Separate timing & RSS (1 warmup excluded + 5 measured runs)**:
+
+| Prompt | Prefill med (mean ± σ) | Decode med (mean ± σ) | `ms/tok` med | Sustained decode `tok/s` (med / mean ± σ / range) | Wall / monotonic med | Peak RSS med |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `"Once upon a time"` | `5.81 ms` (`5.86 ± 0.15`) | `50.05 ms` (`50.51 ± 1.23`) | `3.13` | `319.66` / `316.94 ± 7.69` (`307.74–325.23`) | `120.0 / 164.3 ms` | `112.5 MiB` |
+| `"Hello"` | `4.47 ms` (`4.46 ± 0.03`) | `49.61 ms` (`49.65 ± 0.17`) | `3.10` | `322.51` / `322.27 ± 1.09` (`320.21–323.23`) | `120.0 / 164.3 ms` | `112.5 MiB` |
+
+- **Non-attribution caveat**: Stock `llama.cpp` uses a distinct C++ runtime, GGML/`llamafile` matrix kernels, F32 dot-product accumulation (rather than BML's ordered F64 reference accumulation), and `AVX2`/`FMA`/`F16C`/`BMI2` CMake flags. Its throughput gap relative to BML's AVX-only F64-ordered kernels must **not** be attributed exclusively to AVX2.
