@@ -443,3 +443,110 @@ async fn remote_layer_worker_http_and_sse_enforce_context_temperature_and_decode
     stop.store(true, Ordering::Relaxed);
     worker.join().unwrap();
 }
+
+#[tokio::test]
+async fn remote_layer_workers_round_robin_across_replicas() {
+    use bml_gguf::GgufReader;
+    use bml_inference::{
+        model::Model,
+        remote::{serve_layer_connection, RemoteLimits},
+    };
+    use std::sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc,
+    };
+
+    let dir =
+        Artifact(std::env::temp_dir().join(format!("bml_remote_replicas_{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir.0);
+    std::fs::create_dir(&dir.0).unwrap();
+    let model_path = dir.0.join("remote_replicas.gguf");
+    std::fs::write(&model_path, gguf_fixture::fixture()).unwrap();
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut addrs = Vec::new();
+    let mut hits = Vec::new();
+    let mut workers = Vec::new();
+    for _ in 0..2 {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        addrs.push(listener.local_addr().unwrap());
+        listener.set_nonblocking(true).unwrap();
+        let hit_counter = Arc::new(AtomicUsize::new(0));
+        hits.push(Arc::clone(&hit_counter));
+        let worker_stop = Arc::clone(&stop);
+        let worker_model = model_path.clone();
+        workers.push(std::thread::spawn(move || {
+            let reader = GgufReader::open(&worker_model).unwrap();
+            let model = Model::from_gguf(&reader).unwrap();
+            while !worker_stop.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        hit_counter.fetch_add(1, Ordering::SeqCst);
+                        stream.set_nonblocking(false).unwrap();
+                        let _ =
+                            serve_layer_connection(&model, 0..1, stream, RemoteLimits::default());
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+        }));
+    }
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_bml-server"))
+        .arg("--model")
+        .arg(&model_path)
+        .args([
+            "--port",
+            "0",
+            "--layer-workers",
+            &addrs[0].to_string(),
+            "--layer-workers",
+            &addrs[1].to_string(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let port = tokio::time::timeout(Duration::from_secs(15), async {
+        while let Some(line) = lines.next_line().await.unwrap() {
+            if let Some(address) = line.strip_prefix("Server listening on http://") {
+                return address.parse::<std::net::SocketAddr>().unwrap().port();
+            }
+        }
+        panic!("remote server exited before binding its listener");
+    })
+    .await
+    .expect("remote server startup deadline");
+
+    for _ in 0..2 {
+        let (headers, _) = request_json(
+            port,
+            serde_json::json!({"prompt": "x", "max_tokens": 1, "temperature": 0.0, "stream": false}),
+        )
+        .await;
+        assert!(headers.starts_with("HTTP/1.1 200"), "{headers}");
+    }
+
+    child.kill().await.unwrap();
+    child.wait().await.unwrap();
+    stop.store(true, Ordering::Relaxed);
+    for worker in workers {
+        worker.join().unwrap();
+    }
+
+    assert_eq!(
+        hits[0].load(Ordering::SeqCst),
+        1,
+        "replica 0 must serve batch 0"
+    );
+    assert_eq!(
+        hits[1].load(Ordering::SeqCst),
+        1,
+        "replica 1 must serve batch 1"
+    );
+}
