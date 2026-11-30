@@ -64,6 +64,30 @@ class AuditF32IsaBinaryTests(unittest.TestCase):
             self.assertIn("vmulpd", item["avx_mnemonics"])
             self.assertIn("vaddpd", item["avx_mnemonics"])
 
+    def test_accepts_rust_v0_demangled_inherent_impl_names(self):
+        v0_nm = (
+            "0000000000001000 0000000000000020 t bml_kernels::native_f32::project_avx_rows\n"
+            "0000000000002000 0000000000000020 t <bml_kernels::native_f32::PackedHead>::vector\n"
+        )
+        v0_objdump = (
+            VALID_OBJDUMP.replace(
+                "bml_kernels::native_f32::project_avx_rows::h1111111111111111",
+                "bml_kernels::native_f32::project_avx_rows",
+            ).replace(
+                "bml_kernels::native_f32::PackedHead::vector::h2222222222222222",
+                "<bml_kernels::native_f32::PackedHead>::vector",
+            )
+        )
+        result = audit.audit_disassembly(fake_elf64(), v0_nm, v0_objdump)
+        self.assertEqual(result["isa_classification"], "avx-only")
+        self.assertEqual(
+            [item["symbol"] for item in result["symbols"]],
+            [
+                "bml_kernels::native_f32::project_avx_rows",
+                "<bml_kernels::native_f32::PackedHead>::vector",
+            ],
+        )
+
     def test_rejects_fma_instruction_in_exact_helper(self):
         with_fma = VALID_OBJDUMP.replace(
             "vmulpd %ymm1,%ymm0,%ymm1", "vfmadd231pd %ymm1,%ymm0,%ymm2"

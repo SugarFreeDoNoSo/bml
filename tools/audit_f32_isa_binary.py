@@ -50,12 +50,18 @@ def parse_symbols(nm_output):
     return symbols
 
 
+def canonical_symbol_name(name):
+    cleaned = re.sub(r"\.llvm\.[0-9a-fA-F]+$", "", name)
+    cleaned = re.sub(r"::h[0-9a-fA-F]{16}$", "", cleaned)
+    cleaned = re.sub(r"^<([^<>]+)>::", r"\1::", cleaned)
+    return cleaned
+
+
 def resolve_symbol(symbols, target):
+    canonical_target = canonical_symbol_name(target)
     matches = []
     for name, locations in symbols.items():
-        if name == target or name.startswith(target + "::h") or (
-            target in name and "::h" in name
-        ):
+        if canonical_symbol_name(name) == canonical_target:
             for address, size in locations:
                 matches.append((name, address, size))
     if not matches:
