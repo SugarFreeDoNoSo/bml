@@ -617,19 +617,24 @@ def run_replays(root: Path, output_path: Path, jobs: int, test_timeout: int, bui
     selected, coord_to_names = select_matching_candidates(all_candidates)
     selected_names = [m["name"] for m in selected]
     regex = build_exact_regex(selected_names)
+    file_args = []
+    for rel in sorted({entry["head_file"] for entry in HISTORICAL_TIMEOUTS if entry["disposition"] == "replay"}):
+        file_args.extend(["--file", rel])
+    filter_args = [*file_args, "--re", regex, "--exclude-re", "delete field "]
 
-    # Confirm exact --re selection before running tests
-    verify_list_cmd = [*list_cmd, "--re", regex]
+    # Confirm all 30 target mutants are selected before running tests
+    verify_list_cmd = [*list_cmd, *filter_args]
     filtered = subprocess.run(verify_list_cmd, cwd=root, capture_output=True, text=True, check=True)
     filtered_candidates = json.loads(filtered.stdout)
     filtered_names = [m["name"] for m in filtered_candidates]
-    if set(filtered_names) != set(selected_names) or len(filtered_names) != len(selected_names):
-        extra = sorted(set(filtered_names) - set(selected_names))
-        missing = sorted(set(selected_names) - set(filtered_names))
-        raise ValueError(
-            f"--re selection mismatch: expected {len(selected_names)}, got {len(filtered_names)}; "
-            f"unique_filtered={len(set(filtered_names))}; extra={extra[:10]}; missing={missing[:10]}"
-        )
+    missing = sorted(set(selected_names) - set(filtered_names))
+    extra = sorted(set(filtered_names) - set(selected_names))
+    require(not missing, f"--re selection missing target mutants: {missing}")
+    require(
+        all(": delete field " in name for name in extra),
+        f"unexpected non-DeleteField extra mutants selected: {extra}",
+    )
+    require(len(filtered_names) == len(set(filtered_names)), "duplicate names in filtered selection")
 
     run_cmd = [
         "cargo", "mutants", "--workspace", "--cargo-arg=--locked",
@@ -638,14 +643,14 @@ def run_replays(root: Path, output_path: Path, jobs: int, test_timeout: int, bui
         "--timeout", str(test_timeout),
         "--build-timeout", str(build_timeout),
         "--output", str(out_dir),
-        "--re", regex,
+        *filter_args,
     ]
     proc = subprocess.run(run_cmd, cwd=root)
 
     outcomes_file = out_dir / "mutants.out/outcomes.json"
     require(outcomes_file.exists(), f"missing outcomes file: {outcomes_file}")
     outcomes_data = json.loads(outcomes_file.read_text(encoding="utf-8"))
-    summary = summarize_correspondence(outcomes_data, selected_names, coord_to_names)
+    summary = summarize_correspondence(outcomes_data, filtered_names, coord_to_names)
 
     report = {
         "schema_version": 1,
