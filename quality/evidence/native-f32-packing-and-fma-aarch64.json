@@ -1,0 +1,874 @@
+{
+  "scope": "Separate native F32 packing/allocation/RSS and opt-in FMA experiments (OpenSpec native-f32-isa-backends/3.1 and 3.4)",
+  "measured_at_utc": "2026-11-30T13:31:41.248324+00:00",
+  "revision": "c81c6b3dc7ba36da631c093f35254b77c042543a",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-unknown-linux-gnu\nrelease: 1.98.1\nLLVM version: 22.1.8",
+  "os": "Linux",
+  "architecture": "aarch64",
+  "allowed_cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "benchmark_cpu": 0,
+  "binary_name": "native_f32_experiment",
+  "binary_bytes": 2316864,
+  "binary_sha256": "53038eb2f169f7763d6a33a5d30cce2f00eea1a4d7a2834de1f0b5495d2f1231",
+  "disassembly_audit": null,
+  "source_sha256": {
+    "crates/kernels/Cargo.toml": "6b988cf40d9c0297baf419b26de4e5321369820b745096d28a4d333db28ba407",
+    "crates/kernels/src/lib.rs": "a7a45502f766a5f355aa2240261fcff686eeadfe92a1f225534a6dda63aa19dc",
+    "crates/kernels/src/native_f32.rs": "a019fcf9e77e80cace7044435fea954032a1f615ec1382f83e8356836bbf1c51",
+    "crates/kernels/src/native_f32_fma_experimental.rs": "75749e14f9bbc1832a1adde8851511ea5b976590b4263d00eceb1d39944d069d",
+    "crates/kernels/examples/native_f32_experiment.rs": "cda294d6a55cc052d65efc9726c7f33eb0e6a8f4ef13a868e016e2e54c4b7312",
+    "tools/measure_native_f32_experiments.py": "94263ae62cd99d2b314857d0595155750cef056c18c8552a54a44fe1ac161c1c",
+    "tools/audit_f32_isa_binary.py": "58c4e7abae059d1582fe657c624c669300810c5d3d16fdfb0cc1663523d28dfa"
+  },
+  "summary": {
+    "child_max_rss_bytes": 283082752,
+    "avx_available": false,
+    "fma_available": false,
+    "fma_policy": "experimental-f32-widened-to-f64-ordered-fma-f32-output",
+    "fma_divergence_control": {
+      "separate_bits": 0,
+      "fused_bits": 2826960896,
+      "report": {
+        "total_outputs": 1,
+        "exact_bit_matches": 0,
+        "finite_bit_divergences": 1,
+        "non_finite_bit_divergences": 0,
+        "is_bit_exact": false,
+        "vector_groups": 0,
+        "scalar_rows": 1,
+        "first_divergence": {
+          "row": 0,
+          "exact_bits": 0,
+          "fma_bits": 2826960896,
+          "abs_diff_f64": 1.4210854715202004e-14
+        }
+      }
+    },
+    "lifecycle_contracts": {
+      "budget_short_by_one": {
+        "rejected": true,
+        "payload_bytes": 66304,
+        "allocation_calls": 1,
+        "requested_bytes": 90,
+        "peak_additional_live_bytes": 90,
+        "net_live_delta_bytes": 0
+      },
+      "shape_overflow": {
+        "rejected": true,
+        "allocation_calls": 1,
+        "requested_bytes": 25,
+        "peak_additional_live_bytes": 25,
+        "net_live_delta_bytes": 0
+      },
+      "pack_reuse_invalidation": {
+        "payload_bytes": 66304,
+        "reserved_bytes": 66304,
+        "pack_allocation_calls": 1,
+        "pack_requested_bytes": 66304,
+        "pack_peak_additional_live_bytes": 66304,
+        "pack_net_live_delta_bytes": 66304,
+        "reuse_runs": 0,
+        "reuse_allocation_calls": 0,
+        "reuse_requested_bytes": 0,
+        "reuse_checksums_equal": true,
+        "live_delta_after_drop_bytes": 0
+      }
+    },
+    "workloads": [
+      {
+        "name": "small_259x64",
+        "rows": 259,
+        "cols": 64,
+        "payload_bytes": 66304,
+        "eval_iters_per_sample": 200,
+        "preparation": {
+          "median_ns": 9904.0,
+          "iqr_ns": 14248.0,
+          "payload_bytes": 66304,
+          "reserved_bytes": 66304,
+          "copied_weight_bytes": 66304,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 66304,
+          "vm_rss_delta_median_bytes": 0.0,
+          "vm_hwm_max_bytes": 2117632,
+          "vm_hwm_vs_payload_ratio": 31.9382
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 10165.37,
+            "iqr_per_eval_ns": 112.39999999999964,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 259,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          }
+        },
+        "packing_crossover": null,
+        "fma_vs_exact_avx": null
+      },
+      {
+        "name": "medium_4096x288",
+        "rows": 4096,
+        "cols": 288,
+        "payload_bytes": 4718592,
+        "eval_iters_per_sample": 10,
+        "preparation": {
+          "median_ns": 738737.0,
+          "iqr_ns": 1175921.0,
+          "payload_bytes": 4718592,
+          "reserved_bytes": 4718592,
+          "copied_weight_bytes": 4718592,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 4718592,
+          "vm_rss_delta_median_bytes": 0.0,
+          "vm_hwm_max_bytes": 11563008,
+          "vm_hwm_vs_payload_ratio": 2.4505
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 698684.0,
+            "iqr_per_eval_ns": 1936.8000000000466,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 4096,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          }
+        },
+        "packing_crossover": null,
+        "fma_vs_exact_avx": null
+      },
+      {
+        "name": "stories15m_head_32000x288",
+        "rows": 32000,
+        "cols": 288,
+        "payload_bytes": 36864000,
+        "eval_iters_per_sample": 2,
+        "preparation": {
+          "median_ns": 15292889.0,
+          "iqr_ns": 154320.0,
+          "payload_bytes": 36864000,
+          "reserved_bytes": 36864000,
+          "copied_weight_bytes": 36864000,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 36864000,
+          "vm_rss_delta_median_bytes": 36868096.0,
+          "vm_hwm_max_bytes": 80506880,
+          "vm_hwm_vs_payload_ratio": 2.1839
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 5557070.5,
+            "iqr_per_eval_ns": 83880.5,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 32000,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          }
+        },
+        "packing_crossover": null,
+        "fma_vs_exact_avx": null
+      }
+    ]
+  },
+  "raw_measurements": {
+    "arch": "aarch64",
+    "os": "linux",
+    "repetitions": 7,
+    "avx_available": false,
+    "fma_available": false,
+    "fma_policy": "experimental-f32-widened-to-f64-ordered-fma-f32-output",
+    "allocator_positive_control_ok": true,
+    "fma_divergence_control": {
+      "separate_bits": 0,
+      "fused_bits": 2826960896,
+      "report": {
+        "total_outputs": 1,
+        "exact_bit_matches": 0,
+        "finite_bit_divergences": 1,
+        "non_finite_bit_divergences": 0,
+        "is_bit_exact": false,
+        "vector_groups": 0,
+        "scalar_rows": 1,
+        "first_divergence": {
+          "row": 0,
+          "exact_bits": 0,
+          "fma_bits": 2826960896,
+          "abs_diff_f64": 1.4210854715202004e-14
+        }
+      }
+    },
+    "lifecycle_contracts": {
+      "budget_short_by_one": {
+        "rejected": true,
+        "payload_bytes": 66304,
+        "allocation_calls": 1,
+        "requested_bytes": 90,
+        "peak_additional_live_bytes": 90,
+        "net_live_delta_bytes": 0
+      },
+      "shape_overflow": {
+        "rejected": true,
+        "allocation_calls": 1,
+        "requested_bytes": 25,
+        "peak_additional_live_bytes": 25,
+        "net_live_delta_bytes": 0
+      },
+      "pack_reuse_invalidation": {
+        "payload_bytes": 66304,
+        "reserved_bytes": 66304,
+        "pack_allocation_calls": 1,
+        "pack_requested_bytes": 66304,
+        "pack_peak_additional_live_bytes": 66304,
+        "pack_net_live_delta_bytes": 66304,
+        "reuse_runs": 0,
+        "reuse_allocation_calls": 0,
+        "reuse_requested_bytes": 0,
+        "reuse_checksums_equal": true,
+        "live_delta_after_drop_bytes": 0
+      }
+    },
+    "workloads": [
+      {
+        "name": "small_259x64",
+        "rows": 259,
+        "cols": 64,
+        "payload_bytes": 66304,
+        "eval_iters_per_sample": 200,
+        "preparation_samples": [
+          {
+            "ns": 24144,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 1982464,
+            "vm_rss_while_live_bytes": 2048000,
+            "vm_hwm_before_bytes": 1986560,
+            "vm_hwm_while_live_bytes": 2052096
+          },
+          {
+            "ns": 27648,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2052096,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2052096,
+            "vm_hwm_while_live_bytes": 2117632
+          },
+          {
+            "ns": 9928,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2117632,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2117632,
+            "vm_hwm_while_live_bytes": 2117632
+          },
+          {
+            "ns": 9904,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2117632,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2117632,
+            "vm_hwm_while_live_bytes": 2117632
+          },
+          {
+            "ns": 9896,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2117632,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2117632,
+            "vm_hwm_while_live_bytes": 2117632
+          },
+          {
+            "ns": 9904,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2117632,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2117632,
+            "vm_hwm_while_live_bytes": 2117632
+          },
+          {
+            "ns": 9896,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 2117632,
+            "vm_rss_while_live_bytes": 2117632,
+            "vm_hwm_before_bytes": 2117632,
+            "vm_hwm_while_live_bytes": 2117632
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 259,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 2033074,
+                "per_eval_ns": 10165.37,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 2039411,
+                "per_eval_ns": 10197.06,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 2012066,
+                "per_eval_ns": 10060.33,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 2360235,
+                "per_eval_ns": 11801.17,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 2019674,
+                "per_eval_ns": 10098.37,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 2042154,
+                "per_eval_ns": 10210.77,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 2022203,
+                "per_eval_ns": 10111.01,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "medium_4096x288",
+        "rows": 4096,
+        "cols": 288,
+        "payload_bytes": 4718592,
+        "eval_iters_per_sample": 10,
+        "preparation_samples": [
+          {
+            "ns": 2135674,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 6840320,
+            "vm_rss_while_live_bytes": 11563008,
+            "vm_hwm_before_bytes": 6840320,
+            "vm_hwm_while_live_bytes": 11563008
+          },
+          {
+            "ns": 1893194,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 6840320,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          },
+          {
+            "ns": 717273,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11493376,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          },
+          {
+            "ns": 725129,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11493376,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          },
+          {
+            "ns": 745065,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11493376,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          },
+          {
+            "ns": 738737,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11493376,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          },
+          {
+            "ns": 707097,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 11493376,
+            "vm_rss_while_live_bytes": 11493376,
+            "vm_hwm_before_bytes": 11497472,
+            "vm_hwm_while_live_bytes": 11497472
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 4096,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 7020192,
+                "per_eval_ns": 702019.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 6998128,
+                "per_eval_ns": 699812.8,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 6984160,
+                "per_eval_ns": 698416.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 6978760,
+                "per_eval_ns": 697876.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 6986840,
+                "per_eval_ns": 698684.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 6976712,
+                "per_eval_ns": 697671.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 6995904,
+                "per_eval_ns": 699590.4,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "stories15m_head_32000x288",
+        "rows": 32000,
+        "cols": 288,
+        "payload_bytes": 36864000,
+        "eval_iters_per_sample": 2,
+        "preparation_samples": [
+          {
+            "ns": 15481705,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 43638784,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15428425,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80367616,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15318353,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80404480,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15284801,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80404480,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15263210,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80404480,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15292889,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80404480,
+            "vm_hwm_while_live_bytes": 80506880
+          },
+          {
+            "ns": 15274105,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 43638784,
+            "vm_rss_while_live_bytes": 80506880,
+            "vm_hwm_before_bytes": 80404480,
+            "vm_hwm_while_live_bytes": 80506880
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 32000,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 11298973,
+                "per_eval_ns": 5649486.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 11239709,
+                "per_eval_ns": 5619854.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 11170781,
+                "per_eval_ns": 5585390.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 11114141,
+                "per_eval_ns": 5557070.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 11071948,
+                "per_eval_ns": 5535974.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 11073333,
+                "per_eval_ns": 5536666.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 11064348,
+                "per_eval_ns": 5532174.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

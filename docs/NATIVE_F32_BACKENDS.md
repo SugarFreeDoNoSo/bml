@@ -389,3 +389,35 @@ To measure prepared-weight costs without hiding preparation inside kernel execut
   - Captures Linux `/proc/self/status` `VmRSS` / `VmHWM` vs `payload_bytes` plus `RUSAGE_CHILDREN` `ru_maxrss` without conflating requested heap bytes with OS RSS.
   - Alternates backend execution order across 7 repetitions over `small_259x64` (`66,304 B`), `medium_4096x288` (`4,718,592 B`), and `stories15m_head_32000x288` (`36,864,000 B`), reporting total vs prepared cost for `k in [1, 2, 4, 8, 16, 32, 64]` and preserving no-net-benefit cases explicitly (`break_even_evals: null` or `k1_no_net_benefit: true`).
   - On Linux `x86_64`, statically disassembles the unstripped release `native_f32_experiment` binary to prove both that exact `project_avx_rows` / `PackedHead::vector` still have zero FMA / zero AVX2-only instructions and that experimental `project_avx_fma_rows` / `vector_packed_avx_fma` emit genuine packed `vfmadd*pd` instructions.
+
+### Measured Linux x86-64 and aarch64 receipts (`c81c6b3`, run `46429216198`)
+
+Archived receipts:
+- `quality/evidence/native-f32-packing-and-fma-x86_64.json` (`ubuntu-24.04` `x86_64`, pinned `taskset` CPU 0, `rustc 1.98.1`, GitHub Actions `Native kernel campaign` run `46429216198`)
+- `quality/evidence/native-f32-packing-and-fma-aarch64.json` (`ubuntu-24.04-arm` `aarch64`, capability-negative AVX/FMA verification + packing allocation/RSS measurements)
+- Companion quality gate: `Rust quality` run `46429216344` (`Contracts and static analysis` ✓ including `@C120`, `Coverage baseline` ✓ `88.75%` lines / `80.48%` functions, `Mutation of changed code` ✓ **57/57 caught mutants, 0 missed, 0 timeouts**, 4 unviable).
+
+**Static ELF disassembly of `native_f32_experiment` (`x86_64`)**:
+- Exact AVX helpers remain isolated (`exact_avx_isolated: true`, `exact_avx_fma_detected: false`, `exact_avx_avx2_required: false`): `project_avx_rows` and `<PackedHead>::vector` emit `vmulpd`/`vaddpd` with zero FMA and zero AVX2-only instructions.
+- Experimental FMA helpers emit genuine hardware FMA (`experimental_fma_detected: true`, `experimental_fma_avx2_required: false`): `project_avx_fma_rows` and `vector_packed_avx_fma` emit packed `vfmadd213pd` and scalar tail `vfmadd213sd`/`vfmadd231sd` with zero AVX2-only instructions.
+
+**Lifecycle & allocation contracts (`3.1`, `x86_64`)**:
+- `budget_short_by_one` (`66,304 B` payload): rejected cleanly; only the `90 B` error `String` is allocated and freed (`net_live_delta_bytes = 0`), never the weight buffer.
+- `shape_overflow`: rejected cleanly; only the `25 B` error `String` is allocated and freed (`net_live_delta_bytes = 0`).
+- `pack_reuse_invalidation`: 1 allocation of `66,304 B` (`reserved == payload == copied`), 4 reuse calls with `0` allocations and identical output checksums, `drop` restores `live_delta_after_drop_bytes = 0`.
+
+**Packing preparation, RSS vs payload, and crossover (`3.1`, `x86_64`, 7 alternating reps)**:
+
+| Workload | Payload | Prep median | `VmRSS` live delta / Peak `VmHWM` | `avx_row_major` | `avx_packed` | Total at `k=1` (no net benefit) | Break-even `k` | Total at `k=16` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `small_259x64` | 66,304 B | 11.24 µs | 0 B / 2.37 MiB (`37.4×`) | 7.89 µs | 3.17 µs (`2.49×`) | `0.55×` (7.89 vs 14.40 µs) | 3 evals | `2.04×` |
+| `medium_4096x288` | 4,718,592 B | 677.5 µs | 0 B / 11.38 MiB (`2.53×`) | 545.8 µs | 237.1 µs (`2.30×`) | `0.60×` (545.8 vs 914.6 µs) | 3 evals | `1.95×` |
+| `stories15m_head_32000x288` | 36,864,000 B | 20.57 ms | +36,868,096 B / 77.13 MiB (`2.19×`) | 7.25 ms | 1.90 ms (`3.82×`) | `0.32×` (7.25 vs 22.47 ms) | 4 evals | `2.28×` |
+
+All kernel executions recorded `0` heap allocations and `0` requested bytes per call. At `k = 1` and `k = 2` evaluations, packing has **no net benefit** on any shape (`0.32×`–`0.95×`), preserving the `Packing sin beneficio neto` requirement explicitly. Peak `VmHWM` (`77.13 MiB` on `35.16 MiB` payload) reflects coexistence of the original row-major weights, the packed copy, and process overhead (`2.19×` payload), never conflated with requested heap bytes.
+
+**Separate opt-in FMA experiment (`3.4`, `x86_64`, policy `experimental-f32-widened-to-f64-ordered-fma-f32-output`)**:
+- Numerical parity: `36,355 / 36,355` outputs matched exact scalar bits identically across row-major and packed shapes (`0` finite / `0` non-finite divergences), confirming the 48-bit exact-product binary64 invariant empirically.
+- Divergence reporter control: `f32_fma_divergence_control` flagged `1` finite bit divergence (`0x0000_0000` vs `0xa880_0000`, `abs_diff_f64 = 2^-46 = 1.421e-14`), verifying that real FMA bit differences are never masked.
+- Performance vs exact non-FMA AVX: row-major FMA was `0.97×` (`small`), `1.00×` (`medium`), and `0.99×` (`stories15m_head`); packed FMA was **slower** than exact AVX at `0.90×` (`small`), `0.78×` (`medium`: 305.5 vs 237.1 µs), and `0.78×` (`stories15m_head`: 2.425 vs 1.896 ms), because single-accumulator strictly ordered `vfmadd213pd` lengthens the loop-carried accumulator latency chain compared to `vmulpd` + `vaddpd`.
+- **Decision**: Do **not** promote FMA into `bml-model` or `Backend::Avx`; the exact non-FMA AVX path is both more portable (AVX-only) and faster under the ordered F64 accumulation contract.

@@ -1,0 +1,2754 @@
+{
+  "scope": "Separate native F32 packing/allocation/RSS and opt-in FMA experiments (OpenSpec native-f32-isa-backends/3.1 and 3.4)",
+  "measured_at_utc": "2026-11-30T13:31:59.333558+00:00",
+  "revision": "c81c6b3dc7ba36da631c093f35254b77c042543a",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.1\nLLVM version: 22.1.8",
+  "os": "Linux",
+  "architecture": "x86_64",
+  "allowed_cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "benchmark_cpu": 0,
+  "binary_name": "native_f32_experiment",
+  "binary_bytes": 2296784,
+  "binary_sha256": "64828f4da4c4d01292940e1c399342527b479ac55fd71419725aff0f20c60296",
+  "disassembly_audit": {
+    "exact_avx_isolated": true,
+    "exact_avx_fma_detected": false,
+    "exact_avx_avx2_required": false,
+    "experimental_fma_detected": true,
+    "experimental_fma_avx2_required": false,
+    "exact_avx_symbols": [
+      {
+        "target": "bml_kernels::native_f32::project_avx_rows",
+        "symbol": "bml_kernels::native_f32::project_avx_rows",
+        "address": "0x1bc70",
+        "bytes": 1053,
+        "instruction_count": 247,
+        "required_mnemonics_present": [
+          "vaddpd",
+          "vmulpd"
+        ],
+        "avx_mnemonics": [
+          "vaddpd",
+          "vaddsd",
+          "vcvtpd2ps",
+          "vcvtsd2ss",
+          "vcvtss2sd",
+          "vextractf128",
+          "vinsertf128",
+          "vmovaps",
+          "vmovddup",
+          "vmovlhps",
+          "vmovlpd",
+          "vmovsd",
+          "vmovss",
+          "vmulpd",
+          "vmulsd",
+          "vshufpd",
+          "vzeroupper"
+        ],
+        "fma_instructions": [],
+        "avx2_only_instructions": [],
+        "mnemonic_counts": {
+          "add": 18,
+          "and": 1,
+          "call": 6,
+          "cmovae": 1,
+          "cmp": 17,
+          "data16": 1,
+          "dec": 1,
+          "imul": 1,
+          "inc": 2,
+          "ja": 5,
+          "jae": 1,
+          "jbe": 5,
+          "je": 6,
+          "jmp": 1,
+          "jne": 4,
+          "lea": 26,
+          "mov": 65,
+          "movabs": 1,
+          "neg": 3,
+          "nopl": 3,
+          "or": 2,
+          "pop": 6,
+          "push": 6,
+          "ret": 1,
+          "shl": 1,
+          "shr": 5,
+          "sub": 4,
+          "test": 2,
+          "vaddpd": 1,
+          "vaddsd": 1,
+          "vcvtpd2ps": 1,
+          "vcvtsd2ss": 3,
+          "vcvtss2sd": 7,
+          "vextractf128": 1,
+          "vinsertf128": 2,
+          "vmovaps": 3,
+          "vmovddup": 1,
+          "vmovlhps": 2,
+          "vmovlpd": 1,
+          "vmovsd": 1,
+          "vmovss": 10,
+          "vmulpd": 1,
+          "vmulsd": 1,
+          "vshufpd": 1,
+          "vzeroupper": 7,
+          "xor": 8
+        }
+      },
+      {
+        "target": "bml_kernels::native_f32::PackedHead::vector",
+        "symbol": "<bml_kernels::native_f32::PackedHead>::vector",
+        "address": "0x1b8a0",
+        "bytes": 511,
+        "instruction_count": 127,
+        "required_mnemonics_present": [
+          "vaddpd",
+          "vmulpd"
+        ],
+        "avx_mnemonics": [
+          "vaddpd",
+          "vbroadcastss",
+          "vcvtpd2ps",
+          "vcvtps2pd",
+          "vcvtss2sd",
+          "vinsertf128",
+          "vmovaps",
+          "vmovddup",
+          "vmovss",
+          "vmovupd",
+          "vmovups",
+          "vmulpd",
+          "vzeroupper"
+        ],
+        "fma_instructions": [],
+        "avx2_only_instructions": [],
+        "mnemonic_counts": {
+          "add": 7,
+          "and": 4,
+          "call": 1,
+          "cmovae": 1,
+          "cmovb": 1,
+          "cmp": 8,
+          "div": 2,
+          "imul": 1,
+          "jae": 2,
+          "je": 6,
+          "jmp": 4,
+          "jne": 4,
+          "lea": 8,
+          "mov": 10,
+          "movabs": 2,
+          "nopl": 2,
+          "nopw": 2,
+          "or": 1,
+          "pop": 3,
+          "push": 3,
+          "ret": 1,
+          "shl": 5,
+          "shr": 2,
+          "test": 5,
+          "vaddpd": 3,
+          "vbroadcastss": 2,
+          "vcvtpd2ps": 1,
+          "vcvtps2pd": 3,
+          "vcvtss2sd": 3,
+          "vinsertf128": 3,
+          "vmovaps": 3,
+          "vmovddup": 3,
+          "vmovss": 3,
+          "vmovupd": 1,
+          "vmovups": 5,
+          "vmulpd": 3,
+          "vzeroupper": 1,
+          "xor": 8
+        }
+      }
+    ],
+    "experimental_fma_symbols": [
+      {
+        "target": "bml_kernels::native_f32_fma_experimental::project_avx_fma_rows",
+        "symbol": "bml_kernels::native_f32_fma_experimental::project_avx_fma_rows",
+        "address": "0x1c4c0",
+        "bytes": 1059,
+        "instruction_count": 247,
+        "fma_packed_pd_instructions": [
+          {
+            "address": "0x1c680",
+            "mnemonic": "vfmadd231pd",
+            "operands": "%ymm3,%ymm2,%ymm1"
+          }
+        ],
+        "fma_all_instructions": [
+          {
+            "address": "0x1c680",
+            "mnemonic": "vfmadd231pd",
+            "operands": "%ymm3,%ymm2,%ymm1"
+          },
+          {
+            "address": "0x1c7d7",
+            "mnemonic": "vfmadd231sd",
+            "operands": "%xmm3,%xmm2,%xmm1"
+          }
+        ],
+        "avx_mnemonics": [
+          "vcvtpd2ps",
+          "vcvtsd2ss",
+          "vcvtss2sd",
+          "vextractf128",
+          "vfmadd231pd",
+          "vfmadd231sd",
+          "vinsertf128",
+          "vmovaps",
+          "vmovddup",
+          "vmovlhps",
+          "vmovlpd",
+          "vmovsd",
+          "vmovss",
+          "vshufpd",
+          "vzeroupper"
+        ],
+        "avx2_only_instructions": [],
+        "mnemonic_counts": {
+          "add": 18,
+          "and": 1,
+          "call": 7,
+          "cmovae": 1,
+          "cmp": 18,
+          "data16": 2,
+          "imul": 1,
+          "inc": 2,
+          "ja": 5,
+          "jae": 1,
+          "jbe": 5,
+          "je": 6,
+          "jmp": 1,
+          "jne": 4,
+          "lea": 25,
+          "mov": 64,
+          "movabs": 1,
+          "neg": 3,
+          "nop": 1,
+          "nopw": 1,
+          "or": 2,
+          "pop": 6,
+          "push": 6,
+          "ret": 1,
+          "shl": 1,
+          "shr": 5,
+          "sub": 4,
+          "test": 3,
+          "vcvtpd2ps": 1,
+          "vcvtsd2ss": 3,
+          "vcvtss2sd": 7,
+          "vextractf128": 1,
+          "vfmadd231pd": 1,
+          "vfmadd231sd": 1,
+          "vinsertf128": 2,
+          "vmovaps": 3,
+          "vmovddup": 1,
+          "vmovlhps": 2,
+          "vmovlpd": 1,
+          "vmovsd": 1,
+          "vmovss": 10,
+          "vshufpd": 1,
+          "vzeroupper": 8,
+          "xor": 9
+        }
+      },
+      {
+        "target": "bml_kernels::native_f32_fma_experimental::vector_packed_avx_fma",
+        "symbol": "bml_kernels::native_f32_fma_experimental::vector_packed_avx_fma",
+        "address": "0x1c090",
+        "bytes": 1064,
+        "instruction_count": 261,
+        "fma_packed_pd_instructions": [
+          {
+            "address": "0x1c187",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm4,%ymm3,%ymm1"
+          },
+          {
+            "address": "0x1c1e2",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm1,%ymm2,%ymm3"
+          },
+          {
+            "address": "0x1c1ff",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm3,%ymm2,%ymm1"
+          }
+        ],
+        "fma_all_instructions": [
+          {
+            "address": "0x1c187",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm4,%ymm3,%ymm1"
+          },
+          {
+            "address": "0x1c1e2",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm1,%ymm2,%ymm3"
+          },
+          {
+            "address": "0x1c1ff",
+            "mnemonic": "vfmadd213pd",
+            "operands": "%ymm3,%ymm2,%ymm1"
+          },
+          {
+            "address": "0x1c393",
+            "mnemonic": "vfmadd213sd",
+            "operands": "%xmm1,%xmm2,%xmm4"
+          },
+          {
+            "address": "0x1c39c",
+            "mnemonic": "vfmadd213sd",
+            "operands": "%xmm4,%xmm3,%xmm1"
+          },
+          {
+            "address": "0x1c3b5",
+            "mnemonic": "vfmadd213sd",
+            "operands": "%xmm1,%xmm2,%xmm3"
+          },
+          {
+            "address": "0x1c3d2",
+            "mnemonic": "vfmadd213sd",
+            "operands": "%xmm3,%xmm4,%xmm1"
+          },
+          {
+            "address": "0x1c404",
+            "mnemonic": "vfmadd231sd",
+            "operands": "%xmm3,%xmm2,%xmm1"
+          }
+        ],
+        "avx_mnemonics": [
+          "vbroadcastss",
+          "vcvtpd2ps",
+          "vcvtps2pd",
+          "vcvtsd2ss",
+          "vcvtss2sd",
+          "vfmadd213pd",
+          "vfmadd213sd",
+          "vfmadd231sd",
+          "vinsertf128",
+          "vmovapd",
+          "vmovaps",
+          "vmovddup",
+          "vmovsd",
+          "vmovss",
+          "vmovupd",
+          "vmovups",
+          "vzeroupper"
+        ],
+        "avx2_only_instructions": [],
+        "mnemonic_counts": {
+          "add": 18,
+          "and": 7,
+          "call": 3,
+          "cmovae": 2,
+          "cmovb": 1,
+          "cmp": 18,
+          "data16": 1,
+          "div": 2,
+          "imul": 5,
+          "inc": 3,
+          "ja": 3,
+          "jae": 2,
+          "jb": 3,
+          "je": 10,
+          "jmp": 6,
+          "jne": 7,
+          "lea": 18,
+          "mov": 33,
+          "movabs": 3,
+          "movl": 1,
+          "nop": 2,
+          "nopl": 2,
+          "nopw": 1,
+          "or": 1,
+          "pop": 6,
+          "push": 6,
+          "ret": 1,
+          "shl": 9,
+          "shr": 4,
+          "sub": 1,
+          "test": 7,
+          "vbroadcastss": 2,
+          "vcvtpd2ps": 1,
+          "vcvtps2pd": 3,
+          "vcvtsd2ss": 1,
+          "vcvtss2sd": 13,
+          "vfmadd213pd": 3,
+          "vfmadd213sd": 4,
+          "vfmadd231sd": 1,
+          "vinsertf128": 3,
+          "vmovapd": 1,
+          "vmovaps": 4,
+          "vmovddup": 3,
+          "vmovsd": 1,
+          "vmovss": 14,
+          "vmovupd": 1,
+          "vmovups": 5,
+          "vzeroupper": 3,
+          "xchg": 1,
+          "xor": 11
+        }
+      }
+    ]
+  },
+  "source_sha256": {
+    "crates/kernels/Cargo.toml": "6b988cf40d9c0297baf419b26de4e5321369820b745096d28a4d333db28ba407",
+    "crates/kernels/src/lib.rs": "a7a45502f766a5f355aa2240261fcff686eeadfe92a1f225534a6dda63aa19dc",
+    "crates/kernels/src/native_f32.rs": "a019fcf9e77e80cace7044435fea954032a1f615ec1382f83e8356836bbf1c51",
+    "crates/kernels/src/native_f32_fma_experimental.rs": "75749e14f9bbc1832a1adde8851511ea5b976590b4263d00eceb1d39944d069d",
+    "crates/kernels/examples/native_f32_experiment.rs": "cda294d6a55cc052d65efc9726c7f33eb0e6a8f4ef13a868e016e2e54c4b7312",
+    "tools/measure_native_f32_experiments.py": "94263ae62cd99d2b314857d0595155750cef056c18c8552a54a44fe1ac161c1c",
+    "tools/audit_f32_isa_binary.py": "58c4e7abae059d1582fe657c624c669300810c5d3d16fdfb0cc1663523d28dfa"
+  },
+  "summary": {
+    "child_max_rss_bytes": 310493184,
+    "avx_available": true,
+    "fma_available": true,
+    "fma_policy": "experimental-f32-widened-to-f64-ordered-fma-f32-output",
+    "fma_divergence_control": {
+      "separate_bits": 0,
+      "fused_bits": 2826960896,
+      "report": {
+        "total_outputs": 1,
+        "exact_bit_matches": 0,
+        "finite_bit_divergences": 1,
+        "non_finite_bit_divergences": 0,
+        "is_bit_exact": false,
+        "vector_groups": 0,
+        "scalar_rows": 1,
+        "first_divergence": {
+          "row": 0,
+          "exact_bits": 0,
+          "fma_bits": 2826960896,
+          "abs_diff_f64": 1.4210854715202004e-14
+        }
+      }
+    },
+    "lifecycle_contracts": {
+      "budget_short_by_one": {
+        "rejected": true,
+        "payload_bytes": 66304,
+        "allocation_calls": 1,
+        "requested_bytes": 90,
+        "peak_additional_live_bytes": 90,
+        "net_live_delta_bytes": 0
+      },
+      "shape_overflow": {
+        "rejected": true,
+        "allocation_calls": 1,
+        "requested_bytes": 25,
+        "peak_additional_live_bytes": 25,
+        "net_live_delta_bytes": 0
+      },
+      "pack_reuse_invalidation": {
+        "payload_bytes": 66304,
+        "reserved_bytes": 66304,
+        "pack_allocation_calls": 1,
+        "pack_requested_bytes": 66304,
+        "pack_peak_additional_live_bytes": 66304,
+        "pack_net_live_delta_bytes": 66304,
+        "reuse_runs": 4,
+        "reuse_allocation_calls": 0,
+        "reuse_requested_bytes": 0,
+        "reuse_checksums_equal": true,
+        "live_delta_after_drop_bytes": 0
+      }
+    },
+    "workloads": [
+      {
+        "name": "small_259x64",
+        "rows": 259,
+        "cols": 64,
+        "payload_bytes": 66304,
+        "eval_iters_per_sample": 200,
+        "preparation": {
+          "median_ns": 11237.0,
+          "iqr_ns": 21873.0,
+          "payload_bytes": 66304,
+          "reserved_bytes": 66304,
+          "copied_weight_bytes": 66304,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 66304,
+          "vm_rss_delta_median_bytes": 0.0,
+          "vm_hwm_max_bytes": 2482176,
+          "vm_hwm_vs_payload_ratio": 37.4363
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 11178.0,
+            "iqr_per_eval_ns": 276.40999999999985,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 259,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          },
+          "avx_row_major": {
+            "median_per_eval_ns": 7888.06,
+            "iqr_per_eval_ns": 120.82999999999993,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.4171
+          },
+          "avx_packed": {
+            "median_per_eval_ns": 3165.94,
+            "iqr_per_eval_ns": 41.059999999999945,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.5307
+          },
+          "avx_fma_experimental": {
+            "median_per_eval_ns": 8139.94,
+            "iqr_per_eval_ns": 75.26000000000022,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.3732
+          },
+          "avx_packed_fma_experimental": {
+            "median_per_eval_ns": 3516.27,
+            "iqr_per_eval_ns": 103.26000000000022,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.1789
+          }
+        },
+        "packing_crossover": {
+          "avx_row_major_median_per_eval_ns": 7888.06,
+          "avx_packed_median_per_eval_ns": 3165.94,
+          "prepared_kernel_speedup": 2.4915,
+          "per_eval_savings_ns": 4722.12,
+          "preparation_median_ns": 11237.0,
+          "break_even_evals": 3,
+          "k1_no_net_benefit": true,
+          "by_eval_count": [
+            {
+              "evals": 1,
+              "row_major_total_ns": 7888.06,
+              "packed_total_ns": 14402.94,
+              "net_benefit": false,
+              "total_speedup": 0.5477
+            },
+            {
+              "evals": 2,
+              "row_major_total_ns": 15776.12,
+              "packed_total_ns": 17568.88,
+              "net_benefit": false,
+              "total_speedup": 0.898
+            },
+            {
+              "evals": 4,
+              "row_major_total_ns": 31552.24,
+              "packed_total_ns": 23900.76,
+              "net_benefit": true,
+              "total_speedup": 1.3201
+            },
+            {
+              "evals": 8,
+              "row_major_total_ns": 63104.48,
+              "packed_total_ns": 36564.52,
+              "net_benefit": true,
+              "total_speedup": 1.7258
+            },
+            {
+              "evals": 16,
+              "row_major_total_ns": 126208.96,
+              "packed_total_ns": 61892.04,
+              "net_benefit": true,
+              "total_speedup": 2.0392
+            },
+            {
+              "evals": 32,
+              "row_major_total_ns": 252417.92,
+              "packed_total_ns": 112547.08,
+              "net_benefit": true,
+              "total_speedup": 2.2428
+            },
+            {
+              "evals": 64,
+              "row_major_total_ns": 504835.84,
+              "packed_total_ns": 213857.16,
+              "net_benefit": true,
+              "total_speedup": 2.3606
+            }
+          ]
+        },
+        "fma_vs_exact_avx": {
+          "row_major": {
+            "exact_avx_median_per_eval_ns": 7888.06,
+            "fma_median_per_eval_ns": 8139.94,
+            "fma_speedup_vs_exact_avx": 0.9691,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            }
+          },
+          "packed": {
+            "exact_avx_median_per_eval_ns": 3165.94,
+            "fma_median_per_eval_ns": 3516.27,
+            "fma_speedup_vs_exact_avx": 0.9004,
+            "parity_vs_scalar": {
+              "total_outputs": 259,
+              "exact_bit_matches": 259,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 64,
+              "scalar_rows": 3,
+              "first_divergence": null
+            }
+          }
+        }
+      },
+      {
+        "name": "medium_4096x288",
+        "rows": 4096,
+        "cols": 288,
+        "payload_bytes": 4718592,
+        "eval_iters_per_sample": 10,
+        "preparation": {
+          "median_ns": 677505.0,
+          "iqr_ns": 1514629.0,
+          "payload_bytes": 4718592,
+          "reserved_bytes": 4718592,
+          "copied_weight_bytes": 4718592,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 4718592,
+          "vm_rss_delta_median_bytes": 0.0,
+          "vm_hwm_max_bytes": 11927552,
+          "vm_hwm_vs_payload_ratio": 2.5278
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 929681.8,
+            "iqr_per_eval_ns": 12013.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 4096,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          },
+          "avx_row_major": {
+            "median_per_eval_ns": 545800.7,
+            "iqr_per_eval_ns": 2666.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.7033
+          },
+          "avx_packed": {
+            "median_per_eval_ns": 237118.2,
+            "iqr_per_eval_ns": 688.1000000000058,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.9208
+          },
+          "avx_fma_experimental": {
+            "median_per_eval_ns": 546018.1,
+            "iqr_per_eval_ns": 3856.9000000000233,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.7027
+          },
+          "avx_packed_fma_experimental": {
+            "median_per_eval_ns": 305502.7,
+            "iqr_per_eval_ns": 703.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.0431
+          }
+        },
+        "packing_crossover": {
+          "avx_row_major_median_per_eval_ns": 545800.7,
+          "avx_packed_median_per_eval_ns": 237118.2,
+          "prepared_kernel_speedup": 2.3018,
+          "per_eval_savings_ns": 308682.5,
+          "preparation_median_ns": 677505.0,
+          "break_even_evals": 3,
+          "k1_no_net_benefit": true,
+          "by_eval_count": [
+            {
+              "evals": 1,
+              "row_major_total_ns": 545800.7,
+              "packed_total_ns": 914623.2,
+              "net_benefit": false,
+              "total_speedup": 0.5967
+            },
+            {
+              "evals": 2,
+              "row_major_total_ns": 1091601.4,
+              "packed_total_ns": 1151741.4,
+              "net_benefit": false,
+              "total_speedup": 0.9478
+            },
+            {
+              "evals": 4,
+              "row_major_total_ns": 2183202.8,
+              "packed_total_ns": 1625977.8,
+              "net_benefit": true,
+              "total_speedup": 1.3427
+            },
+            {
+              "evals": 8,
+              "row_major_total_ns": 4366405.6,
+              "packed_total_ns": 2574450.6,
+              "net_benefit": true,
+              "total_speedup": 1.6961
+            },
+            {
+              "evals": 16,
+              "row_major_total_ns": 8732811.2,
+              "packed_total_ns": 4471396.2,
+              "net_benefit": true,
+              "total_speedup": 1.953
+            },
+            {
+              "evals": 32,
+              "row_major_total_ns": 17465622.4,
+              "packed_total_ns": 8265287.4,
+              "net_benefit": true,
+              "total_speedup": 2.1131
+            },
+            {
+              "evals": 64,
+              "row_major_total_ns": 34931244.8,
+              "packed_total_ns": 15853069.8,
+              "net_benefit": true,
+              "total_speedup": 2.2034
+            }
+          ]
+        },
+        "fma_vs_exact_avx": {
+          "row_major": {
+            "exact_avx_median_per_eval_ns": 545800.7,
+            "fma_median_per_eval_ns": 546018.1,
+            "fma_speedup_vs_exact_avx": 0.9996,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            }
+          },
+          "packed": {
+            "exact_avx_median_per_eval_ns": 237118.2,
+            "fma_median_per_eval_ns": 305502.7,
+            "fma_speedup_vs_exact_avx": 0.7762,
+            "parity_vs_scalar": {
+              "total_outputs": 4096,
+              "exact_bit_matches": 4096,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 1024,
+              "scalar_rows": 0,
+              "first_divergence": null
+            }
+          }
+        }
+      },
+      {
+        "name": "stories15m_head_32000x288",
+        "rows": 32000,
+        "cols": 288,
+        "payload_bytes": 36864000,
+        "eval_iters_per_sample": 2,
+        "preparation": {
+          "median_ns": 20570779.0,
+          "iqr_ns": 816553.0,
+          "payload_bytes": 36864000,
+          "reserved_bytes": 36864000,
+          "copied_weight_bytes": 36864000,
+          "allocation_calls_per_pack": 1,
+          "requested_bytes_per_pack": 36864000,
+          "vm_rss_delta_median_bytes": 36868096.0,
+          "vm_hwm_max_bytes": 80871424,
+          "vm_hwm_vs_payload_ratio": 2.1938
+        },
+        "execution": {
+          "scalar": {
+            "median_per_eval_ns": 7279145.5,
+            "iqr_per_eval_ns": 10550.5,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 0,
+              "scalar_rows": 32000,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0
+          },
+          "avx_row_major": {
+            "median_per_eval_ns": 7245585.0,
+            "iqr_per_eval_ns": 250140.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 1.0046
+          },
+          "avx_packed": {
+            "median_per_eval_ns": 1896341.0,
+            "iqr_per_eval_ns": 7080.5,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.8385
+          },
+          "avx_fma_experimental": {
+            "median_per_eval_ns": 7339816.5,
+            "iqr_per_eval_ns": 392478.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 0.9917
+          },
+          "avx_packed_fma_experimental": {
+            "median_per_eval_ns": 2424928.0,
+            "iqr_per_eval_ns": 18042.0,
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            },
+            "speedup_vs_scalar": 3.0018
+          }
+        },
+        "packing_crossover": {
+          "avx_row_major_median_per_eval_ns": 7245585.0,
+          "avx_packed_median_per_eval_ns": 1896341.0,
+          "prepared_kernel_speedup": 3.8208,
+          "per_eval_savings_ns": 5349244.0,
+          "preparation_median_ns": 20570779.0,
+          "break_even_evals": 4,
+          "k1_no_net_benefit": true,
+          "by_eval_count": [
+            {
+              "evals": 1,
+              "row_major_total_ns": 7245585.0,
+              "packed_total_ns": 22467120.0,
+              "net_benefit": false,
+              "total_speedup": 0.3225
+            },
+            {
+              "evals": 2,
+              "row_major_total_ns": 14491170.0,
+              "packed_total_ns": 24363461.0,
+              "net_benefit": false,
+              "total_speedup": 0.5948
+            },
+            {
+              "evals": 4,
+              "row_major_total_ns": 28982340.0,
+              "packed_total_ns": 28156143.0,
+              "net_benefit": true,
+              "total_speedup": 1.0293
+            },
+            {
+              "evals": 8,
+              "row_major_total_ns": 57964680.0,
+              "packed_total_ns": 35741507.0,
+              "net_benefit": true,
+              "total_speedup": 1.6218
+            },
+            {
+              "evals": 16,
+              "row_major_total_ns": 115929360.0,
+              "packed_total_ns": 50912235.0,
+              "net_benefit": true,
+              "total_speedup": 2.277
+            },
+            {
+              "evals": 32,
+              "row_major_total_ns": 231858720.0,
+              "packed_total_ns": 81253691.0,
+              "net_benefit": true,
+              "total_speedup": 2.8535
+            },
+            {
+              "evals": 64,
+              "row_major_total_ns": 463717440.0,
+              "packed_total_ns": 141936603.0,
+              "net_benefit": true,
+              "total_speedup": 3.2671
+            }
+          ]
+        },
+        "fma_vs_exact_avx": {
+          "row_major": {
+            "exact_avx_median_per_eval_ns": 7245585.0,
+            "fma_median_per_eval_ns": 7339816.5,
+            "fma_speedup_vs_exact_avx": 0.9872,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            }
+          },
+          "packed": {
+            "exact_avx_median_per_eval_ns": 1896341.0,
+            "fma_median_per_eval_ns": 2424928.0,
+            "fma_speedup_vs_exact_avx": 0.782,
+            "parity_vs_scalar": {
+              "total_outputs": 32000,
+              "exact_bit_matches": 32000,
+              "finite_bit_divergences": 0,
+              "non_finite_bit_divergences": 0,
+              "is_bit_exact": true,
+              "vector_groups": 8000,
+              "scalar_rows": 0,
+              "first_divergence": null
+            }
+          }
+        }
+      }
+    ]
+  },
+  "raw_measurements": {
+    "arch": "x86_64",
+    "os": "linux",
+    "repetitions": 7,
+    "avx_available": true,
+    "fma_available": true,
+    "fma_policy": "experimental-f32-widened-to-f64-ordered-fma-f32-output",
+    "allocator_positive_control_ok": true,
+    "fma_divergence_control": {
+      "separate_bits": 0,
+      "fused_bits": 2826960896,
+      "report": {
+        "total_outputs": 1,
+        "exact_bit_matches": 0,
+        "finite_bit_divergences": 1,
+        "non_finite_bit_divergences": 0,
+        "is_bit_exact": false,
+        "vector_groups": 0,
+        "scalar_rows": 1,
+        "first_divergence": {
+          "row": 0,
+          "exact_bits": 0,
+          "fma_bits": 2826960896,
+          "abs_diff_f64": 1.4210854715202004e-14
+        }
+      }
+    },
+    "lifecycle_contracts": {
+      "budget_short_by_one": {
+        "rejected": true,
+        "payload_bytes": 66304,
+        "allocation_calls": 1,
+        "requested_bytes": 90,
+        "peak_additional_live_bytes": 90,
+        "net_live_delta_bytes": 0
+      },
+      "shape_overflow": {
+        "rejected": true,
+        "allocation_calls": 1,
+        "requested_bytes": 25,
+        "peak_additional_live_bytes": 25,
+        "net_live_delta_bytes": 0
+      },
+      "pack_reuse_invalidation": {
+        "payload_bytes": 66304,
+        "reserved_bytes": 66304,
+        "pack_allocation_calls": 1,
+        "pack_requested_bytes": 66304,
+        "pack_peak_additional_live_bytes": 66304,
+        "pack_net_live_delta_bytes": 66304,
+        "reuse_runs": 4,
+        "reuse_allocation_calls": 0,
+        "reuse_requested_bytes": 0,
+        "reuse_checksums_equal": true,
+        "live_delta_after_drop_bytes": 0
+      }
+    },
+    "workloads": [
+      {
+        "name": "small_259x64",
+        "rows": 259,
+        "cols": 64,
+        "payload_bytes": 66304,
+        "eval_iters_per_sample": 200,
+        "preparation_samples": [
+          {
+            "ns": 32970,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2347008,
+            "vm_rss_while_live_bytes": 2412544,
+            "vm_hwm_before_bytes": 2351104,
+            "vm_hwm_while_live_bytes": 2416640
+          },
+          {
+            "ns": 38017,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2416640,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2416640,
+            "vm_hwm_while_live_bytes": 2482176
+          },
+          {
+            "ns": 11237,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2482176,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2482176,
+            "vm_hwm_while_live_bytes": 2482176
+          },
+          {
+            "ns": 13951,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2482176,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2482176,
+            "vm_hwm_while_live_bytes": 2482176
+          },
+          {
+            "ns": 11097,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2482176,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2482176,
+            "vm_hwm_while_live_bytes": 2482176
+          },
+          {
+            "ns": 11187,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 2482176,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2482176,
+            "vm_hwm_while_live_bytes": 2482176
+          },
+          {
+            "ns": 11077,
+            "payload_bytes": 66304,
+            "reserved_bytes": 66304,
+            "copied_weight_bytes": 66304,
+            "allocation_calls": 1,
+            "requested_bytes": 66304,
+            "peak_additional_live_bytes": 66304,
+            "net_live_delta_bytes": 66304,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 2482176,
+            "vm_rss_while_live_bytes": 2482176,
+            "vm_hwm_before_bytes": 2482176,
+            "vm_hwm_while_live_bytes": 2482176
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 259,
+            "first_divergence": null
+          },
+          "avx_row_major": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 64,
+            "scalar_rows": 3,
+            "first_divergence": null
+          },
+          "avx_packed": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 64,
+            "scalar_rows": 3,
+            "first_divergence": null
+          },
+          "avx_fma_experimental": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 64,
+            "scalar_rows": 3,
+            "first_divergence": null
+          },
+          "avx_packed_fma_experimental": {
+            "total_outputs": 259,
+            "exact_bit_matches": 259,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 64,
+            "scalar_rows": 3,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 2281518,
+                "per_eval_ns": 11407.59,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 2228058,
+                "per_eval_ns": 11140.29,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 2235600,
+                "per_eval_ns": 11178.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 2339775,
+                "per_eval_ns": 11698.88,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 2226236,
+                "per_eval_ns": 11131.18,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 2225455,
+                "per_eval_ns": 11127.27,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 2238864,
+                "per_eval_ns": 11194.32,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          },
+          {
+            "backend": "avx_row_major",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 1578515,
+                "per_eval_ns": 7892.57,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 1577613,
+                "per_eval_ns": 7888.06,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 1587719,
+                "per_eval_ns": 7938.6,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 1563553,
+                "per_eval_ns": 7817.77,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 1563503,
+                "per_eval_ns": 7817.52,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 1569051,
+                "per_eval_ns": 7845.26,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 1612767,
+                "per_eval_ns": 8063.84,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 634491,
+                "per_eval_ns": 3172.45,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 626169,
+                "per_eval_ns": 3130.84,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 626178,
+                "per_eval_ns": 3130.89,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 634380,
+                "per_eval_ns": 3171.9,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 633949,
+                "per_eval_ns": 3169.74,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 625667,
+                "per_eval_ns": 3128.34,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 633188,
+                "per_eval_ns": 3165.94,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          },
+          {
+            "backend": "avx_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 1644794,
+                "per_eval_ns": 8223.97,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 1613788,
+                "per_eval_ns": 8068.94,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 1627988,
+                "per_eval_ns": 8139.94,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 1628841,
+                "per_eval_ns": 8144.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 1613347,
+                "per_eval_ns": 8066.73,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 1628490,
+                "per_eval_ns": 8142.45,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 1621279,
+                "per_eval_ns": 8106.4,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 717776,
+                "per_eval_ns": 3588.88,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 739088,
+                "per_eval_ns": 3695.44,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 703254,
+                "per_eval_ns": 3516.27,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 696534,
+                "per_eval_ns": 3482.67,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 697124,
+                "per_eval_ns": 3485.62,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 703113,
+                "per_eval_ns": 3515.57,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 703704,
+                "per_eval_ns": 3518.52,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10266997231728740928
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "medium_4096x288",
+        "rows": 4096,
+        "cols": 288,
+        "payload_bytes": 4718592,
+        "eval_iters_per_sample": 10,
+        "preparation_samples": [
+          {
+            "ns": 2416751,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 7204864,
+            "vm_rss_while_live_bytes": 11927552,
+            "vm_hwm_before_bytes": 7204864,
+            "vm_hwm_while_live_bytes": 11927552
+          },
+          {
+            "ns": 2187888,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 7204864,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11829248,
+            "vm_hwm_while_live_bytes": 11857920
+          },
+          {
+            "ns": 681601,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11857920,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11857920,
+            "vm_hwm_while_live_bytes": 11857920
+          },
+          {
+            "ns": 673259,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11857920,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11857920,
+            "vm_hwm_while_live_bytes": 11857920
+          },
+          {
+            "ns": 666168,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11857920,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11857920,
+            "vm_hwm_while_live_bytes": 11857920
+          },
+          {
+            "ns": 677505,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 11857920,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11857920,
+            "vm_hwm_while_live_bytes": 11857920
+          },
+          {
+            "ns": 675973,
+            "payload_bytes": 4718592,
+            "reserved_bytes": 4718592,
+            "copied_weight_bytes": 4718592,
+            "allocation_calls": 1,
+            "requested_bytes": 4718592,
+            "peak_additional_live_bytes": 4718592,
+            "net_live_delta_bytes": 4718592,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 11857920,
+            "vm_rss_while_live_bytes": 11857920,
+            "vm_hwm_before_bytes": 11857920,
+            "vm_hwm_while_live_bytes": 11857920
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 4096,
+            "first_divergence": null
+          },
+          "avx_row_major": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 1024,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_packed": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 1024,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_fma_experimental": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 1024,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_packed_fma_experimental": {
+            "total_outputs": 4096,
+            "exact_bit_matches": 4096,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 1024,
+            "scalar_rows": 0,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 9295687,
+                "per_eval_ns": 929568.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 9322908,
+                "per_eval_ns": 932290.8,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 9296818,
+                "per_eval_ns": 929681.8,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 9288476,
+                "per_eval_ns": 928847.6,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 9291300,
+                "per_eval_ns": 929130.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 9733804,
+                "per_eval_ns": 973380.4,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 9411430,
+                "per_eval_ns": 941143.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          },
+          {
+            "backend": "avx_row_major",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 5468233,
+                "per_eval_ns": 546823.3,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 5454272,
+                "per_eval_ns": 545427.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 5444907,
+                "per_eval_ns": 544490.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 5477747,
+                "per_eval_ns": 547774.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 5458007,
+                "per_eval_ns": 545800.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 5471567,
+                "per_eval_ns": 547156.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 5429294,
+                "per_eval_ns": 542929.4,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 2364473,
+                "per_eval_ns": 236447.3,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 2371182,
+                "per_eval_ns": 237118.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 2393445,
+                "per_eval_ns": 239344.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 2368769,
+                "per_eval_ns": 236876.9,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 2373556,
+                "per_eval_ns": 237355.6,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 2366675,
+                "per_eval_ns": 236667.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 2372725,
+                "per_eval_ns": 237272.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          },
+          {
+            "backend": "avx_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 5434122,
+                "per_eval_ns": 543412.2,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 5453951,
+                "per_eval_ns": 545395.1,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 5434171,
+                "per_eval_ns": 543417.1,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 5472429,
+                "per_eval_ns": 547242.9,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 5472740,
+                "per_eval_ns": 547274.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 5460181,
+                "per_eval_ns": 546018.1,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 5479429,
+                "per_eval_ns": 547942.9,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 3052213,
+                "per_eval_ns": 305221.3,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 3073815,
+                "per_eval_ns": 307381.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 3050109,
+                "per_eval_ns": 305010.9,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 3055027,
+                "per_eval_ns": 305502.7,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 3052673,
+                "per_eval_ns": 305267.3,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 3056960,
+                "per_eval_ns": 305696.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 3059243,
+                "per_eval_ns": 305924.3,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 824769705446803536
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "stories15m_head_32000x288",
+        "rows": 32000,
+        "cols": 288,
+        "payload_bytes": 36864000,
+        "eval_iters_per_sample": 2,
+        "preparation_samples": [
+          {
+            "ns": 20570779,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 44003328,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 21015806,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80715776,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 20139854,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80752640,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 20878110,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80752640,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 20480163,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80752640,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 21034754,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": 0,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80752640,
+            "vm_hwm_while_live_bytes": 80871424
+          },
+          {
+            "ns": 20199253,
+            "payload_bytes": 36864000,
+            "reserved_bytes": 36864000,
+            "copied_weight_bytes": 36864000,
+            "allocation_calls": 1,
+            "requested_bytes": 36864000,
+            "peak_additional_live_bytes": 36864000,
+            "net_live_delta_bytes": 36864000,
+            "live_delta_after_drop_bytes": null,
+            "vm_rss_before_bytes": 44003328,
+            "vm_rss_while_live_bytes": 80871424,
+            "vm_hwm_before_bytes": 80752640,
+            "vm_hwm_while_live_bytes": 80871424
+          }
+        ],
+        "parity_vs_scalar": {
+          "scalar": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 0,
+            "scalar_rows": 32000,
+            "first_divergence": null
+          },
+          "avx_row_major": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 8000,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_packed": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 8000,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_fma_experimental": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 8000,
+            "scalar_rows": 0,
+            "first_divergence": null
+          },
+          "avx_packed_fma_experimental": {
+            "total_outputs": 32000,
+            "exact_bit_matches": 32000,
+            "finite_bit_divergences": 0,
+            "non_finite_bit_divergences": 0,
+            "is_bit_exact": true,
+            "vector_groups": 8000,
+            "scalar_rows": 0,
+            "first_divergence": null
+          }
+        },
+        "execution_backends": [
+          {
+            "backend": "scalar",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 14539022,
+                "per_eval_ns": 7269511.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 14552463,
+                "per_eval_ns": 7276231.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 14573564,
+                "per_eval_ns": 7286782.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 14554706,
+                "per_eval_ns": 7277353.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 14575226,
+                "per_eval_ns": 7287613.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 14558291,
+                "per_eval_ns": 7279145.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 14567024,
+                "per_eval_ns": 7283512.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          },
+          {
+            "backend": "avx_row_major",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 13948518,
+                "per_eval_ns": 6974259.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 14794095,
+                "per_eval_ns": 7397047.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 14751661,
+                "per_eval_ns": 7375830.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 14553274,
+                "per_eval_ns": 7276637.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 14491170,
+                "per_eval_ns": 7245585.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 14251381,
+                "per_eval_ns": 7125690.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 14323008,
+                "per_eval_ns": 7161504.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 3789918,
+                "per_eval_ns": 1894959.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 3793393,
+                "per_eval_ns": 1896696.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 3780784,
+                "per_eval_ns": 1890392.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 3820033,
+                "per_eval_ns": 1910016.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 3794945,
+                "per_eval_ns": 1897472.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 3792682,
+                "per_eval_ns": 1896341.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 3780384,
+                "per_eval_ns": 1890192.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          },
+          {
+            "backend": "avx_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 13926735,
+                "per_eval_ns": 6963367.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 14522668,
+                "per_eval_ns": 7261334.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 14709037,
+                "per_eval_ns": 7354518.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 14679633,
+                "per_eval_ns": 7339816.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 13709680,
+                "per_eval_ns": 6854840.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 14764971,
+                "per_eval_ns": 7382485.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 14711691,
+                "per_eval_ns": 7355845.5,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          },
+          {
+            "backend": "avx_packed_fma_experimental",
+            "samples": [
+              {
+                "rep": 0,
+                "order": "forward",
+                "ns": 4849856,
+                "per_eval_ns": 2424928.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 1,
+                "order": "reverse",
+                "ns": 4834222,
+                "per_eval_ns": 2417111.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 2,
+                "order": "forward",
+                "ns": 4867612,
+                "per_eval_ns": 2433806.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 3,
+                "order": "reverse",
+                "ns": 4830066,
+                "per_eval_ns": 2415033.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 4,
+                "order": "forward",
+                "ns": 4851178,
+                "per_eval_ns": 2425589.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 5,
+                "order": "reverse",
+                "ns": 4831528,
+                "per_eval_ns": 2415764.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              },
+              {
+                "rep": 6,
+                "order": "forward",
+                "ns": 4952840,
+                "per_eval_ns": 2476420.0,
+                "allocation_calls": 0,
+                "requested_bytes": 0,
+                "peak_additional_live_bytes": 0,
+                "checksum": 10100672446016075954
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
