@@ -54,8 +54,8 @@ class VerifyTimeoutReplaysTests(unittest.TestCase):
         self.assertEqual(len(coord_to_names), 21)
         self.assertEqual(len(selected), 23)
         import re
-        regex = vtr.build_exact_regex(coord_to_names)
-        self.assertTrue(regex.startswith("^(?:") and regex.endswith(")"))
+        regex = vtr.build_exact_regex([m["name"] for m in selected])
+        self.assertTrue(regex.startswith("^(?:") and regex.endswith(")$"))
         compiled = re.compile(regex)
         for m in selected:
             self.assertIsNotNone(compiled.search(m["name"]))

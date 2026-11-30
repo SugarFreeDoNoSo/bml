@@ -513,10 +513,11 @@ def select_matching_candidates(all_candidates: list) -> tuple[list, dict]:
     return selected, coord_to_names
 
 
-def build_exact_regex(coord_to_names: dict) -> str:
-    require(bool(coord_to_names), "coord_to_names must not be empty")
-    prefixes = sorted({f"{f}:{ln}:{col}: " for (f, ln, col) in coord_to_names})
-    return "^(?:" + "|".join(re.escape(prefix) for prefix in prefixes) + ")"
+def build_exact_regex(selected_names: list[str]) -> str:
+    require(bool(selected_names), "selected_names must not be empty")
+    # Escape regex metacharacters cleanly (keep literal spaces unescaped for Rust regex readability).
+    escaped = [re.escape(name).replace(r"\ ", " ") for name in selected_names]
+    return "^(?:" + "|".join(escaped) + ")$"
 
 
 def summarize_correspondence(outcomes_data: dict, selected_names: list[str], coord_to_names: dict) -> dict:
@@ -615,17 +616,20 @@ def run_replays(root: Path, output_path: Path, jobs: int, test_timeout: int, bui
     all_candidates = json.loads(listed.stdout)
     selected, coord_to_names = select_matching_candidates(all_candidates)
     selected_names = [m["name"] for m in selected]
-    regex = build_exact_regex(coord_to_names)
+    regex = build_exact_regex(selected_names)
 
     # Confirm exact --re selection before running tests
     verify_list_cmd = [*list_cmd, "--re", regex]
     filtered = subprocess.run(verify_list_cmd, cwd=root, capture_output=True, text=True, check=True)
     filtered_candidates = json.loads(filtered.stdout)
     filtered_names = [m["name"] for m in filtered_candidates]
-    require(
-        set(filtered_names) == set(selected_names) and len(filtered_names) == len(selected_names),
-        f"--re selection mismatch: expected {len(selected_names)}, got {len(filtered_names)}",
-    )
+    if set(filtered_names) != set(selected_names) or len(filtered_names) != len(selected_names):
+        extra = sorted(set(filtered_names) - set(selected_names))
+        missing = sorted(set(selected_names) - set(filtered_names))
+        raise ValueError(
+            f"--re selection mismatch: expected {len(selected_names)}, got {len(filtered_names)}; "
+            f"unique_filtered={len(set(filtered_names))}; extra={extra[:10]}; missing={missing[:10]}"
+        )
 
     run_cmd = [
         "cargo", "mutants", "--workspace", "--cargo-arg=--locked",
