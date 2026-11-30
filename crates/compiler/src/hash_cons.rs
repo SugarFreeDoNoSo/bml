@@ -33,6 +33,8 @@ enum ConsKey {
     One,
     /// Constante `0`.
     Zero,
+    /// Variable de entrada `Var(id)`.
+    Var(bml_domain::VarId),
     /// `BML(left, right)` con `NodeId` canónicos de los hijos.
     Bml(NodeId, NodeId),
 }
@@ -149,9 +151,17 @@ impl HashConsRegistry {
         }
     }
 
-    /// Crea un nodo de variable `Var(var_id)` y retorna su `NodeId`.
+    /// Obtiene o crea un nodo de variable `Var(var_id)` y retorna su `NodeId` canónico.
     pub fn var(&mut self, var_id: bml_domain::VarId) -> NodeId {
-        self.soa.push_var(var_id)
+        let key = ConsKey::Var(var_id);
+        match self.table.get(&key) {
+            Some(&id) => id,
+            None => {
+                let id = self.soa.push_var(var_id);
+                self.table.insert(key, id);
+                id
+            }
+        }
     }
 
     /// Crea o reutiliza una constante con valor `value` y retorna su `NodeId`.
@@ -443,5 +453,22 @@ mod tests {
         assert_eq!(pool.len(), 2);
         assert!((pool[0] - 1.5).abs() < 1e-12);
         assert!((pool[1] - 2.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn var_is_deduplicated_and_enables_dynamic_subtree_sharing() {
+        let mut reg = HashConsRegistry::new();
+        let x0 = reg.var(0);
+        let x1 = reg.var(0);
+        let y0 = reg.var(1);
+        assert_eq!(x0, x1);
+        assert_ne!(x0, y0);
+        let one = reg.one();
+        let left = reg.bml(one, x0);
+        let right = reg.bml(one, x1);
+        assert_eq!(left, right);
+        assert!(reg.const_pool().is_empty());
+        assert!(reg.soa().get(left).is_bml());
+        assert_eq!(reg.unique_count(), 4); // Var(0), Var(1), One, Bml(One, Var(0))
     }
 }

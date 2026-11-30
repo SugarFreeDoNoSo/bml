@@ -38,3 +38,7 @@ harness = false
 [[bench]]
 name = "final_benchmark"
 harness = false
+
+[[bench]]
+name = "hash_cons_scaling"
+harness = false

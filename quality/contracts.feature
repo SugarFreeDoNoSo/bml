@@ -895,3 +895,10 @@ Then it rejects the request before expensive generation
     Then automatic selection remains scalar while forced unavailable or unimplemented backends reject before evaluation
     And available AVX and packed-head runs preserve every output F32 bit and report explicit backend work and layout budgets
     And quantized heads retain scalar fallback without reporting vector work or admitting packed-head layouts
+
+  @C119
+  Scenario: Hash consing deduplicates repeated dynamic pure-BML subtrees without constant folding
+    Given repeated dynamic chains and recursive binary trees over runtime Var(0) with closed-form oracles
+    When expressions are built with and without HashConsRegistry and linearized to RPN
+    Then deduplicated DAG and RPN instruction counts scale sublinearly in logical BML ops with empty constant pools
+    And deduplicated, unshared RPN and direct unshared scalar evaluations match the exact oracle bits on distinct inputs

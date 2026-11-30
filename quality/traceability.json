@@ -1197,5 +1197,13 @@
       "cli_head_pack_bytes_enforces_eligibility_budget_and_bit_parity",
       "avx_selection_reports_quantized_fallback_without_claiming_vector_work"
     ]
+  },
+  "C119": {
+    "package": "bml-compiler",
+    "target": "hash_cons_scaling_contracts",
+    "tests": [
+      "square_repeated_chain_deduplicates_quadratic_ops_to_linear_sqrt_n_without_folding",
+      "binary_repeated_tree_deduplicates_exponential_ops_to_logarithmic_without_folding"
+    ]
   }
 }
