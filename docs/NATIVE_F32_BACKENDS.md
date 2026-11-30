@@ -1,0 +1,365 @@
+# Native F32 projection backends: reference and opt-in AVX (v3)
+
+This local v3 increment of `native-f32-isa-backends` is based on
+`e84e07eac3f39d7a941829687f99247c0a4bfda0` and extends the v2 reference and
+observability work. Tasks 1.1/1.2 identify the consumers and pin the scalar
+oracles. Task 2.1 now has a genuine, opt-in AVX implementation for F32 head/FFN
+projections. Automatic selection remains scalar. AVX2 and FMA backends are not
+implemented; symbolic budgets and tensor storage are unchanged. There is no
+performance claim or new real-model measurement.
+
+## Which command executes which projection
+
+| Consumer | Entry and head/FFN implementation | Numerical contract |
+| --- | --- | --- |
+| `cargo run -p bml-inference --bin bml-model -- run ...` | `inference/src/bin/bml-model.rs` → `driver::main_cli`/`execute` → `Session::prefill`/`decode` → `Model::project` | Scalar by default; opt-in AVX for F32 head/FFN. F32 operands widened before multiplication, ordered F64 accumulation, final F32 cast |
+| ELF from `bml-model compile` | Generated `evaluate` → `driver::embedded_main` → `Session::begin_token`/`TokenStep::layer`/`finish` → the same `Model::project` | Same F32 reference and shared driver |
+| `bml-cli run` on GGUF | `cli/src/main.rs::run_from_gguf` → `InferenceCompiler::forward_cached` → `matmul_f64`/`project_rows` | F64 activations, F32 weights widened to F64, explicit left fold from **+0.0**, F64 output |
+| `bml-cli run --bml` or causal/symbolic directory | Projection callbacks to RPN or bounded symbolic programs | Separate contracts; no F32 ISA selection added |
+
+In `crates/inference/src/model.rs`, `Session::forward_layer` calls `project` for
+`ffn_gate`, `ffn_up` and `ffn_down`; `Model::final_logits` calls it for the head
+(including tied token embeddings). Both direct F32 rows and decoded quantized
+rows use F32 operands widened to F64 and a final cast to F32. The pinned
+Rust 1.98.1 `sum::<f64>()` reference starts from **-0.0**. The original scalar
+loops remain unchanged. The new AVX branch preserves that per-row contract.
+A test-only module calls the real private projection with fully validated
+models; the projection itself is not exposed as a new inference API.
+
+The generated ELF uses ordered native layer calls and embeds authenticated model
+resources, not a symbolic BMLX graph. It fixes `target-cpu=x86-64` at compilation.
+That flag and CPU capability do not prove executed instructions. The use of
+`Model::from_gguf` to validate an `InferenceCompiler` input does not make the
+subsequent legacy F64 execution use this F32 model.
+
+The preserved `fragment_native_projection.rs` prototype is explicitly
+`native-f64-left-fold-v1`: it reproduces the legacy F64 callback and is not the F32
+oracle. The default API of `crates/kernels/src/lib.rs` compares integer limbs,
+while `tensor-simd` provides elementary F64 operations. Neither establishes F32
+head/FFN inference; the new `native-f32` feature is a distinct API.
+
+## AVX implementation and safety boundary
+
+The `native-f32` feature in `bml-kernels` exposes a safe projection API accepting
+little-endian weight bytes, F32 inputs and a mutable output slice. It rejects
+empty dimensions, checked-size overflow, incorrect exact byte lengths and an
+unavailable forced backend before writing any output. Runtime AVX detection
+includes CPU and operating-system vector-state support. Only then can execution
+enter the private `#[target_feature(enable = "avx")]` helper. The inference
+crate retains its `deny(unsafe_code)` boundary.
+
+Four AVX lanes represent four independent rows. Each row visits every column in
+ascending order, with both F32 operands widened to F64 before separate
+multiplication and addition. Accumulators start at `-0.0`; there is no horizontal
+reduction or reassociation between columns. The final result is cast to F32.
+The last one to three rows use the scalar reference; column counts need not be
+multiples of four. Byte decoding and the local store require no F32 or SIMD
+alignment.
+
+The kernel performs no heap allocation, packing or bulk weight copy. This is not an
+allocation-free inference claim: `Model::project` still allocates its output,
+and dispatch, eligibility checks and checked atomic work counters add overhead.
+For R rows and C columns, work remains R*C products and R*C ordered
+additions, including floor(R/4)*C packed multiply/add pairs and scalar tails.
+The exact 4*R*C weight-byte size is checked for overflow. There is no prepared
+weight state; the source helper has four temporary F64 sums, independent of R
+and C. This does not bound compiler stack spills. Stack usage, allocator
+behavior, RSS and performance have not been measured by this increment. The kernel is a native IEEE API and can write non-finite results;
+`Model` retains its finite-output check after the final F32 cast and discards a
+failed local output. Structural/backend errors preserve caller output bits.
+
+`Model::set_projection_backend` requires a mutable model before a session is
+borrowed. It neither clones weights nor changes their fingerprint. AVX is used
+only for F32 head, FFN gate, up and down tensors. Attention projections and
+quantized head/FFN tensors retain the original scalar implementation.
+
+## Opt-in report through the actual entrypoint
+
+```sh
+cargo run -p bml-inference --bin bml-model --locked -- \
+  run --model /existing/model.gguf --tokens 1,3,69 --context 8 --predict 2 \
+  --logits --projection-backend avx
+
+# A native executable rebuilt with this driver accepts the same optional flag:
+/existing/newly-built-model --tokens 1,3,69 --context 8 --predict 2 \
+  --logits --projection-backend avx
+```
+
+These are invocation examples, not instructions to acquire another model.
+Use valid token IDs for the model actually supplied. An older ELF does not gain
+the new argument without being rebuilt; no existing artifact is modified.
+
+With the flag, the successful JSON includes `projection_backend`:
+
+- `requested`: `auto`, `scalar` or `avx` as provided.
+- `selected`: the effective model configuration, `scalar` or `avx`.
+- `implemented`: `["scalar", "avx"]` on x86/x86-64, otherwise `["scalar"]`.
+  This is compiled implementation availability, distinct from CPU/OS support.
+- `cpu_os_avx` / `cpu_os_avx2`: runtime feature detection including OS vector-state
+  support on x86; false on other architectures. These are capabilities, not
+  evidence that projections executed those instructions.
+- `arithmetic`: `f32-inputs-f64-ordered-sum-f32-output`.
+- `instruction_evidence`: `not-inspected`. The runtime report does not attest
+  arbitrary build instructions; the captured disassembly below is separate.
+- `scope`: F32 head/FFN; attention and non-F32 projections remain scalar.
+- `work.avx_vector_groups`: completed groups of four rows in the AVX helper.
+- `work.scalar_tail_rows`: remaining rows completed by that helper's scalar tail.
+- `work.non_f32_fallback_calls`: attempted head/FFN calls retained on the scalar
+  path because the stored weights were not F32.
+
+Counters accumulate since model construction, including AVX work whose output
+is subsequently rejected as non-finite. They are checked against overflow and
+shared by concurrent sessions; reads are not a transactional snapshot. The CLI
+creates one model per invocation. Counters do not alter numerical identity.
+
+`auto` keeps the scalar path on every CPU. Forced `avx` fails before session
+allocation/evaluation when CPU/OS support is absent; forced `avx2` fails as not
+implemented. Unknown, missing and repeated choices also fail. A model whose
+head/FFN tensors are all quantized can select the AVX configuration while
+reporting zero vector groups and nonzero scalar fallbacks; this is explicit
+coverage reporting, not evidence that those tensors ran AVX. `inspect`, `export`,
+`compile` and legacy `bml-cli` do not acquire a new selector. Without the flag,
+the previous JSON schema and scalar calculation remain unchanged.
+
+## Verification and remaining acceptance criteria
+
+Ordinary tests compare the scalar reference and AVX on the available AVX host,
+including the independent bit oracles below. Kernel tests cover dimensions one
+through nine, byte offsets zero through three, all row tails, output sentinels,
+shape/overflow failures and native IEEE non-finite results. Capability-negative
+selection tests are pure controls; they cannot establish execution on a machine
+without AVX.
+
+| Control | Observed scope and expected work |
+| --- | --- |
+| Validated session with nonzero attention/FFN weights, E=6, FFN=5, vocabulary 259 | One prefill token plus one decode: complete logits and internal K/V buffers match by F32 bits; 134 AVX groups and 14 scalar tail rows; attention remains scalar |
+| CLI F32 GGUF and exported resources | Default/auto/scalar/available AVX preserve complete logits by F32 bits, IDs, context and KV byte budget; three prompt tokens plus two generated tokens yield 445 AVX groups and no tails |
+| CLI independent head goldens | Two prompt tokens plus one decode: hardcoded bit oracles and selected ID; 267 AVX groups |
+| CLI quantized fallback | One prefill token plus one decode: zero AVX groups, zero tail rows and eight non-F32 fallback calls; output matches the scalar reference |
+| Embedded entrypoint | F32 resources appended to a test ELF; matching logit bits, unchanged native call counts, positive AVX work when selected, and rejection of AVX2 before native evaluation |
+| Fresh native ELF from the real compile command | Synthetic F32 GGUF compiled by `bml-model compile`; eight CLI/ELF runs across default/auto/scalar/AVX preserve all 780 logits per run by their F32 bits, IDs/output and KV byte budget; AVX reports 445 groups; two AVX2 requests reject |
+
+The embedded unit control uses the existing test-ELF helper. A separate completed
+control also exercised the real compile command and its fresh native executable,
+as recorded below. Both use synthetic fixtures; no new Stories15M run or other
+real-model measurement is claimed. The internal KV comparison belongs to the
+nonzero session control. CLI/ELF checks compare KV allocation bytes, not hidden
+cache contents.
+
+In the same environment and scoped inference-plus-kernels test selection, the
+v2 reference baseline passed **101 tests** and the v3 candidate passed **110**.
+The corresponding Clippy checks reported zero diagnostics for both. These
+counts have a different scope from the historical inference-only counts below.
+Local receipts are retained under
+`/workspace/bml-worker-replay-2026-11-26/target/native-f32-avx-2026-11-28/`, including
+`v2-base-tests.log`, `candidate-tests.log`, `final-debug-tests.log`, their available
+exit receipts, and `final-clippy-summary.json`. The initial `clippy-summary.json` records three
+findings that were corrected before the final check. Scoped checks do not replace the full
+workspace gate.
+
+Tasks 2.3/2.4 retain their outstanding platform and broader verification criteria.
+No physical CPU without AVX was exercised; QEMU was not available in PATH or the identified local paths,
+and no installation was attempted. Task 2.2 must justify a concrete AVX2 operation
+rather than relabel this AVX kernel. FMA, benchmarks and BMLX remain separate.
+Nothing here completes symbolic 8.6, task 5.2 or the release campaign.
+
+## Optimized verification
+
+The optimized checks passed **42 tests**: nine `bml-inference` library controls,
+seven `bml-kernels` library controls, 16 CLI tests and 10 embedded-entrypoint
+tests. The two ignored embedded child helpers are invoked by their ordinary
+parent tests. Receipts are `release-lib-tests.log` and
+`release-entry-tests.log`. An intermediate build failed with ENOSPC; its log is
+retained as `release-entry-tests-enospc.log`, not counted as a successful run.
+After the scoped debug tests and Clippy had completed, only this session's owned
+debug cache was recycled, recovering 163 MiB. The subsequent release entrypoint
+run passed; `debug-cache-recycle.json` preserves the recycling record.
+
+`kernel-avx-disassembly.txt` identifies the release kernel-test ELF and its
+`bml_kernels::native_f32::project_avx_rows` helper. The captured helper contains
+`vmulpd` and `vaddpd` over YMM registers at `0x2d8cd`/`0x2d8d1`, with separate
+product/addition and subsequent F64-to-F32 conversions. The displayed body uses
+AVX instructions, including `vinsertf128`/`vextractf128`; it contains no FMA or
+AVX2-only instructions. The scalar-tail callee is outside that extract, as is the
+initial constant's data. Source and bit tests independently pin the negative
+seed.
+
+The independently captured `cli-avx-disassembly.txt` also contains the helper
+linked into release `bml-model`: `vmulpd`/`vaddpd` at `0x62f3b`/`0x62f3f`, plus
+the inlined scalar tail's `vmulsd`/`vaddsd` at `0x630bd`/`0x630c1`. No FMA or
+AVX2-only instructions appear in that helper. `cli-disassembly-manifest.json`
+records its flags and the binary SHA-256:
+`adfc59f5621e7311b6e606e29698109ee8f1415b29333ac886f9be4e0e14bb34`.
+
+These static inspections apply to their identified binaries/helpers, not every
+function in the executables, an instruction trace or a performance result. The
+builds use the generic x86-64 baseline with AVX local to the helper;
+`target_feature(avx)` alone would not disable globally enabled AVX2/FMA. The
+fresh model-specific executable below has execution evidence; the cited CLI
+disassembly is not a separate inspection of that new executable.
+
+The real `bml-model compile` command produced a fresh native executable with
+Rust 1.98.1, `--release --locked --offline` and `-Ctarget-cpu=x86-64`, without a
+mock compiler. `aot-compile.json` retains toolchain, generated-source/lock hashes
+and build flags. `check_fresh_elf.py` and `fresh-elf-comparison.json` retain eight
+successful runs and two AVX2 rejections: CLI and fresh ELF each ran without a
+selector, with `auto`, with `scalar` and with `avx`, using tokens `1,3,69`, context
+8 and two predicted tokens. Each run yielded 780 bit-identical F32 logits and
+matching IDs/output/KV byte budget after excluding timing and backend metadata.
+Each AVX run reported 445 vector groups, zero tails and zero quantized fallbacks.
+
+| Synthetic artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `synthetic-f32.gguf` | 65,568 | `daa347d28746eb8b321976219bd88de7c96dbd4adc393564234e2dc3188be965` |
+| `synthetic-native-avx` | 716,672 | `442a04dbfb04ff2fecf47521eb9b23d277dd178b9d67191c1ce1ee860dd22ae5` |
+
+This confirms the compile-to-native route on the current AVX-capable host with
+the small synthetic source. It does not establish real-model throughput,
+execution without AVX or the complete workspace gate.
+
+## Scalar reference oracles (task 1.2)
+
+`model/projection_tests.rs` is compiled only by `cargo test`. Seven tests call
+`Model::project` itself through `Model::from_tensors` with embedding width 6,
+FFN widths 3/5 and 259 vocabulary entries. These are valid Llama dimensions: `down` has
+six rows and three/five columns; gate/up have five rows and six columns. The
+final head has 259 rows. Tensor bytes start at a one-byte offset, requiring no
+special F32 or SIMD alignment. Hardcoded expected F32 bits are independent of
+the production reduction:
+
+| Property | Exact example | Expected bits |
+| --- | --- | --- |
+| Negative seed | three products `-0.0` | `80000000` |
+| Column order | `[2^54, -2^54, 1]` | `3f800000` (reverse order gives zero) |
+| F64 accumulator | `[2^24, 1, -2^24]` | `3f800000` (F32 accumulation gives zero) |
+| Widen before multiply | `(1+2^-23)(1-2^-23)-1 = -2^-46` | `a8800000` |
+| Subnormal products | two products `2^-149 * 0.5` | `00000001` |
+| Signed underflow | `-2^-149 * 0.5` followed by zeros | `80000000` |
+| Final cast ties | `1+2^-24`; `1+3*2^-24` | `3f800000`; `3f800002` |
+| Above the tie | `1+2^-24+2^-50` | `3f800001` |
+| Double rounding | `1+2^-24+2^-53` | `3f800000` |
+| Last column | `1+2^-23+2^-25+2^-26+2^-26` | `3f800002`; dropping the last term gives `3f800001` |
+
+The double-rounding oracle intentionally differs from summing exact real numbers
+then rounding once: the existing F64 addition first rounds a tie, then the F32
+cast rounds another tie. Tests also cover both zero signs, mixed signs, normal
+minimum, subnormal ties, the last gate/up/head rows, shape mismatch, non-finite
+inputs/stored weights and finite inputs whose final F32 output overflows. They
+preserve rejection rather than clipping or relaxing tolerances.
+
+The CLI contract introduced in v2 uses an F32 GGUF with unit embeddings, zero
+FFN/attention projections, epsilon 3 and learned final norm 2. Thus the head
+receives exact unit inputs. It checks ten independent bit oracles, the remaining zero logits and
+the selected token in both prefill and one decode. V3 additionally runs those
+oracles with AVX when available. The small head fixture does not establish
+performance or internal KV-content parity on its own.
+
+As historical v2 evidence, four hand-written sensitivity checks were run only
+against an isolated copy, with a 30-second outer limit per `cargo test` process
+and only these seven unit tests selected. The original seven passed before and
+after the checks. The copy
+was restored to the identical SHA-256; no counterfactual arithmetic remains in
+the candidate or the control copy:
+
+| Deliberate change in the F32 branch | Tests failing as expected |
+| --- | ---: |
+| Seed changed to positive zero | 1 |
+| Reverse column traversal | 1 |
+| Accumulate in F32 | 5 |
+| Multiply in F32 before promotion | 2 |
+
+These are bounded oracle-sensitivity checks, not a mutation campaign or coverage
+claim. FMA is not used as an artificial negative control: two finite F32 operands
+have an exact F64 product (at most 48 significand bits, exponent range inside
+F64). Fusing that product with an F64 addition in the same order therefore does
+not provide the usual intermediate-product-rounding counterexample. This fact
+does not authorize an FMA backend, reassociation, a new precision, or an ISA claim.
+The v3 helper inspection is recorded above; the distinct FMA experiment remains
+pending.
+
+The historical v2 reference checks used pinned Rust 1.98.1 and cached dependencies:
+
+```sh
+cargo test -p bml-inference --locked
+cargo test -p bml-inference --release --lib --locked scalar_projection
+cargo test -p bml-inference --release --locked --test cli_contracts \
+  native_projection_cli_preserves_signed_zero_cancellation_and_cast_oracles
+```
+
+The historical v2 inference-only package suite passed 96 tests (85 on clean
+e84e07e; 88 in the prior local observability candidate). Two ignored child-helper
+tests are intentionally invoked by the ordinary embedded tests; they are not
+skipped real-model tests.
+The seven scalar oracles and the new CLI oracle also passed in that v2 optimized
+release profile. These are preserved historical results, not the v3 release
+entrypoint result or the complete workspace gate.
+
+## Minimum preparation for the full gate
+
+The executor's scratch space is insufficient for the full base/candidate gate.
+During v3 preparation, 233 MiB remained after recycling a verified, owned release
+cache; `cache-recycled.json` and `debug-cache-recycle.json` retain the associated
+records. This is a point-in-time observation, not a reservation of free space.
+BMLX diagnostics and evidence are preserved. No full gate result is claimed.
+
+Use adequate authorized local storage for two fresh worktrees and targets (allow
+at least 4 GiB additional scratch as a planning floor, not a guaranteed maximum),
+the pinned toolchain and already cached dependencies. Keep all compiler flags,
+environment and resource limits identical. Apply the consolidated v3 patch only
+to the candidate worktree based on e84e07e. In each respective worktree, with a
+distinct empty `CARGO_TARGET_DIR`, run the unmodified canonical entrypoint:
+
+```sh
+export CARGO_NET_OFFLINE=true CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+# Set CARGO_TARGET_DIR to the corresponding fresh base or candidate target.
+./scripts/check.sh e84e07eac3f39d7a941829687f99247c0a4bfda0
+```
+
+Retain each complete log and exit status; compare failures on the identical
+configuration. The gate includes formatting, Python tools, workspace Rust tests,
+the historical audit, traceability and the Clippy ratchet. Do not turn a partial
+package run into a pass for task 5.2. No workflow or campaign dispatch is required.
+
+## Optional packed output head
+
+For an F32 output head, pass `--projection-backend avx --head-pack-bytes N` to
+`bml-model run`. The byte limit covers the additional packed weight buffer.
+The original weights, allocator metadata, session and KV storage are separate.
+The head requires `rows * columns * 4` bytes. A successful explicit request
+reports the selected layout, budget, allocated payload bytes and preparation
+time in `head_layout`. The copy is reused throughout prefill and decode.
+Insufficient budget, size overflow, unavailable AVX, a non-F32 head, or a failed
+allocation ends the explicit request with an error. Omitting the option keeps
+the existing row-major projection path and the existing backend policy.
+
+## Integration scope
+
+This opt-in implementation advances OpenSpec `native-f32-isa-backends`.
+The default scalar path, native fragment routing, and remote FFN execution
+remain separate. The packed head applies to the explicitly configured
+monolithic model path; it does not change the standalone fragment workers.
+This does not establish AVX2 or close the platform, real-model or FMA matrix.
+
+### Historical Windows crossover
+
+On the previous candidate (tree `aa1fa6a64fde5a30be71075c4ff7374f8fd4c420`),
+a Ryzen 7 PRO 5750G running Windows used one logical CPU, identical 98,357,920-byte
+Stories15M F32 weights, context 32, and six alternating pairs per prompt and
+output length. Explicit AVX was used in both arms. The 72 fresh-process samples
+did not flush the OS file cache. Output IDs and all recorded logit bits agreed
+with the scalar control before timing.
+
+| Prompt | New tokens | Row-major median, ms | Packed median, ms |
+| --- | ---: | ---: | ---: |
+| Hello | 1 | 107.824 | 111.465 |
+| Hello | 4 | 137.864 | 130.751 |
+| Hello | 16 | 263.952 | 210.008 |
+| Hi | 1 | 108.410 | 111.395 |
+| Hi | 4 | 138.407 | 131.309 |
+| Hi | 16 | 260.949 | 208.832 |
+
+Wall time includes launch, load, inference, output and exit. Packing used
+36,864,000 additional weight bytes and took 13.06–14.00 ms (medians). These
+measurements do not cover 2–3 tokens, the integrated tree, AVX2, Linux or a
+distributed ELF. They are preserved as prior evidence, not a retest.

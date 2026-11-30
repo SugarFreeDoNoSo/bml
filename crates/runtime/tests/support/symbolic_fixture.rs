@@ -270,7 +270,7 @@ pub fn fixture_gqa_custom(
         embedding[70 * e + i] = (0.25 - (i as f32) * 0.06).clamp(-0.35, 0.35);
     }
     let mut head = vec![0f32; e * vocab];
-    for i in 0..e {
+    for i in 0..e.min(vocab) {
         head[i * e + i] = 0.5;
     }
     head[69 * e] = 0.4;

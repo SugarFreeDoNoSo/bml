@@ -3,6 +3,7 @@
 //! The default API compares representation, not mathematical values.
 //! The opt-in `tensor-simd` feature separately provides native IEEE f64 add/mul.
 //! Neither API approximates exp2/log2 or rewrites symbolic trees.
+//! `native-f32` separately provides ordered native F32/F64 projection kernels.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 use bml_domain::number::Bml;
@@ -11,6 +12,10 @@ use std::{cmp::Ordering, fmt};
 /// Opt-in native IEEE tensor kernels, separate from structural code comparison.
 #[cfg(feature = "tensor-simd")]
 pub mod tensor;
+
+/// Opt-in exact-order F32 projections; separate from symbolic and limb APIs.
+#[cfg(feature = "native-f32")]
+pub mod native_f32;
 
 /// Requested backend. Forced unavailable backends return an error before work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

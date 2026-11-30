@@ -1,6 +1,6 @@
 //! Command-line entrypoints shared by the compiler and native model artifacts.
 
-use crate::model::{Model, Operation, Session};
+use crate::model::{F32ProjectionBackend, Model, Operation, ProjectionWork, Session};
 use crate::resources::{append_to_executable, write_model, write_model_file, Artifact};
 use crate::{Error, Result};
 use bml_gguf::GgufReader;
@@ -16,6 +16,7 @@ use std::time::Instant;
 const USAGE: &str =
     "bml-model <inspect|run|export|compile|compile-fragments> --model FILE [options]\n\
 run: --prompt TEXT | --tokens ID,ID  --predict N --context N --logits\n\
+     [--head-pack-bytes N (requires explicit avx)] --projection-backend auto|scalar|avx (auto stays scalar; AVX2 not implemented)\n\
 export/compile: --output FILE (must not exist)\n\
 compile-fragments: --output NEW_DIRECTORY --target BUILD_DIRECTORY --workers 1..8 [--scope head|head-ffn-down]\n\
 compile: requires this BML source distribution and the pinned Rust toolchain;\n\
@@ -81,6 +82,65 @@ impl Arguments {
 }
 
 #[derive(Serialize)]
+struct ProjectionBackend {
+    requested: String,
+    selected: &'static str,
+    implemented: Vec<&'static str>,
+    cpu_os_avx: bool,
+    cpu_os_avx2: bool,
+    arithmetic: &'static str,
+    instruction_evidence: &'static str,
+    scope: &'static str,
+    work: ProjectionWork,
+}
+
+impl ProjectionBackend {
+    fn select(model: &mut Model<'_>, requested: &str) -> Result<Self> {
+        let backend = match requested {
+            "auto" => F32ProjectionBackend::Auto,
+            "scalar" => F32ProjectionBackend::Scalar,
+            "avx" => F32ProjectionBackend::Avx,
+            "avx2" => {
+                return Err(Error(format!(
+                    "projection backend {requested} is not implemented in this build"
+                )));
+            }
+            _ => return Err(Error(format!("unknown projection backend: {requested}"))),
+        };
+        model.set_projection_backend(backend)?;
+        // These predicates include OS support for saving the vector state.
+        // Capability is separate from the configured route and work counters.
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        let (cpu_os_avx, cpu_os_avx2) = (
+            std::is_x86_feature_detected!("avx"),
+            std::is_x86_feature_detected!("avx2"),
+        );
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        let (cpu_os_avx, cpu_os_avx2) = (false, false);
+        Ok(Self {
+            requested: requested.into(),
+            selected: match model.projection_backend() {
+                F32ProjectionBackend::Avx => "avx",
+                _ => "scalar",
+            },
+            implemented: if cfg!(any(target_arch = "x86", target_arch = "x86_64")) {
+                vec!["scalar", "avx"]
+            } else {
+                vec!["scalar"]
+            },
+            cpu_os_avx,
+            cpu_os_avx2,
+            arithmetic: "f32-inputs-f64-ordered-sum-f32-output",
+            // Names describe source implementation, not disassembly or a trace
+            // of instructions emitted by a caller's compiler flags.
+            instruction_evidence: "not-inspected",
+            scope: "F32 head/FFN; attention and non-F32 projections remain scalar",
+            work: model.projection_work(),
+        })
+    }
+}
+
+#[derive(Serialize)]
 struct RunOutput {
     prompt_tokens: Vec<u32>,
     tokens: Vec<u32>,
@@ -93,6 +153,18 @@ struct RunOutput {
     kv_bytes: usize,
     prefill_ms: f64,
     decode_ms: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    projection_backend: Option<ProjectionBackend>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    head_layout: Option<HeadLayout>,
+}
+
+#[derive(Serialize)]
+struct HeadLayout {
+    selected: &'static str,
+    budget_bytes: usize,
+    allocated_bytes: usize,
+    preparation_ms: f64,
 }
 
 /// A model-specific sequence of native token operations emitted by AOT.
@@ -100,8 +172,37 @@ pub type NativeToken = fn(&mut Session<'_>, u32) -> Result<Vec<f32>>;
 
 type TokenEvaluator<'a> = dyn FnMut(&mut Session<'_>, u32) -> Result<Vec<f32>> + 'a;
 
-fn execute(model: &Model<'_>, args: &Arguments, native: Option<NativeToken>) -> Result<RunOutput> {
-    execute_with(model, args, native, None)
+fn execute(
+    model: &mut Model<'_>,
+    args: &Arguments,
+    native: Option<NativeToken>,
+) -> Result<RunOutput> {
+    let mut projection_backend = args
+        .values
+        .get("--projection-backend")
+        .map(|requested| ProjectionBackend::select(model, requested))
+        .transpose()?;
+    let head_layout = if args.values.contains_key("--head-pack-bytes") {
+        let budget_bytes = args.number("--head-pack-bytes", 0)?;
+        let start = Instant::now();
+        let allocated_bytes = model.prepare_head(budget_bytes)?;
+        Some(HeadLayout {
+            selected: "packed-four-rows",
+            budget_bytes,
+            allocated_bytes,
+            preparation_ms: start.elapsed().as_secs_f64() * 1000.0,
+        })
+    } else {
+        model.clear_head_layout();
+        None
+    };
+    let mut output = execute_with(model, args, native, None)?;
+    if let Some(report) = &mut projection_backend {
+        report.work = model.projection_work();
+    }
+    output.projection_backend = projection_backend;
+    output.head_layout = head_layout;
+    Ok(output)
 }
 
 struct PreparedRun<'a> {
@@ -243,6 +344,8 @@ fn execute_prepared(
         kv_bytes: session.kv_bytes(),
         prefill_ms,
         decode_ms,
+        projection_backend: None,
+        head_layout: None,
     })
 }
 
@@ -274,6 +377,8 @@ pub fn main_cli() -> Result<()> {
             "--predict",
             "--context",
             "--logits",
+            "--projection-backend",
+            "--head-pack-bytes",
         ],
         "export" | "compile" => &["--model", "--output"],
         "compile-fragments" => &["--model", "--output", "--target", "--workers", "--scope"],
@@ -307,14 +412,14 @@ pub fn main_cli() -> Result<()> {
     File::open(path)?.read_exact(&mut prefix)?;
     if &prefix == b"GGUF" {
         let reader = GgufReader::open(path)?;
-        handle_model(&Model::from_gguf(&reader)?, &command, &args)
+        handle_model(Model::from_gguf(&reader)?, &command, &args)
     } else {
         let artifact = Artifact::open(path)?;
-        handle_model(&artifact.model()?, &command, &args)
+        handle_model(artifact.model()?, &command, &args)
     }
 }
 
-fn handle_model(model: &Model<'_>, command: &str, args: &Arguments) -> Result<()> {
+fn handle_model(mut model: Model<'_>, command: &str, args: &Arguments) -> Result<()> {
     if command == "inspect" {
         print_json(&serde_json::json!({
             "config": model.config(),
@@ -322,7 +427,7 @@ fn handle_model(model: &Model<'_>, command: &str, args: &Arguments) -> Result<()
             "memory": model.memory_plan(model.config().context_length)?,
         }))
     } else {
-        print_json(&execute(model, args, None)?)
+        print_json(&execute(&mut model, args, None)?)
     }
 }
 
@@ -362,7 +467,15 @@ pub fn run_embedded_with_arguments(
 ) -> Result<()> {
     let args = Arguments::parse(
         arguments.iter().cloned(),
-        &["--prompt", "--tokens", "--predict", "--context", "--logits"],
+        &[
+            "--prompt",
+            "--tokens",
+            "--predict",
+            "--context",
+            "--logits",
+            "--projection-backend",
+            "--head-pack-bytes",
+        ],
     )?;
     let artifact = Artifact::open("/proc/self/exe")?;
     if artifact.resource_sha256() != expected_resource_sha256 {
@@ -370,13 +483,13 @@ pub fn run_embedded_with_arguments(
             "embedded resource identity differs from compiled model".into(),
         ));
     }
-    let model = artifact.model()?;
+    let mut model = artifact.model()?;
     if model.plan() != expected_plan {
         return Err(Error(
             "embedded execution plan differs from compiled model".into(),
         ));
     }
-    print_json(&execute(&model, &args, Some(evaluate))?)
+    print_json(&execute(&mut model, &args, Some(evaluate))?)
 }
 
 /// Entry point of the opt-in generated coordinator, separate from monolithic ELF.

@@ -16,3 +16,9 @@ serde_json.workspace = true
 [[bin]]
 name = "bml-worker"
 path = "src/main.rs"
+
+[dev-dependencies]
+bml-gguf = { path = "../gguf" }
+libc = "0.2"
+sha2 = "0.10"
+tempfile = "3"

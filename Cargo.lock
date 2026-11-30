@@ -246,6 +246,7 @@ name = "bml-inference"
 version = "1.0.0"
 dependencies = [
  "bml-gguf",
+ "bml-kernels",
  "serde",
  "serde_json",
  "sha2",
@@ -336,9 +337,13 @@ version = "0.1.0"
 dependencies = [
  "bml-compiler",
  "bml-domain",
+ "bml-gguf",
  "bml-runtime",
+ "libc",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]

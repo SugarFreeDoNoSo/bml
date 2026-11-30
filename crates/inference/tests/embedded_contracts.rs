@@ -424,6 +424,62 @@ fn embedded_supports_explicit_tokens_and_optional_diagnostics() {
 }
 
 #[test]
+fn embedded_projection_selection_preserves_outputs_and_rejects_unimplemented_isa() {
+    let files = Files::new();
+    let (executable, mut request) = files.artifact();
+    let ordinary_args = request.arguments.clone();
+    let baseline = child(&executable, &request);
+    assert!(baseline.error.is_none());
+    let mut expected = baseline.output.unwrap();
+    expected.as_object_mut().unwrap().remove("prefill_ms");
+    expected.as_object_mut().unwrap().remove("decode_ms");
+    assert!(expected.get("projection_backend").is_none());
+    let mut choices = vec!["auto", "scalar"];
+    if bml_inference::model::F32ProjectionBackend::Avx.available() {
+        choices.push("avx");
+    }
+    for selection in choices {
+        request.arguments = ordinary_args.clone();
+        request
+            .arguments
+            .extend(arguments(&["--projection-backend", selection]));
+        let result = child(&executable, &request);
+        assert!(result.error.is_none());
+        assert_eq!(result.native_calls, baseline.native_calls);
+        let mut output = result.output.unwrap();
+        let fields = output.as_object_mut().unwrap();
+        fields.remove("prefill_ms");
+        fields.remove("decode_ms");
+        let backend = fields.remove("projection_backend").unwrap();
+        assert_eq!(backend["requested"], selection);
+        assert_eq!(
+            backend["selected"],
+            if selection == "avx" { "avx" } else { "scalar" }
+        );
+        assert!(backend["implemented"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("scalar")));
+        assert_eq!(
+            backend["work"]["avx_vector_groups"].as_u64().unwrap() > 0,
+            selection == "avx"
+        );
+        assert_eq!(backend["instruction_evidence"], "not-inspected");
+        assert_eq!(output, expected);
+        let bits = |value: &Value| -> Vec<u32> {
+            let logits: Vec<Vec<f32>> = serde_json::from_value(value["logits"].clone()).unwrap();
+            logits.into_iter().flatten().map(f32::to_bits).collect()
+        };
+        assert_eq!(bits(&output), bits(&expected));
+    }
+    request.arguments = ordinary_args;
+    request
+        .arguments
+        .extend(arguments(&["--projection-backend", "avx2"]));
+    expect_failure(&executable, &request, "backend avx2 is not implemented");
+}
+
+#[test]
 fn embedded_propagates_native_evaluation_errors() {
     let files = Files::new();
     let (executable, mut request) = files.artifact();

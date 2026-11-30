@@ -172,6 +172,222 @@ fn prompt_and_explicit_ids_are_equivalent_and_predict_zero_is_supported() {
 }
 
 #[test]
+fn native_projection_selection_reports_scalar_without_changing_f32_results() {
+    let files = Files::new();
+    let source = files.path("f32-control.gguf");
+    std::fs::write(&source, gguf_fixture::fixture_with_encoding(true)).unwrap();
+    let args = [
+        "--tokens",
+        "1,3,69",
+        "--context",
+        "8",
+        "--predict",
+        "2",
+        "--logits",
+    ];
+    let original = without_times(json(&files.run(&source, &args)));
+    assert!(original.get("projection_backend").is_none());
+    // The F32 and existing Q4 fixtures encode identical exact weights.
+    assert_eq!(
+        original,
+        without_times(json(&files.run(&files.source(), &args)))
+    );
+    let normalized = files.path("f32-control.bmlres");
+    json(
+        &files
+            .command("export", &source)
+            .arg("--output")
+            .arg(&normalized)
+            .output()
+            .unwrap(),
+    );
+    let mut choices = vec!["auto", "scalar"];
+    if bml_inference::model::F32ProjectionBackend::Avx.available() {
+        choices.push("avx");
+    }
+    for model in [&source, &normalized] {
+        for &requested in &choices {
+            let mut selected_args = args.to_vec();
+            selected_args.extend(["--projection-backend", requested]);
+            let mut selected = without_times(json(&files.run(model, &selected_args)));
+            let info = selected
+                .as_object_mut()
+                .unwrap()
+                .remove("projection_backend")
+                .unwrap();
+            assert_eq!(info["requested"], requested);
+            assert_eq!(
+                info["selected"],
+                if requested == "avx" { "avx" } else { "scalar" }
+            );
+            assert!(info["implemented"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!("scalar")));
+            assert_eq!(
+                info["work"]["avx_vector_groups"],
+                if requested == "avx" { 445 } else { 0 }
+            );
+            assert_eq!(info["work"]["scalar_tail_rows"], 0);
+            assert_eq!(info["work"]["non_f32_fallback_calls"], 0);
+            assert_eq!(info["instruction_evidence"], "not-inspected");
+            assert_eq!(info["arithmetic"], "f32-inputs-f64-ordered-sum-f32-output");
+            assert!(info["cpu_os_avx"].is_boolean());
+            assert!(info["cpu_os_avx2"].is_boolean());
+            assert_eq!(selected, original); // All logits, IDs, context and KV bytes.
+            let bits = |value: &Value| -> Vec<u32> {
+                let logits: Vec<Vec<f32>> =
+                    serde_json::from_value(value["logits"].clone()).unwrap();
+                logits.into_iter().flatten().map(f32::to_bits).collect()
+            };
+            assert_eq!(bits(&selected), bits(&original));
+        }
+    }
+}
+
+#[test]
+fn native_projection_missing_or_invalid_variants_fail_without_partial_json() {
+    let files = Files::new();
+    let source = files.source();
+    let message = rejected(&files.run(&source, &["--tokens", "1", "--projection-backend", "avx2"]));
+    assert!(
+        message.contains("backend avx2 is not implemented"),
+        "{message}"
+    );
+    if !bml_inference::model::F32ProjectionBackend::Avx.available() {
+        assert!(
+            rejected(&files.run(&source, &["--tokens", "1", "--projection-backend", "avx"]))
+                .contains("unavailable")
+        );
+    }
+    for args in [
+        vec!["--tokens", "1", "--projection-backend", "fma"],
+        vec!["--tokens", "1", "--projection-backend", "SCALAR"],
+        vec!["--tokens", "1", "--projection-backend"],
+        vec![
+            "--tokens",
+            "1",
+            "--projection-backend",
+            "auto",
+            "--projection-backend",
+            "scalar",
+        ],
+    ] {
+        rejected(&files.run(&source, &args));
+    }
+    rejected(
+        &files
+            .command("inspect", &source)
+            .args(["--projection-backend", "scalar"])
+            .output()
+            .unwrap(),
+    );
+}
+
+#[test]
+fn native_projection_cli_preserves_signed_zero_cancellation_and_cast_oracles() {
+    let files = Files::new();
+    let source = files.path("projection-oracle.gguf");
+    let a = 2.0f32.powi(54);
+    let b = 2.0f32.powi(24);
+    let half = 2.0f32.powi(-24);
+    let rows = [
+        vec![-0.0; 32],
+        vec![a, 1.0, -a],
+        vec![a, -a, 1.0],
+        vec![b, 1.0, -b],
+        vec![1.0, half],
+        vec![1.0, 3.0 * half],
+        vec![1.0, half, 2.0f32.powi(-50)],
+        vec![f32::from_bits(1)],
+        vec![-1.0, -half],
+        vec![1.0, half, 2.0f32.powi(-53)],
+    ];
+    std::fs::write(
+        &source,
+        gguf_fixture::fixture_with_encoding_and_head(true, Some(&rows)),
+    )
+    .unwrap();
+    // Zero FFNs preserve unit embeddings. Final RMS sqrt(1+3)=2 and learned
+    // norm weight2 yield exact unit input: these are independent head oracles.
+    let expected = [
+        0x80000000, 0, 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800002, 0x3f800001, 1, 0xbf800000,
+        0x3f800000,
+    ];
+    let mut selections = vec![None, Some("auto"), Some("scalar")];
+    if bml_inference::model::F32ProjectionBackend::Avx.available() {
+        selections.push(Some("avx"));
+    }
+    for selection in selections {
+        let mut args = vec![
+            "--tokens",
+            "1,3",
+            "--context",
+            "4",
+            "--predict",
+            "1",
+            "--logits",
+        ];
+        if let Some(backend) = selection {
+            args.extend(["--projection-backend", backend]);
+        }
+        let output = json(&files.run(&source, &args));
+        if selection == Some("avx") {
+            assert_eq!(
+                output["projection_backend"]["work"]["avx_vector_groups"],
+                267
+            );
+        }
+        assert_eq!(output["tokens"], serde_json::json!([5]));
+        let logits: Vec<Vec<f32>> = serde_json::from_value(output["logits"].clone()).unwrap();
+        assert_eq!(logits.len(), 2); // Prefill and one decode, not a benchmark.
+        for step in logits {
+            assert_eq!(step.len(), 260);
+            assert_eq!(
+                step[..expected.len()]
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            assert!(step[expected.len()..].iter().all(|v| v.to_bits() == 0));
+        }
+    }
+}
+
+#[test]
+fn avx_selection_reports_quantized_fallback_without_claiming_vector_work() {
+    if !bml_inference::model::F32ProjectionBackend::Avx.available() {
+        return;
+    }
+    let files = Files::new();
+    let source = files.source();
+    let args = [
+        "--tokens",
+        "1",
+        "--context",
+        "3",
+        "--predict",
+        "1",
+        "--logits",
+    ];
+    let reference = without_times(json(&files.run(&source, &args)));
+    let mut selected_args = args.to_vec();
+    selected_args.extend(["--projection-backend", "avx"]);
+    let mut selected = without_times(json(&files.run(&source, &selected_args)));
+    let report = selected
+        .as_object_mut()
+        .unwrap()
+        .remove("projection_backend")
+        .unwrap();
+    assert_eq!(report["selected"], "avx");
+    assert_eq!(report["work"]["avx_vector_groups"], 0);
+    assert_eq!(report["work"]["scalar_tail_rows"], 0);
+    assert_eq!(report["work"]["non_f32_fallback_calls"], 8);
+    assert_eq!(selected, reference);
+}
+
+#[test]
 fn malformed_and_repeated_arguments_are_errors_without_partial_output() {
     let files = Files::new();
     let source = files.source();

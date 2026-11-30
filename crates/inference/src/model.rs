@@ -8,6 +8,13 @@ use crate::{Error, Result, Tensor};
 use bml_gguf::{decode_f32, GgufDataType, GgufMetadataValue, GgufReader};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Requested native F32 projection implementation; Auto remains scalar.
+pub use bml_kernels::native_f32::Backend as F32ProjectionBackend;
+
+#[cfg(test)]
+mod projection_tests;
 
 /// Default cap on one session's numerical KV and transient payloads (512 MiB).
 /// Model storage, tokenizer, allocator overhead and caller-owned outputs are
@@ -162,6 +169,27 @@ struct Layer {
     down: usize,
 }
 
+/// Cumulative projection work performed by this model, not ISA detection.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct ProjectionWork {
+    /// Four independent rows actually evaluated by the AVX helper.
+    pub avx_vector_groups: u64,
+    /// Remaining rows evaluated by the scalar tail of that helper.
+    pub scalar_tail_rows: u64,
+    /// Head/FFN calls left scalar because weights were not stored as F32.
+    pub non_f32_fallback_calls: u64,
+}
+
+fn charge(counter: &AtomicU64, amount: usize) -> Result<()> {
+    let amount = u64::try_from(amount).map_err(|_| Error("projection work overflow".into()))?;
+    counter
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
+            old.checked_add(amount)
+        })
+        .map_err(|_| Error("projection work overflow".into()))?;
+    Ok(())
+}
+
 /// An immutable model borrowing its compressed, validated tensor resources.
 pub struct Model<'a> {
     config: Config,
@@ -173,6 +201,11 @@ pub struct Model<'a> {
     output: usize,
     plan: Vec<Operation>,
     fingerprint: std::sync::OnceLock<[u8; 32]>,
+    packed_head: Option<bml_kernels::native_f32::PackedHead>,
+    projection_backend: F32ProjectionBackend,
+    avx_vector_groups: AtomicU64,
+    scalar_tail_rows: AtomicU64,
+    non_f32_fallback_calls: AtomicU64,
 }
 
 impl<'a> Model<'a> {
@@ -326,7 +359,70 @@ impl<'a> Model<'a> {
             output,
             plan,
             fingerprint: std::sync::OnceLock::new(),
+            packed_head: None,
+            projection_backend: F32ProjectionBackend::Scalar,
+            avx_vector_groups: AtomicU64::new(0),
+            scalar_tail_rows: AtomicU64::new(0),
+            non_f32_fallback_calls: AtomicU64::new(0),
         })
+    }
+
+    /// Select native F32 head/FFN projection kernels before borrowing a session.
+    /// Auto keeps scalar; unavailable forced AVX fails without changing selection.
+    /// Quantized tensors and attention projections retain the scalar reference.
+    pub fn set_projection_backend(&mut self, requested: F32ProjectionBackend) -> Result<()> {
+        self.projection_backend = requested
+            .resolve()
+            .map_err(|error| Error(error.to_string()))?;
+        if self.projection_backend != F32ProjectionBackend::Avx {
+            self.packed_head = None;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn clear_head_layout(&mut self) {
+        self.packed_head = None;
+    }
+
+    pub(crate) fn prepare_head(&mut self, budget: usize) -> Result<usize> {
+        let tensor = &self.tensors[self.output];
+        head_eligible(self.projection_backend, tensor.dtype == GgufDataType::F32)?;
+        if let Some(head) = &self.packed_head {
+            if head.bytes() > budget {
+                return Err(Error(format!(
+                    "packed head requires {} bytes; budget is {} bytes",
+                    head.bytes(),
+                    budget
+                )));
+            }
+            return Ok(head.bytes());
+        }
+        let cols =
+            usize::try_from(tensor.dims[0]).map_err(|_| Error("head columns overflow".into()))?;
+        let rows =
+            usize::try_from(tensor.dims[1]).map_err(|_| Error("head rows overflow".into()))?;
+        let head = bml_kernels::native_f32::PackedHead::new(tensor.data, cols, rows, budget)
+            .map_err(Error)?;
+        let bytes = head.bytes();
+        self.packed_head = Some(head);
+        Ok(bytes)
+    }
+
+    /// Effective configuration for eligible F32 head/FFN projections.
+    pub fn projection_backend(&self) -> F32ProjectionBackend {
+        self.projection_backend
+    }
+
+    /// Work since model construction. Counters do not affect numerical identity.
+    /// Concurrent users share these counters; CLI owns one model per invocation.
+    /// Concurrent reads are not a transactional snapshot. AVX work includes
+    /// numerically rejected outputs; fallback calls count attempted projections.
+    pub fn projection_work(&self) -> ProjectionWork {
+        ProjectionWork {
+            avx_vector_groups: self.avx_vector_groups.load(Ordering::Relaxed),
+            scalar_tail_rows: self.scalar_tail_rows.load(Ordering::Relaxed),
+            non_f32_fallback_calls: self.non_f32_fallback_calls.load(Ordering::Relaxed),
+        }
     }
 
     /// SHA-256 identity of numerical configuration and encoded tensor resources.
@@ -549,6 +645,36 @@ impl<'a> Model<'a> {
                 "projection input shape mismatch: {}",
                 resource.name
             )));
+        }
+        if self.projection_backend == F32ProjectionBackend::Avx
+            && (tensor == self.output
+                || self
+                    .layers
+                    .iter()
+                    .any(|layer| [layer.gate, layer.up, layer.down].contains(&tensor)))
+        {
+            if resource.dtype == GgufDataType::F32 {
+                finite(input, "F32 projection input")?;
+                let mut output = zeros(resource.dims[1] as usize)?;
+                let work = if let Some(head) =
+                    self.packed_head.as_ref().filter(|_| tensor == self.output)
+                {
+                    head.run(input, &mut output).map_err(Error)?
+                } else {
+                    bml_kernels::native_f32::project(
+                        resource.data,
+                        input,
+                        &mut output,
+                        self.projection_backend,
+                    )
+                    .map_err(|error| Error(error.to_string()))?
+                };
+                charge(&self.avx_vector_groups, work.vector_groups)?;
+                charge(&self.scalar_tail_rows, work.scalar_rows)?;
+                finite(&output, "F32 projection")?;
+                return Ok(output);
+            }
+            charge(&self.non_f32_fallback_calls, 1)?;
         }
         if resource.dtype == GgufDataType::F32 {
             return project_f32_rows(
@@ -1199,4 +1325,19 @@ fn reject_variants(reader: &impl crate::ModelMetadata) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn head_eligible(selected: F32ProjectionBackend, f32_head: bool) -> Result<()> {
+    if selected != F32ProjectionBackend::Avx {
+        return Err(Error("packed head requires selected AVX backend".into()));
+    }
+    if !f32_head {
+        return Err(Error("packed head requires an F32 output tensor".into()));
+    }
+    Ok(())
+}
+#[test]
+fn head_layout_ineligible_selection_and_dtype() {
+    assert!(head_eligible(F32ProjectionBackend::Scalar, true).is_err());
+    assert!(head_eligible(F32ProjectionBackend::Avx, false).is_err());
 }

@@ -8,6 +8,7 @@ description = "Validated CPU Llama inference and autonomous model resources"
 
 [dependencies]
 bml-gguf = { path = "../gguf", version = "1.0.0", default-features = false }
+bml-kernels = { path = "../kernels", version = "1.0.0", features = ["native-f32"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
