@@ -1046,3 +1046,86 @@ mod tests {
         let _ = program.evaluate();
     }
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+    use bml_domain::{EvalContext, NodeSoA};
+
+    #[test]
+    fn evaluate_indexed_ops_executes_fadd_fmax_and_fmul_distinctly() {
+        let ctx = EvalContext::new(&[], &[3.0, 5.0, f64::NAN, 2.0]);
+
+        let mut stack = Vec::new();
+        evaluate_indexed_ops(
+            &[RpnOp::Const(0), RpnOp::Const(1), RpnOp::FAdd],
+            &mut stack,
+            &ctx,
+            0,
+        )
+        .unwrap();
+        assert_eq!(stack, vec![8.0]);
+
+        let mut stack = Vec::new();
+        evaluate_indexed_ops(
+            &[RpnOp::Const(0), RpnOp::Const(1), RpnOp::FMul],
+            &mut stack,
+            &ctx,
+            0,
+        )
+        .unwrap();
+        assert_eq!(stack, vec![15.0]);
+
+        let mut stack = Vec::new();
+        evaluate_indexed_ops(
+            &[RpnOp::Const(0), RpnOp::Const(1), RpnOp::FMax],
+            &mut stack,
+            &ctx,
+            0,
+        )
+        .unwrap();
+        assert_eq!(stack, vec![5.0]);
+
+        let mut stack = Vec::new();
+        evaluate_indexed_ops(
+            &[RpnOp::Const(2), RpnOp::Const(3), RpnOp::FMax],
+            &mut stack,
+            &ctx,
+            0,
+        )
+        .unwrap();
+        assert!(stack.len() == 1 && stack[0].is_nan());
+
+        // Exercise the public RpnProgram::evaluate_with_ctx counter-loop dispatch.
+        let mut prog = RpnProgram::new();
+        prog.ops = vec![
+            RpnOp::Const(0),
+            RpnOp::Const(1),
+            RpnOp::FMax,
+            RpnOp::Const(0),
+            RpnOp::FAdd,
+        ];
+        assert_eq!(prog.evaluate_with_ctx(&ctx), 8.0);
+    }
+
+    #[test]
+    fn linearize_outputs_offsets_constant_indices_from_start() {
+        let mut soa = NodeSoA::new();
+        let n0 = soa.push_one();
+        let n1 = soa.push_zero();
+        let program = linearize_outputs(&soa, &[n0, n1], 4, 10).unwrap();
+        let stores: Vec<(RpnOp, RpnOp)> = program
+            .ops
+            .windows(2)
+            .filter(|w| matches!(w[1], RpnOp::StoreResult { slot: 4 }))
+            .map(|w| (w[0], w[1]))
+            .collect();
+        assert_eq!(
+            stores,
+            vec![
+                (RpnOp::Const(10), RpnOp::StoreResult { slot: 4 }),
+                (RpnOp::Const(11), RpnOp::StoreResult { slot: 4 }),
+            ]
+        );
+    }
+}

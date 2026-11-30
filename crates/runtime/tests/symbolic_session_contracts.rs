@@ -203,3 +203,71 @@ fn verified_weight_shards_execute_layer_ranges_with_identical_logits() {
         b.commit(pos as u32).unwrap();
     }
 }
+
+#[test]
+fn session_guards_isolate_prepared_position_and_context_limits() {
+    let source = symbolic_fixture::fixture_layers(0.25, 3);
+    let open = || {
+        SymbolicCausalModel::open_bounded(
+            &source.0,
+            SymbolicLimits::default(),
+            BoundedProfile::default(),
+        )
+        .unwrap()
+    };
+
+    // Context 2 allows isolating each disjunct in prepare/commit/abort.
+    let mut session = SymbolicLayerSession::new(open(), 0..1, 2, 4096).unwrap();
+    assert_eq!(session.layers(), 0..1);
+    let input = session.model().compiler().get_embedding(69).unwrap();
+
+    // Not prepared at pos 0: commit(0) and abort(0) fail on !self.prepared alone.
+    assert_eq!(
+        session.commit(0).unwrap_err(),
+        "no matching symbolic row to commit"
+    );
+    assert_eq!(
+        session.abort(0).unwrap_err(),
+        "no matching symbolic row to abort"
+    );
+    // Not prepared, pos 1 < context 2, pos != 0: fails on position != self.position() alone.
+    assert_eq!(
+        session.prepare(1, &input).unwrap_err(),
+        "symbolic layer session position or pending state"
+    );
+
+    // Prepare pos 0 -> prepared == true.
+    session.prepare(0, &input).unwrap();
+    assert!(session.is_prepared());
+    // Prepared, pos 0 == self.position(), pos 0 < context 2: fails on self.prepared alone.
+    assert_eq!(
+        session.prepare(0, &input).unwrap_err(),
+        "symbolic layer session position or pending state"
+    );
+    // Prepared, pos 1 != self.position(): isolates position != self.position() in commit and abort.
+    assert_eq!(
+        session.commit(1).unwrap_err(),
+        "no matching symbolic row to commit"
+    );
+    assert_eq!(
+        session.abort(1).unwrap_err(),
+        "no matching symbolic row to abort"
+    );
+
+    // Abort pos 0 clears prepared without advancing position.
+    session.abort(0).unwrap();
+    assert!(!session.is_prepared());
+    assert_eq!(session.position(), 0);
+
+    // Context 1: after prepare(0) + commit(0), position == 1 == context and !prepared;
+    // exact error text proves SymbolicLayerSession::prepare guard (not cache) rejected it.
+    let mut single = SymbolicLayerSession::new(open(), 0..1, 1, 4096).unwrap();
+    single.prepare(0, &input).unwrap();
+    single.commit(0).unwrap();
+    assert_eq!(single.position(), 1);
+    assert!(!single.is_prepared());
+    assert_eq!(
+        single.prepare(1, &input).unwrap_err(),
+        "symbolic layer session position or pending state"
+    );
+}

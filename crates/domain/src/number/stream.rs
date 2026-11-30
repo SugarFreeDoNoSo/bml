@@ -214,3 +214,51 @@ fn check_depth(bits: impl Iterator<Item = bool>, max_depth: usize) -> Result<usi
     }
     Err(StreamError::Length)
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+
+    fn build_chain(ops: usize) -> Bml {
+        let mut t = Bml::one();
+        for _ in 0..ops {
+            t = t.op_with_limit(&Bml::one(), 512).unwrap();
+        }
+        t
+    }
+
+    #[test]
+    fn try_to_u128_multiword_stream_roundtrip_and_padding_mask_boundaries_hold() {
+        // 63 operators => 127 bits => 2 words (exact inclusive u128 boundary).
+        let exact_u128 = build_chain(63);
+        assert_eq!(exact_u128.bit_len(), 127);
+        let packed = exact_u128.try_to_u128().expect("2 words fit in u128");
+        assert_ne!(packed >> 64, 0);
+
+        // 64 operators => 129 bits => 3 words (rejects try_to_u128, roundtrips in stream).
+        let three_words = build_chain(64);
+        assert_eq!(three_words.bit_len(), 129);
+        assert_eq!(three_words.try_to_u128(), Err(StreamError::WordWidth));
+
+        let limits = StreamLimits::default();
+        let encoded =
+            Bml::encode_stream(&[exact_u128.clone(), three_words.clone()], limits).unwrap();
+        let decoded = Bml::decode_stream(&encoded, limits).unwrap();
+        assert_eq!(decoded, vec![exact_u128, three_words]);
+
+        // B(1, 1) has bit_len == 3 (bits % 8 == 3), so the trailing byte has 5 padding bits (0x1f).
+        let two = Bml::one().op_with_limit(&Bml::one(), 16).unwrap();
+        assert_eq!(two.bit_len(), 3);
+        let clean = Bml::encode_stream(std::slice::from_ref(&two), limits).unwrap();
+        assert_eq!(Bml::decode_stream(&clean, limits).unwrap(), vec![two]);
+        for bad_bit in [0x01u8, 0x02u8, 0x10u8] {
+            let mut corrupted = clean.clone();
+            *corrupted.last_mut().unwrap() |= bad_bit;
+            assert_eq!(
+                Bml::decode_stream(&corrupted, limits),
+                Err(StreamError::Padding),
+                "padding bit {bad_bit:#x} must be rejected"
+            );
+        }
+    }
+}

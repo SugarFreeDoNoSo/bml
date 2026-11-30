@@ -325,3 +325,59 @@ mod tests {
         assert_eq!(total, 100, "todos los fragmentos deben ser consumidos");
     }
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+    use bml_compiler::RpnOp;
+
+    #[test]
+    fn pending_work_enforces_capacity_and_fifo_ownership() {
+        assert!(PendingWork::<u32>::new(0).is_none());
+        let q = PendingWork::new(2).unwrap();
+        assert!(q.is_empty());
+        assert_eq!(q.len(), 0);
+        assert_eq!(q.pop(), None);
+
+        assert_eq!(q.push(10), Ok(()));
+        assert!(!q.is_empty());
+        assert_eq!(q.len(), 1);
+        assert_eq!(q.push(20), Ok(()));
+        assert_eq!(q.len(), 2);
+        assert_eq!(q.push(30), Err(30));
+
+        assert_eq!(q.pop(), Some(10));
+        assert_eq!(q.len(), 1);
+        assert_eq!(q.pop(), Some(20));
+        assert_eq!(q.pop(), None);
+        assert!(q.is_empty());
+        assert_eq!(q.len(), 0);
+    }
+
+    #[test]
+    fn work_queue_pop_steal_and_set_preserve_exact_fragment_ops() {
+        let local = WorkQueue::default();
+        local.push(Fragment {
+            ops: vec![RpnOp::Var(7), RpnOp::Const(3)],
+        });
+        let popped = local.pop().unwrap();
+        assert_eq!(popped.ops, vec![RpnOp::Var(7), RpnOp::Const(3)]);
+        assert!(local.pop().is_none());
+
+        let donor = WorkQueue::new();
+        donor.push(Fragment {
+            ops: vec![RpnOp::Var(9)],
+        });
+        let stolen = local.steal_from(donor.stealer()).unwrap();
+        assert_eq!(stolen.ops, vec![RpnOp::Var(9)]);
+        assert!(local.steal_from(donor.stealer()).is_none());
+
+        let set = WorkQueueSet::new(3);
+        assert_eq!(set.len(), 3);
+        set.get(1).push(Fragment {
+            ops: vec![RpnOp::Const(42)],
+        });
+        assert_eq!(set.pop(1).unwrap().ops, vec![RpnOp::Const(42)]);
+        assert!(set.pop(1).is_none());
+    }
+}

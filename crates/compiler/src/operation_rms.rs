@@ -250,3 +250,68 @@ pub fn compile_rmsnorm_fragment(
     .expect("unsupported default RMS layout; use compile_rmsnorm_fragment_checked")
     .into_operation()
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+
+    #[test]
+    fn checked_rms_constants_exposes_owned_configuration_pool() {
+        let checked = compile_rmsnorm_fragment_checked(
+            "rms",
+            0,
+            1,
+            100,
+            4,
+            1e-5,
+            RmsBounds {
+                input: 16.0,
+                weight: 16.0,
+            },
+        )
+        .unwrap();
+        let pool = checked.operation().const_pool.as_deref().unwrap();
+        assert!(checked.constants().len() > 2);
+        assert_eq!(checked.constants(), pool);
+        assert!(checked.constants().iter().any(|&v| v != 0.0 && v != 1.0));
+    }
+
+    #[test]
+    fn default_compile_rmsnorm_fragment_scales_weight_bound_by_sqrt_ceil_plus_one() {
+        let empty = compile_rmsnorm_fragment("rms_empty", 0, 1, 2000, 0);
+        assert!(empty.fragment.ops.is_empty());
+        assert_eq!(empty.const_pool.as_deref(), Some(&[][..]));
+
+        // n_elems = 1024 => sqrt(1024).ceil() + 1.0 = 33.0 => weight = 479.0 / 33.0 < 16.0.
+        let default_op = compile_rmsnorm_fragment("rms", 0, 1, 2000, 1024);
+        let expected = compile_rmsnorm_fragment_checked(
+            "rms",
+            0,
+            1,
+            2000,
+            1024,
+            1e-5,
+            RmsBounds {
+                input: 16.0,
+                weight: 479.0 / 33.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(default_op.const_pool.as_deref(), Some(expected.constants()));
+
+        // Any smaller k (such as 32 from `+ -> *` or 31 from `+ -> -`) exceeds the bounded RMS limit.
+        assert!(compile_rmsnorm_fragment_checked(
+            "rms",
+            0,
+            1,
+            2000,
+            1024,
+            1e-5,
+            RmsBounds {
+                input: 16.0,
+                weight: 479.0 / 32.0,
+            },
+        )
+        .is_err());
+    }
+}

@@ -513,3 +513,50 @@ mod tests {
         assert!((val - 8.0).abs() < 1e-9, "pow(2,3) = {val}, expected 8");
     }
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+    use crate::ast::{evaluate, EvalContext, Node};
+
+    #[test]
+    fn constant_neg_neg_real_scale_signed_and_mul_signed_return_evaluated_nodes() {
+        let mut t = BMLTransformer::default();
+        let _pad0 = t.one();
+        let _pad1 = t.one();
+        let c = t.constant(3.25);
+        assert!(c > 1);
+        let x = t.var(0);
+        let y = t.var(1);
+        assert!(x > 1 && y > 1);
+        let neg_x = t.neg(x);
+        let neg_real_x = t.neg_real(x);
+        let scaled = t.scale_signed(x, y);
+        let prod = t.mul_signed(x, y);
+        assert!(neg_x > 1 && neg_real_x > 1 && scaled > 1 && prod > 1);
+        assert!(t.soa().len() > prod as usize);
+
+        let soa = t.into_soa();
+        let nodes: Vec<Node> = (0..soa.len() as NodeId).map(|i| soa.get(i)).collect();
+        let ctx = EvalContext::new(&[-2.5, 3.0], &soa.const_pool);
+        assert!((evaluate(&nodes, c, &ctx) - 3.25).abs() < 1e-12);
+        assert!((evaluate(&nodes, neg_x, &ctx) - 2.5).abs() < 1e-12);
+        assert!((evaluate(&nodes, neg_real_x, &ctx) - 2.5).abs() < 1e-12);
+        assert!((evaluate(&nodes, scaled, &ctx) - (-7.5)).abs() < 1e-9);
+        assert!((evaluate(&nodes, prod, &ctx) - (-7.5)).abs() < 1e-9);
+
+        let zero_ctx = EvalContext::new(&[0.0, -2.5], &soa.const_pool);
+        assert!(evaluate(&nodes, prod, &zero_ctx).abs() < 1e-9);
+
+        let mut ext = BMLTransformer::with_capacity(8);
+        let _e0 = ext.one();
+        let _e1 = ext.one();
+        let ec = ext.external_constant(1);
+        assert!(ec > 1);
+        assert_eq!(ext.soa().len(), 3);
+        let esoa = ext.into_soa();
+        let enodes: Vec<Node> = (0..esoa.len() as NodeId).map(|i| esoa.get(i)).collect();
+        let ectx = EvalContext::new(&[], &[10.0, 42.5]);
+        assert!((evaluate(&enodes, ec, &ectx) - 42.5).abs() < 1e-12);
+    }
+}

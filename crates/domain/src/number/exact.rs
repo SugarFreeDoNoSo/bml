@@ -622,7 +622,7 @@ impl ExactRational {
             if exponent > 1023 {
                 return Err(RationalFloatError::Overflow);
             }
-            ((exponent + 1023) as u64) << 52 | (significand - (1u64 << 52))
+            (((exponent + 1023) as u64) << 52) + (significand - (1u64 << 52))
         } else {
             if significand == 0 {
                 return Err(RationalFloatError::Underflow);
@@ -671,4 +671,30 @@ fn rounded_quotient(value: &[u64], divisor: &[u64]) -> Result<u64, RationalFloat
         quotient = quotient.checked_add(1).ok_or(RationalFloatError::Limit)?;
     }
     Ok(quotient)
+}
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+
+    #[test]
+    fn shift_left_cross_word_multiply_empty_short_circuit_and_f64_packing_hold() {
+        // Shift two full words left by 65 bits: exercises offset + 1 carry and (64 - shift % 64).
+        let shifted = shift_left(&[u64::MAX, u64::MAX], 65, 256).unwrap();
+        assert_eq!(shifted, vec![0, u64::MAX << 1, u64::MAX, 1]);
+
+        // Empty-operand short-circuit in multiply must succeed even when the non-empty
+        // operand's bit length exceeds `max`.
+        assert_eq!(multiply(&[0b1111], &[], 1).unwrap(), Vec::<u64>::new());
+        assert_eq!(multiply(&[], &[0b1111], 1).unwrap(), Vec::<u64>::new());
+
+        // Normal f64 rounding exercises non-zero exponent + non-zero mantissa packing.
+        let r = ExactRational::from_decimal_str("1.5", ExactInputLimits::default()).unwrap();
+        assert_eq!(r.to_f64_rounded(ExactInputLimits::default()).unwrap(), 1.5);
+        let r2 = ExactRational::from_decimal_str("-12.375", ExactInputLimits::default()).unwrap();
+        assert_eq!(
+            r2.to_f64_rounded(ExactInputLimits::default()).unwrap(),
+            -12.375
+        );
+    }
 }

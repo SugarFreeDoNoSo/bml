@@ -72,6 +72,13 @@ fn value(v: &V) -> G {
     }
 }
 
+fn validate_weight_count(total: usize, cap: usize) -> Result<(), String> {
+    if total > cap || total > u32::MAX as usize {
+        return Err("prepared weight materialization limit".into());
+    }
+    Ok(())
+}
+
 pub(super) fn load(
     reader: &mut WeightReader,
     cap: usize,
@@ -92,9 +99,7 @@ pub(super) fn load(
             sum.checked_add(usize::try_from(t.element_count).ok()?)
         })
         .ok_or("prepared weight count overflow")?;
-    if total > cap || total > u32::MAX as usize {
-        return Err("prepared weight materialization limit".into());
-    }
+    validate_weight_count(total, cap)?;
     let infos = reader.tensors().to_vec();
     let mut payloads = Vec::new();
     for info in &infos {
@@ -201,5 +206,22 @@ mod tests {
         let error = checked_f32(decimal.term(), "w[7]").unwrap_err();
         assert!(error.contains("w[7]"));
         assert!(error.contains("differs from exact BML target"));
+    }
+
+    #[test]
+    fn weight_count_validation_enforces_exact_cap_and_u32_limits() {
+        validate_weight_count(5, 10).unwrap();
+        validate_weight_count(10, 10).unwrap();
+        assert_eq!(
+            validate_weight_count(11, 10).unwrap_err(),
+            "prepared weight materialization limit"
+        );
+        validate_weight_count(u32::MAX as usize, usize::MAX).unwrap();
+        if let Some(over_u32) = (u32::MAX as usize).checked_add(1) {
+            assert_eq!(
+                validate_weight_count(over_u32, usize::MAX).unwrap_err(),
+                "prepared weight materialization limit"
+            );
+        }
     }
 }

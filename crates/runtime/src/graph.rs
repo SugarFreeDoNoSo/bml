@@ -512,3 +512,97 @@ impl StackBudget {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+    use bml_compiler::{BmlGraph, Fragment};
+
+    #[test]
+    fn validated_graph_enforces_exact_value_and_fragment_count_limits() {
+        let limits = GraphLimits {
+            max_ops: 1,
+            max_steps: 16,
+            max_values: 4,
+        };
+
+        // values == max_values (4) with 1 empty fragment passes line 118 and reaches height != 1 -> Stack,
+        // whereas `values >= max_values` would return Limit.
+        let at_value_cap = BmlGraph {
+            fragments: vec![Fragment { ops: vec![] }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        assert_eq!(
+            ValidatedGraph::new(at_value_cap, 4, 0, 0, limits).err(),
+            Some(GraphError::Stack)
+        );
+
+        // values == max_values + 1 (5) with 1 empty fragment triggers Limit even though fragments.len() <= max_ops.
+        let over_value_cap = BmlGraph {
+            fragments: vec![Fragment { ops: vec![] }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        assert_eq!(
+            ValidatedGraph::new(over_value_cap, 5, 0, 0, limits).err(),
+            Some(GraphError::Limit)
+        );
+
+        // 2 empty fragments (stored == 0 <= max_ops, values == 0 <= max_values) isolates
+        // `graph.fragments.len() > limits.max_ops` from both `values > max_values` and `stored > max_ops`.
+        let too_many_empty_fragments = BmlGraph {
+            fragments: vec![Fragment { ops: vec![] }, Fragment { ops: vec![] }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        assert_eq!(
+            ValidatedGraph::new(too_many_empty_fragments, 0, 0, 0, limits).err(),
+            Some(GraphError::Limit)
+        );
+
+        // 1 fragment with 1 op and values == 3 (leaving stack room 1) succeeds at exact max_ops == 1.
+        let exact_ops = BmlGraph {
+            fragments: vec![Fragment {
+                ops: vec![RpnOp::One],
+            }],
+            const_pool: vec![],
+            threshold: 0,
+        };
+        assert!(ValidatedGraph::new(exact_ops, 3, 0, 0, limits).is_ok());
+    }
+
+    #[test]
+    fn execute_checked_ops_enforces_strict_upper_bound_on_var_indexed() {
+        let mut buffer = ResultBuffer::new(1, 2);
+        buffer.write(0, 0, 11.0);
+        buffer.write(0, 1, 22.0);
+        assert_eq!(buffer.len(), 2);
+
+        // Valid index 1 == buffer.len() - 1 succeeds and reads 22.0.
+        let mut stack = Vec::new();
+        execute_checked_ops(
+            &[RpnOp::Zero, RpnOp::VarIndexed { base: 1 }],
+            &[],
+            &[],
+            &mut stack,
+            &mut buffer,
+        )
+        .unwrap();
+        assert_eq!(stack, vec![22.0]);
+
+        // Index 2 == buffer.len() must be rejected as GraphError::Reference (kills `< -> <=`).
+        let mut stack = Vec::new();
+        assert_eq!(
+            execute_checked_ops(
+                &[RpnOp::Zero, RpnOp::VarIndexed { base: 2 }],
+                &[],
+                &[],
+                &mut stack,
+                &mut buffer,
+            )
+            .unwrap_err(),
+            GraphError::Reference
+        );
+    }
+}

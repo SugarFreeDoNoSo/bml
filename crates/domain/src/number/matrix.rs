@@ -586,3 +586,56 @@ macro_rules! owned_matrix_operator {
 }
 owned_matrix_operator!(Add, add);
 owned_matrix_operator!(Mul, mul);
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+
+    #[test]
+    fn matrix_get_replace_and_validate_enforce_independent_exact_boundaries() {
+        let one = Bml::one();
+        let two = one.op_with_limit(&one, 16).unwrap(); // 3 bits
+        let four = two.op_with_limit(&one, 16).unwrap(); // 5 bits
+
+        let mut limits = MatrixLimits::default();
+        limits.scalar.max_bits = 3;
+        limits.max_total_bits = 4;
+
+        let mut m = BmlMatrix::new(1, 2, vec![one.clone(), one.clone()], limits).unwrap();
+        assert_eq!(m.get(0, 1).unwrap(), &one);
+        assert_eq!(m.get(1, 0), Err(MatrixError::Index { row: 1, column: 0 }));
+        assert_eq!(m.get(0, 2), Err(MatrixError::Index { row: 0, column: 2 }));
+
+        // Exact inclusive boundary: value.bit_len() == 3 == scalar.max_bits and total == 4 == max_total_bits.
+        assert_eq!(m.replace(0, 0, two.clone()).unwrap(), one);
+        // Second replacement keeps value.bit_len() == 3 <= scalar.max_bits but total == 6 > 4.
+        assert_eq!(m.replace(0, 1, two.clone()), Err(MatrixError::Limit));
+
+        // Isolate value.bit_len() > scalar.max_bits with generous max_total_bits.
+        let mut scalar_tight = MatrixLimits::default();
+        scalar_tight.scalar.max_bits = 3;
+        scalar_tight.max_total_bits = 32;
+        let mut m2 = BmlMatrix::new(1, 2, vec![one.clone(), one.clone()], scalar_tight).unwrap();
+        assert_eq!(m2.replace(0, 0, four), Err(MatrixError::Limit));
+
+        // validate() with explicit tighter operation limits checks total_bits and per-element max_bits independently.
+        let mut loose = MatrixLimits::default();
+        loose.scalar.max_bits = 16;
+        loose.max_total_bits = 32;
+        let m3 = BmlMatrix::new(1, 2, vec![two, one], loose).unwrap(); // total_bits = 4, max elem = 3
+        let mut exact_op = loose;
+        exact_op.scalar.max_bits = 3;
+        exact_op.max_total_bits = 4;
+        assert!(m3.validate(exact_op).is_ok());
+
+        let mut over_total = loose;
+        over_total.scalar.max_bits = 16;
+        over_total.max_total_bits = 3;
+        assert_eq!(m3.validate(over_total), Err(MatrixError::Limit));
+
+        let mut over_scalar = loose;
+        over_scalar.scalar.max_bits = 2;
+        over_scalar.max_total_bits = 32;
+        assert_eq!(m3.validate(over_scalar), Err(MatrixError::Limit));
+    }
+}

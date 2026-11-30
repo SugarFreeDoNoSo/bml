@@ -338,3 +338,74 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod wave8_tests {
+    use super::*;
+    use bml_compiler::distributed::SubFragment;
+    use bml_compiler::rpn::RpnOp;
+
+    fn sub_with_ops(sub_id: u32, depends_on: Vec<u32>, ops: Vec<RpnOp>) -> SubFragment {
+        SubFragment {
+            fragment_id: 0,
+            sub_id,
+            layer_start: 0,
+            layer_end: 1,
+            ops,
+            weight_refs: vec![],
+            depends_on,
+        }
+    }
+
+    #[test]
+    fn compute_waves_sorts_non_contiguous_ids_and_parallel_execute_produces_exact_slots() {
+        let empty = WaveScheduler::new(vec![]);
+        assert!(empty.compute_waves().is_empty());
+        assert_eq!(empty.num_waves(), 0);
+        assert_eq!(empty.max_parallelism(), 0);
+
+        let sub10 = sub_with_ops(
+            10,
+            vec![],
+            vec![
+                RpnOp::Var(0),
+                RpnOp::Const(0),
+                RpnOp::StoreResult { slot: 0 },
+            ],
+        );
+        let sub20 = sub_with_ops(
+            20,
+            vec![],
+            vec![
+                RpnOp::Var(1),
+                RpnOp::Const(0),
+                RpnOp::StoreResult { slot: 1 },
+            ],
+        );
+        let sub30 = sub_with_ops(
+            30,
+            vec![10, 20],
+            vec![
+                RpnOp::Const(0),
+                RpnOp::VarIndexed { base: 0 },
+                RpnOp::Const(0),
+                RpnOp::VarIndexed { base: 1 },
+                RpnOp::FAdd,
+                RpnOp::Const(0),
+                RpnOp::StoreResult { slot: 2 },
+            ],
+        );
+        // Supply sub-fragments out of order to verify deterministic wave ordering.
+        let sched = WaveScheduler::new(vec![sub30, sub20, sub10]);
+        assert_eq!(sched.compute_waves(), vec![vec![10, 20], vec![30]]);
+        assert_eq!(sched.num_waves(), 2);
+        assert_eq!(sched.max_parallelism(), 2);
+
+        let ctx = EvalContext::new(&[2.0, 4.0], &[0.0]);
+        for cores in [1, 2] {
+            let mut buf = ResultBuffer::new(3, 1);
+            sched.execute(cores, &ctx, &mut buf);
+            assert_eq!(buf.data(), &[2.0, 4.0, 6.0], "cores={cores}");
+        }
+    }
+}
