@@ -1,0 +1,712 @@
+{
+  "schema_version": 1,
+  "scope": "openspec-bml-1-0-release-6.2.45-historical-timeout-correspondence-and-replays",
+  "disclaimer": "Verifies all 26 historical Timeout outcomes from campaign #45479617529 (4 structurally eliminated + 22 surviving sites replayed under full workspace tests). Does NOT replace or authorize the full 64-shard mutation campaign required by 6.2.",
+  "measured_at_utc": "2026-11-30T17:11:28.198884+00:00",
+  "head_revision": "40c05b384e008bc0c47671487f6f2d7fd25e1836",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.1\nLLVM version: 22.1.8",
+  "cargo_mutants_version": "27.1.0",
+  "manifest_check": {
+    "historical_run_id": 45479617529,
+    "historical_snapshot": "10d2b2f46142a3a8cad5f38eddbbe3f373dcb93f",
+    "total_historical_timeouts": 26,
+    "structurally_eliminated_count": 4,
+    "replayed_entry_count": 22,
+    "unique_replay_coordinates": 21,
+    "anchors_verified": true
+  },
+  "command_argv": [
+    "cargo",
+    "mutants",
+    "--workspace",
+    "--cargo-arg=--locked",
+    "--test-workspace",
+    "true",
+    "--jobs",
+    "2",
+    "--timeout",
+    "360",
+    "--build-timeout",
+    "600",
+    "--output",
+    "target/quality/timeout-replays-mutants-out",
+    "--file",
+    "crates/api/src/main.rs",
+    "--file",
+    "crates/inference/src/bin/bml-layer-worker.rs",
+    "--file",
+    "crates/inference/src/model.rs",
+    "--file",
+    "crates/inference/src/remote.rs",
+    "--file",
+    "crates/runtime/src/net.rs",
+    "--file",
+    "crates/worker/src/main.rs",
+    "--re",
+    "^(?:crates/api/src/main\\.rs:516:23: replace == with != in generate_remote|crates/api/src/main\\.rs:502:5: replace generate_remote \\-> bml_inference::Result<String> with Ok\\(String::new\\(\\)\\)|crates/api/src/main\\.rs:502:5: replace generate_remote \\-> bml_inference::Result<String> with Ok\\(\"xyzzy\"\\.into\\(\\)\\)|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:49:9: replace \\|\\| with \\&\\& in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:45:9: replace \\|\\| with \\&\\& in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:44:21: replace == with != in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:55:35: replace \\|\\| with \\&\\& in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:55:21: replace >= with < in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:55:49: replace > with == in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:55:49: replace > with < in run|crates/inference/src/bin/bml\\-layer\\-worker\\.rs:55:49: replace > with >= in run|crates/inference/src/model\\.rs:630:53: replace > with == in Model<'a>::layer_session|crates/inference/src/model\\.rs:630:53: replace > with < in Model<'a>::layer_session|crates/inference/src/model\\.rs:630:53: replace > with >= in Model<'a>::layer_session|crates/inference/src/remote\\.rs:288:60: replace > with == in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:288:60: replace > with < in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:288:60: replace > with >= in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:295:36: replace != with == in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:296:38: replace > with == in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:296:38: replace > with < in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:296:38: replace > with >= in RemotePipeline<'a>::connect|crates/inference/src/remote\\.rs:297:33: replace != with == in RemotePipeline<'a>::connect|crates/runtime/src/net\\.rs:97:5: replace send_msg \\-> io::Result<\\(\\)> with Ok\\(\\(\\)\\)|crates/worker/src/main\\.rs:220:21: delete match arm \"\\-\\-layer\\-start\" in main|crates/worker/src/main\\.rs:238:21: delete match arm \"\\-\\-symbolic\\-max\\-steps\" in main|crates/worker/src/main\\.rs:293:17: replace \\|\\| with \\&\\& in main|crates/worker/src/main\\.rs:294:17: replace \\|\\| with \\&\\& in main|crates/worker/src/main\\.rs:485:13: delete match arm MsgType::HealthCheck in handle_connection|crates/worker/src/main\\.rs:536:13: delete match arm MsgType::EnqueueFragment in handle_connection|crates/worker/src/main\\.rs:556:13: delete match arm MsgType::StealWork in handle_connection)$",
+    "--exclude-re",
+    "delete field "
+  ],
+  "command_exit_code": 0,
+  "outcomes_sha256": "a2121917db03e96fc2d0350474de34051df2602913b885d9637ab6264b979408",
+  "baseline_summary": "Success",
+  "counts": {
+    "CaughtMutant": 31
+  },
+  "replayed_mutant_count": 31,
+  "max_build_seconds": 98.773,
+  "max_test_seconds": 82.973,
+  "all_26_historical_timeouts_resolved": true,
+  "correspondence": [
+    {
+      "id": "T01",
+      "shard": 3,
+      "job_id": 138749742075,
+      "historical_file": "crates/api/src/main.rs",
+      "historical_line": 520,
+      "historical_col": 23,
+      "telemetry_log": "crates__api__src__main.rs_line_520_col_23.log",
+      "root_cause": "api_remote_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/api/src/main.rs",
+      "head_line": 516,
+      "head_col": 23,
+      "head_anchor": "if req.max_tokens == 0 {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/api/src/main.rs:516:23: replace == with != in generate_remote",
+          "summary": "CaughtMutant",
+          "build_seconds": 1.31,
+          "test_seconds": 67.462
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "shard": 61,
+      "job_id": 138749758446,
+      "historical_file": "crates/api/src/main.rs",
+      "historical_line": 506,
+      "historical_col": 5,
+      "telemetry_log": "crates__api__src__main.rs_line_506_col_5.log",
+      "root_cause": "api_remote_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/api/src/main.rs",
+      "head_line": 502,
+      "head_col": 5,
+      "head_anchor": "use bml_inference::{",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/api/src/main.rs:502:5: replace generate_remote -> bml_inference::Result<String> with Ok(String::new())",
+          "summary": "CaughtMutant",
+          "build_seconds": 26.287,
+          "test_seconds": 67.383
+        },
+        {
+          "name": "crates/api/src/main.rs:502:5: replace generate_remote -> bml_inference::Result<String> with Ok(\"xyzzy\".into())",
+          "summary": "CaughtMutant",
+          "build_seconds": 1.305,
+          "test_seconds": 66.112
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "shard": 11,
+      "job_id": 138749742089,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 49,
+      "historical_col": 9,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_49_col_9.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 49,
+      "head_col": 9,
+      "head_anchor": "|| limits.timeout.is_zero()",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:49:9: replace || with && in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 45.702,
+          "test_seconds": 75.916
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "shard": 15,
+      "job_id": 138749742284,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 45,
+      "historical_col": 9,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_45_col_9.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 45,
+      "head_col": 9,
+      "head_anchor": "|| limits.context == 0",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:45:9: replace || with && in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 98.773,
+          "test_seconds": 49.047
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "shard": 16,
+      "job_id": 138749742329,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 44,
+      "historical_col": 21,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_44_col_21.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 44,
+      "head_col": 21,
+      "head_anchor": "if max_sessions == 0",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:44:21: replace == with != in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.403,
+          "test_seconds": 49.546
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "shard": 23,
+      "job_id": 138749746127,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 55,
+      "historical_col": 35,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_55_col_35.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 55,
+      "head_col": 35,
+      "head_anchor": "if layers.start >= layers.end || layers.end > model.config().block_count {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:35: replace || with && in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.352,
+          "test_seconds": 49.746
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "shard": 24,
+      "job_id": 138749746036,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 55,
+      "historical_col": 21,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_55_col_21.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 55,
+      "head_col": 21,
+      "head_anchor": "if layers.start >= layers.end || layers.end > model.config().block_count {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:21: replace >= with < in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.353,
+          "test_seconds": 48.744
+        }
+      ]
+    },
+    {
+      "id": "T08",
+      "shard": 25,
+      "job_id": 138749746010,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 55,
+      "historical_col": 49,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_55_col_49.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 55,
+      "head_col": 49,
+      "head_anchor": "if layers.start >= layers.end || layers.end > model.config().block_count {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with == in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.556,
+          "test_seconds": 49.194
+        },
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with < in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.352,
+          "test_seconds": 49.197
+        },
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with >= in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.755,
+          "test_seconds": 50.294
+        }
+      ]
+    },
+    {
+      "id": "T09",
+      "shard": 26,
+      "job_id": 138749746248,
+      "historical_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "historical_line": 55,
+      "historical_col": 49,
+      "telemetry_log": "crates__inference__src__bin__bml-layer-worker.rs_line_55_col_49.log",
+      "root_cause": "layer_worker_subprocess_timeout",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/bin/bml-layer-worker.rs",
+      "head_line": 55,
+      "head_col": 49,
+      "head_anchor": "if layers.start >= layers.end || layers.end > model.config().block_count {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with == in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.556,
+          "test_seconds": 49.194
+        },
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with < in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.352,
+          "test_seconds": 49.197
+        },
+        {
+          "name": "crates/inference/src/bin/bml-layer-worker.rs:55:49: replace > with >= in run",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.755,
+          "test_seconds": 50.294
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "shard": 4,
+      "job_id": 138749742198,
+      "historical_file": "crates/inference/src/model.rs",
+      "historical_line": 513,
+      "historical_col": 53,
+      "telemetry_log": "crates__inference__src__model.rs_line_513_col_53.log",
+      "root_cause": "model_contracts_accept_within",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/model.rs",
+      "head_line": 630,
+      "head_col": 53,
+      "head_anchor": "if layers.start >= layers.end || layers.end > self.config.block_count {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/model.rs:630:53: replace > with == in Model<'a>::layer_session",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.248,
+          "test_seconds": 52.681
+        },
+        {
+          "name": "crates/inference/src/model.rs:630:53: replace > with < in Model<'a>::layer_session",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.037,
+          "test_seconds": 58.567
+        },
+        {
+          "name": "crates/inference/src/model.rs:630:53: replace > with >= in Model<'a>::layer_session",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.076,
+          "test_seconds": 51.377
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "shard": 41,
+      "job_id": 138749752011,
+      "historical_file": "crates/inference/src/remote.rs",
+      "historical_line": 288,
+      "historical_col": 60,
+      "telemetry_log": "crates__inference__src__remote.rs_line_288_col_60.log",
+      "root_cause": "model_contracts_accept_within",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/remote.rs",
+      "head_line": 288,
+      "head_col": 60,
+      "head_anchor": "if addresses.is_empty() || context == 0 || context > model.config().context_length {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/remote.rs:288:60: replace > with == in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 25.614,
+          "test_seconds": 54.654
+        },
+        {
+          "name": "crates/inference/src/remote.rs:288:60: replace > with < in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.693,
+          "test_seconds": 57.443
+        },
+        {
+          "name": "crates/inference/src/remote.rs:288:60: replace > with >= in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 26.304,
+          "test_seconds": 51.412
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "shard": 45,
+      "job_id": 138749752190,
+      "historical_file": "crates/inference/src/remote.rs",
+      "historical_line": 295,
+      "historical_col": 36,
+      "telemetry_log": "crates__inference__src__remote.rs_line_295_col_36.log",
+      "root_cause": "model_contracts_accept_within",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/remote.rs",
+      "head_line": 295,
+      "head_col": 36,
+      "head_anchor": "if client.layers.start != next",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/remote.rs:295:36: replace != with == in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.755,
+          "test_seconds": 57.345
+        }
+      ]
+    },
+    {
+      "id": "T13",
+      "shard": 47,
+      "job_id": 138749753234,
+      "historical_file": "crates/inference/src/remote.rs",
+      "historical_line": 296,
+      "historical_col": 38,
+      "telemetry_log": "crates__inference__src__remote.rs_line_296_col_38.log",
+      "root_cause": "model_contracts_accept_within",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/remote.rs",
+      "head_line": 296,
+      "head_col": 38,
+      "head_anchor": "|| client.layers.end > model.config().block_count",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/remote.rs:296:38: replace > with == in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 27.56,
+          "test_seconds": 46.984
+        },
+        {
+          "name": "crates/inference/src/remote.rs:296:38: replace > with < in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 29.42,
+          "test_seconds": 55.713
+        },
+        {
+          "name": "crates/inference/src/remote.rs:296:38: replace > with >= in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 33.011,
+          "test_seconds": 44.308
+        }
+      ]
+    },
+    {
+      "id": "T14",
+      "shard": 49,
+      "job_id": 138749755396,
+      "historical_file": "crates/inference/src/remote.rs",
+      "historical_line": 297,
+      "historical_col": 33,
+      "telemetry_log": "crates__inference__src__remote.rs_line_297_col_33.log",
+      "root_cause": "model_contracts_accept_within",
+      "disposition": "replay",
+      "head_file": "crates/inference/src/remote.rs",
+      "head_line": 297,
+      "head_col": 33,
+      "head_anchor": "|| client.width != model.config().embedding_length",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/inference/src/remote.rs:297:33: replace != with == in RemotePipeline<'a>::connect",
+          "summary": "CaughtMutant",
+          "build_seconds": 26.852,
+          "test_seconds": 55.559
+        }
+      ]
+    },
+    {
+      "id": "T15",
+      "shard": 51,
+      "job_id": 138749755506,
+      "historical_file": "crates/runtime/src/net.rs",
+      "historical_line": 97,
+      "historical_col": 5,
+      "telemetry_log": "crates__runtime__src__net.rs_line_97_col_5.log",
+      "root_cause": "runtime_net_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/runtime/src/net.rs",
+      "head_line": 97,
+      "head_col": 5,
+      "head_anchor": "u32::try_from(msg.payload.len())",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/runtime/src/net.rs:97:5: replace send_msg -> io::Result<()> with Ok(())",
+          "summary": "CaughtMutant",
+          "build_seconds": 39.309,
+          "test_seconds": 51.134
+        }
+      ]
+    },
+    {
+      "id": "T16",
+      "shard": 38,
+      "job_id": 138749751874,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 167,
+      "historical_col": 19,
+      "telemetry_log": "crates__worker__src__main.rs_line_167_col_19.log",
+      "root_cause": "worker_monotonic_cli_parser",
+      "disposition": "structurally_eliminated",
+      "elimination_reason": "Manual `i += 1` inside `while i < args.len()` replaced by monotonic `while let Some(arg) = args.next()` in cce9347.",
+      "head_status": "structurally_eliminated",
+      "replayed_mutants": []
+    },
+    {
+      "id": "T17",
+      "shard": 41,
+      "job_id": 138749752011,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 180,
+      "historical_col": 19,
+      "telemetry_log": "crates__worker__src__main.rs_line_180_col_19.log",
+      "root_cause": "worker_monotonic_cli_parser",
+      "disposition": "structurally_eliminated",
+      "elimination_reason": "Manual `i += 1` inside `while i < args.len()` replaced by monotonic `while let Some(arg) = args.next()` in cce9347.",
+      "head_status": "structurally_eliminated",
+      "replayed_mutants": []
+    },
+    {
+      "id": "T18",
+      "shard": 44,
+      "job_id": 138749752800,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 199,
+      "historical_col": 19,
+      "telemetry_log": "crates__worker__src__main.rs_line_199_col_19.log",
+      "root_cause": "worker_monotonic_cli_parser",
+      "disposition": "structurally_eliminated",
+      "elimination_reason": "Manual `i += 1` inside `while i < args.len()` replaced by monotonic `while let Some(arg) = args.next()` in cce9347.",
+      "head_status": "structurally_eliminated",
+      "replayed_mutants": []
+    },
+    {
+      "id": "T19",
+      "shard": 49,
+      "job_id": 138749755396,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 223,
+      "historical_col": 19,
+      "telemetry_log": "crates__worker__src__main.rs_line_223_col_19.log",
+      "root_cause": "worker_monotonic_cli_parser",
+      "disposition": "structurally_eliminated",
+      "elimination_reason": "Manual `i += 1` inside `while i < args.len()` replaced by monotonic `while let Some(arg) = args.next()` in cce9347.",
+      "head_status": "structurally_eliminated",
+      "replayed_mutants": []
+    },
+    {
+      "id": "T20",
+      "shard": 51,
+      "job_id": 138749755506,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 232,
+      "historical_col": 21,
+      "telemetry_log": "crates__worker__src__main.rs_line_232_col_21.log",
+      "root_cause": "worker_subprocess_startup_wait",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 220,
+      "head_col": 21,
+      "head_anchor": "\"--layer-start\" => {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:220:21: delete match arm \"--layer-start\" in main",
+          "summary": "CaughtMutant",
+          "build_seconds": 1.706,
+          "test_seconds": 81.702
+        }
+      ]
+    },
+    {
+      "id": "T21",
+      "shard": 54,
+      "job_id": 138749755777,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 250,
+      "historical_col": 21,
+      "telemetry_log": "crates__worker__src__main.rs_line_250_col_21.log",
+      "root_cause": "worker_subprocess_startup_wait",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 238,
+      "head_col": 21,
+      "head_anchor": "\"--symbolic-max-steps\" => {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:238:21: delete match arm \"--symbolic-max-steps\" in main",
+          "summary": "CaughtMutant",
+          "build_seconds": 1.563,
+          "test_seconds": 81.272
+        }
+      ]
+    },
+    {
+      "id": "T22",
+      "shard": 62,
+      "job_id": 138749758574,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 306,
+      "historical_col": 17,
+      "telemetry_log": "crates__worker__src__main.rs_line_306_col_17.log",
+      "root_cause": "worker_subprocess_startup_wait",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 293,
+      "head_col": 17,
+      "head_anchor": "|| symbolic_start.is_some()",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:293:17: replace || with && in main",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.705,
+          "test_seconds": 81.261
+        }
+      ]
+    },
+    {
+      "id": "T23",
+      "shard": 61,
+      "job_id": 138749758446,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 307,
+      "historical_col": 17,
+      "telemetry_log": "crates__worker__src__main.rs_line_307_col_17.log",
+      "root_cause": "worker_subprocess_startup_wait",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 294,
+      "head_col": 17,
+      "head_anchor": "|| symbolic_end.is_some()",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:294:17: replace || with && in main",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.705,
+          "test_seconds": 82.973
+        }
+      ]
+    },
+    {
+      "id": "T24",
+      "shard": 11,
+      "job_id": 138749742089,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 498,
+      "historical_col": 13,
+      "telemetry_log": "crates__worker__src__main.rs_line_498_col_13.log",
+      "root_cause": "worker_unit_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 485,
+      "head_col": 13,
+      "head_anchor": "MsgType::HealthCheck => {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:485:13: delete match arm MsgType::HealthCheck in handle_connection",
+          "summary": "CaughtMutant",
+          "build_seconds": 1.108,
+          "test_seconds": 71.146
+        }
+      ]
+    },
+    {
+      "id": "T25",
+      "shard": 14,
+      "job_id": 138749742364,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 549,
+      "historical_col": 13,
+      "telemetry_log": "crates__worker__src__main.rs_line_549_col_13.log",
+      "root_cause": "worker_unit_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 536,
+      "head_col": 13,
+      "head_anchor": "MsgType::EnqueueFragment => {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:536:13: delete match arm MsgType::EnqueueFragment in handle_connection",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.703,
+          "test_seconds": 73.657
+        }
+      ]
+    },
+    {
+      "id": "T26",
+      "shard": 15,
+      "job_id": 138749742284,
+      "historical_file": "crates/worker/src/main.rs",
+      "historical_line": 569,
+      "historical_col": 13,
+      "telemetry_log": "crates__worker__src__main.rs_line_569_col_13.log",
+      "root_cause": "worker_unit_socket_timeout",
+      "disposition": "replay",
+      "head_file": "crates/worker/src/main.rs",
+      "head_line": 556,
+      "head_col": 13,
+      "head_anchor": "MsgType::StealWork => {",
+      "head_status": "caught",
+      "replayed_mutants": [
+        {
+          "name": "crates/worker/src/main.rs:556:13: delete match arm MsgType::StealWork in handle_connection",
+          "summary": "CaughtMutant",
+          "build_seconds": 0.705,
+          "test_seconds": 61.308
+        }
+      ]
+    }
+  ]
+}
