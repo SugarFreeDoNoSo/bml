@@ -363,3 +363,15 @@ Wall time includes launch, load, inference, output and exit. Packing used
 36,864,000 additional weight bytes and took 13.06–14.00 ms (medians). These
 measurements do not cover 2–3 tokens, the integrated tree, AVX2, Linux or a
 distributed ELF. They are preserved as prior evidence, not a retest.
+
+### Integrated Linux x86-64 disassembly audit and CI contracts (`d9bed1c`)
+
+On integrated `master` commit `d9bed1c82095e09a969e0d729faf7c67171821b4`, GitHub Actions `Native kernel campaign` (run `46416940517`, runner `ubuntu-24.04` `x86_64`) ran `tools/audit_f32_isa_binary.py` against the unstripped release `bml-model` binary (`3,136,000` bytes, SHA-256 `bbe2608f3f9a1df4e64a042e59c91d6c4acd8872f54807fdfef5d54897221543`, `rustc 1.98.1`, `-Ctarget-cpu=x86-64 -Ctarget-feature=-fma`) and archived the receipt at `quality/evidence/native-f32-isa-audit-x86_64.json`:
+
+- Classification: `avx-only` (`avx2_required: false`, `fma_detected: false`).
+- `bml_kernels::native_f32::project_avx_rows`: 247 instructions, `vmulpd` and `vaddpd` present, zero FMA instructions, zero AVX2-only instructions.
+- `<bml_kernels::native_f32::PackedHead>::vector`: 127 instructions, `vmulpd`, `vaddpd`, `vcvtps2pd`, and `vcvtpd2ps` present, zero FMA instructions, zero AVX2-only instructions.
+
+GitHub Actions `Rust quality` (run `46416940309`, runner `ubuntu-24.04` `x86_64`) passed `Contracts and static analysis`, `Coverage baseline`, and `Mutation of changed code`, covering CLI (`@C118` in `cli_contracts.rs`), embedded ELF (`embedded_contracts.rs`), session (`projection_tests.rs`), and kernel (`native_f32.rs`) contracts including `--head-pack-bytes` and bit-for-bit scalar/AVX/packed parity. Note on FMA negative controls: because two 24-bit F32 significands multiply into at most 48 bits, `f64::from(w) * f64::from(x)` is exact in IEEE binary64 (53-bit significand); FMA prohibition is enforced statically by `tools/audit_f32_isa_binary.py` and its unit negative controls without fabricating counterexamples outside the contract.
+
+Unexecuted platforms explicitly declared: a physical `x86_64` CPU without AVX (capability-negative selection is exercised by pure unit tests and real `aarch64` runs on `ubuntu-24.04-arm` and `aarch64-apple-darwin`, not on a physical non-AVX x86-64 host).
