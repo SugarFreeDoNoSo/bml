@@ -1,0 +1,56 @@
+name: Historical timeout mutation replays (6.2.45)
+
+# Manual causal verification of all 26 historical Timeout outcomes from
+# campaign #45479617529 (10d2b2f46142a3a8cad5f38eddbbe3f373dcb93f) using
+# unmodified cargo-mutants 27.1.0 and the full workspace test budget.
+# Does NOT replace or authorize the full 64-shard campaign for 6.2.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: timeout-mutation-replays-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_BUILD_JOBS: '2'
+  PROPTEST_RNG_SEED: '20260923'
+
+jobs:
+  replay-historical-timeouts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup show active-toolchain
+      - uses: taiki-e/install-action@7623a79cdfecb99d681017af368ca353d9f49bb5 # v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Verify manifest and anchors offline
+        run: python3 tools/verify_timeout_replays.py --verify-only
+      - name: Replay all surviving historical timeout sites under full workspace tests
+        run: |
+          mkdir -p target/quality
+          python3 tools/verify_timeout_replays.py \
+            --output target/quality/timeout-replays-report.json \
+            --jobs 2 --timeout 360 --build-timeout 600
+      - name: Upload replay report and raw cargo-mutants outcomes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutation-timeout-replays-${{ github.sha }}
+          path: |
+            target/quality/timeout-replays-report.json
+            target/quality/timeout-replays-mutants-out/mutants.out/outcomes.json
+          if-no-files-found: warn
+          retention-days: 14
