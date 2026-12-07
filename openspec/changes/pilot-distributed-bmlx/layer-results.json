@@ -1,0 +1,301 @@
+{
+  "acquisition": {
+    "source": "https://huggingface.co/openai/gpt-oss-20b/resolve/6cee5e81ee83917806bbde320786a8fb61efebee/model-00000-of-00002.safetensors",
+    "selected": [
+      1,
+      4,
+      6,
+      9,
+      13,
+      21,
+      26,
+      29
+    ],
+    "routes": [
+      [
+        4,
+        9,
+        21,
+        26
+      ],
+      [
+        13,
+        6,
+        1,
+        29
+      ]
+    ],
+    "successful_body_bytes": 106104232,
+    "successful_ranges": 133,
+    "window_limit": 1048576,
+    "acquisition_s": 167.29065784699992
+  },
+  "atol": 0.001,
+  "rtol": 0.01,
+  "examples": [
+    {
+      "input": 0,
+      "route": [
+        4,
+        9,
+        21,
+        26
+      ],
+      "router_error": 2.9023206313816274e-06,
+      "max_abs_error": 0.0004011756996078475,
+      "rmse": 2.8925156457383865e-05,
+      "elements": 2880,
+      "layer_s": 9.327797113000221,
+      "router_s": 0.027409895999880973,
+      "stages": [
+        {
+          "expert": 4,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77264,
+          "elapsed_ns": 1381993347,
+          "retry_bytes": 24560,
+          "retry_check_ns": 5461953,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 32936
+        },
+        {
+          "expert": 4,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38029,
+          "elapsed_ns": 735898297,
+          "retry_bytes": 24560,
+          "retry_check_ns": 4188060,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 35368
+        },
+        {
+          "expert": 9,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77264,
+          "elapsed_ns": 1401446242,
+          "retry_bytes": 24560,
+          "retry_check_ns": 5154657,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 35396
+        },
+        {
+          "expert": 9,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38029,
+          "elapsed_ns": 829934111,
+          "retry_bytes": 24560,
+          "retry_check_ns": 4443538,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 35784
+        },
+        {
+          "expert": 21,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77624,
+          "elapsed_ns": 1425909661,
+          "retry_bytes": 24560,
+          "retry_check_ns": 10334800,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 35784
+        },
+        {
+          "expert": 21,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38209,
+          "elapsed_ns": 765707694,
+          "retry_bytes": 24560,
+          "retry_check_ns": 4058977,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 26,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77624,
+          "elapsed_ns": 1790631102,
+          "retry_bytes": 24560,
+          "retry_check_ns": 5048702,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 26,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38209,
+          "elapsed_ns": 948129495,
+          "retry_bytes": 24560,
+          "retry_check_ns": 20715566,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        }
+      ],
+      "output_sha256": "43b720155186275d5f77f8fe4db71c216229a1e2a0b0cbcffddf7713af1f2665",
+      "reference_sha256": "76135feef30b4456d392878641a7e0d43003f593b7c0233b2b14f5ad55330b7d"
+    },
+    {
+      "input": 1,
+      "route": [
+        13,
+        6,
+        1,
+        29
+      ],
+      "router_error": 4.0733153880978534e-06,
+      "max_abs_error": 0.00032982045775042934,
+      "rmse": 3.1299061529304566e-05,
+      "elements": 2880,
+      "layer_s": 10.870187611999864,
+      "router_s": 0.012473614000100497,
+      "stages": [
+        {
+          "expert": 13,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77624,
+          "elapsed_ns": 1512382419,
+          "retry_bytes": 24560,
+          "retry_check_ns": 5325982,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 13,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38209,
+          "elapsed_ns": 783368039,
+          "retry_bytes": 24560,
+          "retry_check_ns": 7027678,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 6,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77264,
+          "elapsed_ns": 2143757765,
+          "retry_bytes": 24560,
+          "retry_check_ns": 8743898,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 6,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38029,
+          "elapsed_ns": 987924661,
+          "retry_bytes": 24560,
+          "retry_check_ns": 3964317,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 1,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77264,
+          "elapsed_ns": 1680928041,
+          "retry_bytes": 24560,
+          "retry_check_ns": 4788843,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 1,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38029,
+          "elapsed_ns": 763124678,
+          "retry_bytes": 24560,
+          "retry_check_ns": 4334239,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 29,
+          "projection": "gate_up_proj",
+          "blocks": 360,
+          "valid_bytes": 8812800,
+          "serialized_bytes": 8817120,
+          "padding_bytes": 0,
+          "index_bytes": 77624,
+          "elapsed_ns": 1755727500,
+          "retry_bytes": 24560,
+          "retry_check_ns": 5147413,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        },
+        {
+          "expert": 29,
+          "projection": "down_proj",
+          "blocks": 180,
+          "valid_bytes": 4406400,
+          "serialized_bytes": 4408560,
+          "padding_bytes": 0,
+          "index_bytes": 38209,
+          "elapsed_ns": 1202982309,
+          "retry_bytes": 24560,
+          "retry_check_ns": 13527052,
+          "max_replay_error": 0.0,
+          "process_peak_rss_kib": 36368
+        }
+      ],
+      "output_sha256": "2698b1f11d0f488d5ec5c069071771152188452f34040d209654c78f3e04610b",
+      "reference_sha256": "7334f1d7261c276c79bd00b8616a7713901df9fcb75c120bac2b34c8f196f934"
+    }
+  ],
+  "packing_s": 3.335140162000016,
+  "checker_process_peak_rss_kib": 36368
+}

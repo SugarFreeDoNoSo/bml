@@ -1,0 +1,163 @@
+{
+  "acquisition": {
+    "source": "https://huggingface.co/openai/gpt-oss-20b/resolve/6cee5e81ee83917806bbde320786a8fb61efebee/model-00000-of-00002.safetensors",
+    "selected": [
+      1,
+      4,
+      6,
+      9,
+      13,
+      21,
+      26,
+      29
+    ],
+    "routes": [
+      [
+        4,
+        9,
+        21,
+        26
+      ],
+      [
+        13,
+        6,
+        1,
+        29
+      ]
+    ],
+    "successful_body_bytes": 106104232,
+    "successful_ranges": 133,
+    "window_limit": 1048576,
+    "acquisition_s": 279.655502586
+  },
+  "runs": [
+    {
+      "input": 0,
+      "mode": "batch",
+      "route": [
+        4,
+        9,
+        21,
+        26
+      ],
+      "output_sha256": "43b720155186275d5f77f8fe4db71c216229a1e2a0b0cbcffddf7713af1f2665",
+      "expert_reads": 272,
+      "expert_bytes": 52971840,
+      "useful_bytes": 52945920,
+      "header_bytes": 25920,
+      "overread_bytes": 0,
+      "largest_read": 196480,
+      "shared_reads": 5,
+      "shared_bytes": 212392,
+      "index_reads": 1,
+      "index_bytes": 23782,
+      "init_s": 0.08119691899992176,
+      "expert_load_and_verify_s": 0.06947899899978438,
+      "expert_pread_ns": 33734516,
+      "rss_before_experts_kib": 28912,
+      "rss_loaded_kib": 81368,
+      "resident_s": [
+        5.947450926999863,
+        5.900578423000297
+      ],
+      "resident_weight_reads": 0,
+      "process_peak_rss_kib": 82136
+    },
+    {
+      "input": 0,
+      "mode": "expert",
+      "route": [
+        4,
+        9,
+        21,
+        26
+      ],
+      "output_sha256": "43b720155186275d5f77f8fe4db71c216229a1e2a0b0cbcffddf7713af1f2665",
+      "expert_reads": 4,
+      "expert_bytes": 52971840,
+      "useful_bytes": 52945920,
+      "header_bytes": 25920,
+      "overread_bytes": 0,
+      "largest_read": 13242960,
+      "shared_reads": 5,
+      "shared_bytes": 212392,
+      "index_reads": 1,
+      "index_bytes": 23782,
+      "init_s": 0.10344050699995933,
+      "expert_load_and_verify_s": 0.09153041199988365,
+      "expert_pread_ns": 55604414,
+      "rss_before_experts_kib": 28864,
+      "rss_loaded_kib": 81448,
+      "resident_s": [
+        6.017477376999977,
+        6.189580274999571
+      ],
+      "resident_weight_reads": 0,
+      "process_peak_rss_kib": 82088
+    },
+    {
+      "input": 1,
+      "mode": "batch",
+      "route": [
+        13,
+        6,
+        1,
+        29
+      ],
+      "output_sha256": "2698b1f11d0f488d5ec5c069071771152188452f34040d209654c78f3e04610b",
+      "expert_reads": 272,
+      "expert_bytes": 52971840,
+      "useful_bytes": 52945920,
+      "header_bytes": 25920,
+      "overread_bytes": 0,
+      "largest_read": 196480,
+      "shared_reads": 5,
+      "shared_bytes": 212392,
+      "index_reads": 1,
+      "index_bytes": 23782,
+      "init_s": 0.122188339999866,
+      "expert_load_and_verify_s": 0.1108724529999563,
+      "expert_pread_ns": 74267826,
+      "rss_before_experts_kib": 28908,
+      "rss_loaded_kib": 81364,
+      "resident_s": [
+        5.918727660000059,
+        5.926793847000226
+      ],
+      "resident_weight_reads": 0,
+      "process_peak_rss_kib": 82132
+    },
+    {
+      "input": 1,
+      "mode": "expert",
+      "route": [
+        13,
+        6,
+        1,
+        29
+      ],
+      "output_sha256": "2698b1f11d0f488d5ec5c069071771152188452f34040d209654c78f3e04610b",
+      "expert_reads": 4,
+      "expert_bytes": 52971840,
+      "useful_bytes": 52945920,
+      "header_bytes": 25920,
+      "overread_bytes": 0,
+      "largest_read": 13242960,
+      "shared_reads": 5,
+      "shared_bytes": 212392,
+      "index_reads": 1,
+      "index_bytes": 23782,
+      "init_s": 0.09380877200010218,
+      "expert_load_and_verify_s": 0.08252803999994285,
+      "expert_pread_ns": 43128838,
+      "rss_before_experts_kib": 28880,
+      "rss_loaded_kib": 81464,
+      "resident_s": [
+        6.0547570909998285,
+        5.888590413000202
+      ],
+      "resident_weight_reads": 0,
+      "process_peak_rss_kib": 82104
+    }
+  ]
+}
