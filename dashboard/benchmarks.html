@@ -24,5 +24,8 @@
   <tr><td>Por experto</td><td><meter min="0" max="272" value="4"></meter> 4</td><td>7,331–7,535 s</td></tr></table>
   <a href="{{SOURCE}}/../evaluate-gptoss-bmlx-cpu/resultados.md">Informe y muestras por entrada ↗</a></section>
   <aside>Estas mediciones no son tokens por segundo. La L4 sigue sin medición; la <a href="./resultados.html">comparación CPU–GPU</a> usa tarifas, no latencias GPU estimadas.</aside>
+  <section><h2>Modelo completo · CPU local AArch64</h2>
+  <p>gpt-oss-20b con BMLX: <strong>0,0878 tokens/s en prefill y 0,0934 tokens/s en decode</strong>.
+  Tres repeticiones tras calentamiento, un token de prompt y dos generados; ambos IDs y los logits se verificaron frente a FP32.</p></section>
   <footer><a href="./">Volver al tablero</a><a href="{{SOURCE}}/resultados-cpu-gpu.md">Informe completo ↗</a></footer>
 </main></body></html>

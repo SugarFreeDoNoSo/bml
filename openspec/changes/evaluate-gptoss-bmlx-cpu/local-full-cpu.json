@@ -1,0 +1,84 @@
+{
+  "model_revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+  "oracle_revision": "277020131d524f06bed5f66b694a92ed7f6e5224",
+  "model": "gpt-oss-20b",
+  "engine": "NumPy CPU, BMLX v1 selected experts",
+  "prompt": "Hello",
+  "prompt_ids": [
+    13225
+  ],
+  "atol": 0.001,
+  "rtol": 0.01,
+  "checks": [
+    {
+      "argmax": 11,
+      "elements": 201088,
+      "max_abs_error": 4.863739013671875e-05,
+      "logits_sha256": "dafffc4f6397a4a47f6a558243caf1baf66959d3928fe388a2a4d2b1abafcbad",
+      "reference_sha256": "6ce36f264deaf368b012993250f12c545bce540b33ab63d09525eed83fe6867f"
+    },
+    {
+      "argmax": 5922,
+      "elements": 201088,
+      "max_abs_error": 4.38690185546875e-05,
+      "logits_sha256": "ecaae70371d9ef1a9dfb23703f7c016bd2080fae1a205784bc4e0499f6c1d203",
+      "reference_sha256": "f33cc2fba9108b514a5b3467da5c50f007cbd2e7fa54942529b605fb13811628"
+    }
+  ],
+  "warmup": {
+    "tokens": [
+      11,
+      5922
+    ],
+    "prefill_ns": 14154417008,
+    "decode_ns": 30640433934
+  },
+  "samples": [
+    {
+      "tokens": [
+        11,
+        5922
+      ],
+      "prefill_ns": 10357727310,
+      "decode_ns": 25316023181
+    },
+    {
+      "tokens": [
+        11,
+        5922
+      ],
+      "prefill_ns": 9761111008,
+      "decode_ns": 20149923814
+    },
+    {
+      "tokens": [
+        11,
+        5922
+      ],
+      "prefill_ns": 14067488825,
+      "decode_ns": 18760390589
+    }
+  ],
+  "aggregate_decode_tps": 0.09341961920454754,
+  "aggregate_prefill_tps": 0.08775438166993264,
+  "peak_process_rss_kib": 5349532,
+  "arch": "aarch64",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "numpy": "2.5.5",
+  "python": "3.14.10 (main, Nov 10 2026, 12:22:04) [GCC 16.1.1 20260430]",
+  "openblas_threads": "1",
+  "source_revision": "81d3144f6957e1a0d52fa65ff465496978d84350"
+}

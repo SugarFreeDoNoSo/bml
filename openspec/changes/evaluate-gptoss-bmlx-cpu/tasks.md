@@ -3,9 +3,9 @@
 - [x] 1.2 Comparar ambas modalidades, conservar muestras, bytes, RSS, límites de coste y limpieza (`ohio-moe0.json`).
 
 ## 2. Generación completa
-- [ ] 2.1 Implementar recorrido de IDs a logits para las 24 capas con expertos BMLX y KV causal.
-- [ ] 2.2 Comparar dos posiciones con referencia independiente, incluidos logits y tokens.
-- [ ] 2.3 Medir prefill y decode con el modelo real, publicar muestras y tokens/s verificables.
+- [x] 2.1 Implementar recorrido de IDs a logits para las 24 capas con expertos BMLX y KV causal.
+- [x] 2.2 Comparar dos posiciones con referencia independiente, incluidos logits y tokens.
+- [x] 2.3 Medir prefill y decode con el modelo real, publicar muestras y tokens/s verificables (`local-full-cpu.json`, AArch64 local).
 
 ## 3. Cierre
 - [ ] 3.1 Validar OpenSpec y los tests aplicables.
