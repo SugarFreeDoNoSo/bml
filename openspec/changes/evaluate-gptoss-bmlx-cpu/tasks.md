@@ -8,5 +8,5 @@
 - [x] 2.3 Medir prefill y decode con el modelo real, publicar muestras y tokens/s verificables (`local-full-cpu.json`, AArch64 local).
 
 ## 3. Cierre
-- [ ] 3.1 Validar OpenSpec y los tests aplicables.
-- [ ] 3.2 Commit y push de resultados reproducibles.
+- [x] 3.1 Validar OpenSpec y los tests aplicables ([CI x86_64](https://github.com/SugarFreeDoNoSo/bml/actions/runs/47797117818): 120/120 escenarios, cero discrepancias y cero diagnósticos nuevos).
+- [x] 3.2 Commit y push de resultados reproducibles (`81d3144` para la subcapa AWS y `0cb92cd` para generación local).
