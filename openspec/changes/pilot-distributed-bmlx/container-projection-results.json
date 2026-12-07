@@ -1,0 +1,238 @@
+{
+  "host": "aarch64",
+  "image": "docker.io/library/python@sha256:23b1477718ab33f0a4ce93553ba085a09ac7ea65171c7f4af028a9aca223ab5d",
+  "pack_sha256": "631907f7e6b19aed1ac06363daf9931da7dfcfe9a55af070f1456bf9600c7553",
+  "request_bytes": 27402,
+  "warmups_per_mode": 2,
+  "reference_output": [
+    -0.64434814453125,
+    0.1796875,
+    -0.0269775390625,
+    -0.1632080078125,
+    0.67950439453125,
+    -0.2220458984375,
+    -0.57763671875,
+    2.3792724609375,
+    0.3331298828125,
+    -0.6632080078125,
+    -0.4176025390625,
+    -1.0673828125,
+    0.34088134765625,
+    -1.139404296875,
+    0.3123779296875,
+    0.8187255859375,
+    -0.729736328125
+  ],
+  "router_top4": [
+    4,
+    29,
+    26,
+    13
+  ],
+  "max_router_error": 0.0,
+  "reference_body_bytes": 232642,
+  "modes": {
+    "batch": {
+      "startup": {
+        "preload_ns": 792,
+        "preload_weight_bytes": 0,
+        "preload_index_bytes": 0
+      },
+      "samples": [
+        {
+          "worker_ns": 2895897,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3313359,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2876022,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3227858,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 3013898,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3413401,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2752479,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3161232,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2845438,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3251316,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2841271,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3237233,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 3146899,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3534402,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2982439,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3350858,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2794771,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3214358,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2702854,
+          "weight_read_bytes": 26034,
+          "index_read_bytes": 572,
+          "peak_rss_kib": 28980,
+          "wall_ns": 3062190,
+          "response_bytes": 400,
+          "max_abs_error": 0.0
+        }
+      ],
+      "median_wall_ns": 3244274.5,
+      "median_worker_ns": 2860730.0
+    },
+    "resident": {
+      "startup": {
+        "preload_ns": 155043,
+        "preload_weight_bytes": 26034,
+        "preload_index_bytes": 572
+      },
+      "samples": [
+        {
+          "worker_ns": 2143225,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2608020,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2084099,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2425518,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2271975,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2729895,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2159350,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2536727,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2134933,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2511852,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2119224,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2515019,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2259976,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2672062,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2219017,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2583645,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2105349,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2495853,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        },
+        {
+          "worker_ns": 2092558,
+          "weight_read_bytes": 0,
+          "index_read_bytes": 0,
+          "peak_rss_kib": 28788,
+          "wall_ns": 2429435,
+          "response_bytes": 394,
+          "max_abs_error": 0.0
+        }
+      ],
+      "median_wall_ns": 2525873.0,
+      "median_worker_ns": 2139079.0
+    }
+  }
+}

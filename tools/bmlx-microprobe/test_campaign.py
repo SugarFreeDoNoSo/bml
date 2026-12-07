@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from campaign import admit, campaign, schedule, summary
-from budget import initialize, claim, reserve
+from budget import bind_stack, claim, initialize, reconcile, reserve, verify_cleanup
 from offline import BLOCK, fixture
 from teardown import verify as verify_teardown
 
@@ -90,7 +90,7 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(statements[0]["Resource"]["Fn::Sub"],"${Bucket.Arn}/probe/v1/fixture.bmlx")
         self.assertEqual(statements[1]["Action"],["logs:CreateLogStream","logs:PutLogEvents"])
 
-    def test_teardown_requires_stack_and_physical_inventory(self):
+    def stack_inventory(self):
         name = "bmlx-probe-test"
         stack = "arn:aws:cloudformation:us-east-2:000000000000:stack/" + name + "/" + "a"*36
         ids = dict(Function=name, Logs="/aws/lambda/"+name, Role="probe-role", Bucket="probe-bucket",
@@ -106,6 +106,10 @@ class CampaignTests(unittest.TestCase):
         }
         def read(service, operation, *args):
             return inventory[operation]
+        return stack, ids, inventory, read
+
+    def test_teardown_requires_stack_and_physical_inventory(self):
+        stack, ids, inventory, read = self.stack_inventory()
         self.assertEqual(verify_teardown(stack, read)["verified_absent"], ids)
         inventory["list-buckets"]["Buckets"].append({"Name": ids["Bucket"]})
         with self.assertRaisesRegex(ValueError, "residual Bucket"):
@@ -113,6 +117,59 @@ class CampaignTests(unittest.TestCase):
         del inventory["list-buckets"]
         with self.assertRaises(KeyError):
             verify_teardown(stack, read)
+
+    def test_final_charges_replace_holds_only_after_verified_cleanup(self):
+        estimate = dict(compute=1, invocations=1, requests=0, storage=0, network=0, logs=0, cleanup_margin=1)
+        record = dict(self.record, upper_bound_cents=estimate)
+        for actual in (0, 1, 3, 5):
+            with self.subTest(actual=actual), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "budget"
+                initialize(path, 17, 12, 2)
+                reserve(path, record)
+                stack, ids, inventory, read = self.stack_inventory()
+                status = inventory["describe-stacks"]["Stacks"][0]
+                status["StackStatus"] = "CREATE_COMPLETE"
+                bind_stack(path, "test", stack, read)
+                if actual:
+                    claim(path, record)
+                bill = dict(stack_id=stack, reservation_id="test", currency="USD", final=True,
+                            actual_cents=actual, billing_reference="operator:final-invoice#line")
+                with self.assertRaisesRegex(ValueError, "cleanup"):
+                    reconcile(path, bill)
+                status["StackStatus"] = "DELETE_COMPLETE"
+                inventory["list-roles"]["Roles"].append({"RoleName": ids["Role"]})
+                with self.assertRaisesRegex(ValueError, "residual Role"):
+                    verify_cleanup(path, "test", read)
+                with self.assertRaisesRegex(ValueError, "cleanup"):
+                    reconcile(path, bill)
+                inventory["list-roles"]["Roles"].clear()
+                verify_cleanup(path, "test", read)
+                with self.assertRaises(ValueError):
+                    claim(path, record)
+                next_record = dict(record, reservation_id="next", required_hold_cents=2,
+                                   upper_bound_cents=dict(estimate, compute=0))
+                with self.assertRaisesRegex(ValueError, "insufficient"):
+                    reserve(path, next_record)
+                for patch in (dict(stack_id=stack[:-1]+"b"), dict(final=False), dict(actual_cents=-1)):
+                    with self.assertRaises(ValueError):
+                        reconcile(path, dict(bill, **patch))
+                with ThreadPoolExecutor(3) as pool:
+                    reports = list(pool.map(lambda _: reconcile(path, bill), range(3)))
+                self.assertEqual([r["difference_cents"] for r in reports], [3-actual]*3)
+                statement = Path(tmp) / "final.json"
+                statement.write_text(json.dumps(bill))
+                output = subprocess.check_output([sys.executable, str(Path(__file__).with_name("campaign.py")),
+                                                  "--budget-ledger", str(path), "--reconcile", str(statement)])
+                self.assertEqual(json.loads(output), reports[0])
+                with self.assertRaisesRegex(ValueError, "conflicting"):
+                    reconcile(path, dict(bill, actual_cents=actual+1))
+                with self.assertRaises(ValueError):
+                    claim(path, record)
+                if actual <= 1:
+                    reserve(path, next_record)
+                else:
+                    with self.assertRaisesRegex(ValueError, "insufficient"):
+                        reserve(path, next_record)
 
     def test_cli_cannot_dispatch_without_a_real_reservation(self):
         script = Path(__file__).with_name("campaign.py")

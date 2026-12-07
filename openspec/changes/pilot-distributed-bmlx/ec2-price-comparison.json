@@ -1,0 +1,9 @@
+{
+  "source": "AWS Price List GetProducts / AmazonEC2",
+  "region": "us-east-2",
+  "effective_date": "2026-12-01",
+  "observed_date": "2026-12-07",
+  "terms": "Linux On-Demand, shared tenancy, used capacity, no preinstalled software",
+  "cpu": {"instance": "c7i.2xlarge", "sku": "72N74AKYBADXSG5S", "usd_per_hour": 0.3570},
+  "gpu": {"instance": "g6.xlarge", "sku": "NES344FTJTVN47RU", "usd_per_hour": 0.8048}
+}

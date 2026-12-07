@@ -22,6 +22,36 @@ expertos y el residual. Ninguna de estas cargas mide un token de extremo a
 extremo. [Reproducción de la proyección](local-stage.md) ·
 [Muestras CPU y evidencia de paridad](ec2-local-results.json).
 
+### Misma proyección: despacho por tanda frente a asignación directa
+
+Corrida local ARM64 con dos contenedores Podman persistentes de la misma
+imagen, uno por modalidad, sin red y con límite de una CPU cada uno. En ambos
+se envió la misma activación y se evaluaron los mismos 17 productos escalares.
+El primero despachó los dos bloques en una tanda a un solo hilo de trabajo;
+el segundo recibió directamente la petición para el experto 4 y reutilizó
+los dos bloques precargados. Cada respuesta, incluidos dos calentamientos
+por modalidad, se contrastó con los 17 valores de la referencia NumPy
+decodificada de las bandas originales del checkpoint.
+
+| Modalidad | Mediana ida y vuelta | Mediana dentro del worker | Pico RSS del proceso | Pesos + índice leídos al iniciar | Pesos + índice leídos por petición | Error absoluto máximo |
+|---|---:|---:|---:|---:|---:|---:|
+| Tanda de 2 bloques | 3,244 ms | 2,861 ms | 28.980 KiB | 0 + 0 B | 26.034 + 572 B | 0 |
+| Contenedor asignado al experto | 2,526 ms | 2,139 ms | 28.788 KiB | 26.034 + 572 B | 0 + 0 B | 0 |
+
+Diez muestras medidas por modalidad, alternando el orden. La precarga
+residente duró 0,155 ms, aparte del arranque del contenedor. La ida y vuelta
+incluye el transporte por stdin/stdout de Podman: 27.402 bytes de petición;
+400 bytes de respuesta con métricas en tanda y 394 en residente. Los bytes
+de pesos son lecturas lógicas de archivo, no lecturas físicas de disco ni
+tráfico de red; los pesos residentes se siguen leyendo en memoria. El RSS
+incluye el intérprete. La diferencia de tiempo incluye también planificación,
+despacho y creación del pool de la ruta por tandas; no aísla la caché.
+Esta comparación cubre una proyección local, no Fargate ni un token completo.
+
+[Muestras, referencia, digest de imagen y hash de pesos](container-projection-results.json).
+Con el pack fijado en [la receta de proyección](local-stage.md), reproducir con
+`OPENBLAS_NUM_THREADS=1 python3 tools/compare_bmlx_containers.py /ruta/al/pack`.
+
 ## Qué compra el mismo importe
 
 AWS Price List, `GetProducts` para `AmazonEC2`, consultado el 7 de diciembre.

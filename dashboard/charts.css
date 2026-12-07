@@ -1,0 +1,7 @@
+nav { flex-wrap: wrap; }
+.chart { margin: 0; }
+.chart figcaption { font-size: 1.1rem; font-weight: 650; margin-bottom: 1rem; }
+.bar-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.bar-label strong { font-variant-numeric: tabular-nums; }
+.bar-track { background: var(--line); margin: .3rem 0 .9rem; height: .65rem; border-radius: 4px; overflow: hidden; }
+.bar-track i { display: block; background: var(--accent); height: 100%; }

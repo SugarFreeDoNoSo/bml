@@ -39,6 +39,17 @@
 
 ## 6. Cierre
 
+**Avance parcial de 6.2 (2026-12-07):** en checkout limpio de `bf41de7` contra
+`deec3aa`, `cargo-mutants 27.1.0` listó 6.488 candidatos en 64 shards. El
+preflight verificó el plan antes y después del baseline. Para `0/64`
+(102 candidatos, 10 paquetes) se ejecutaron directamente ambas fases Cargo
+del baseline con `--locked` en Linux ARM64: Build 0, Test 0, 1.214 pruebas
+aprobadas y 39 ignoradas. El primer build agotó la cuota de `/tmp`; el
+reintento usó un target exclusivo en disco. No se ejecutaron mutantes ni se
+estableció un presupuesto de timeout para la campaña. [Plan, diff, recibos
+y logs originales](../../../quality/evidence/release-bf41de7-shard0-baseline.tar.gz)
+(SHA-256 `90e0ed631e2e819f7537e8b236c2f83a0ec342bf44943e802b0181699a16ad20`).
+
 Verificación local actualizada el 2026-11-03 en
 `quality/evidence/spec-local-validation-2026-11-03.json`: gate canónico completo,
 features GGUF independientes y fachada/runtime/kernels all-features aprobados;

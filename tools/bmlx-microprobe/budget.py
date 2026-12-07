@@ -1,9 +1,11 @@
 """Local operator ledger shared across runs. Amounts are integer USD cents."""
 import argparse
 from contextlib import closing
+import json
 import os
 from pathlib import Path
 import sqlite3
+import teardown
 
 
 def cents(value):
@@ -51,6 +53,72 @@ def claim(path, record):
                              (record["reservation_id"], record["function_arn"], record["required_hold_cents"]))
         if changed.rowcount != 1:
             raise ValueError("missing, mismatched or previously claimed reservation")
+
+
+def bind_stack(path, reservation_id, stack_id, read=teardown.inspect):
+    """Pin the physical stack while it still exists; names can be reused."""
+    function = teardown.function_arn(stack_id)
+    stack, = read("cloudformation", "describe-stacks", "--stack-name", stack_id)["Stacks"]
+    if stack["StackId"] != stack_id or stack["StackStatus"].startswith("DELETE"):
+        raise ValueError("expected the original live stack")
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        # Additive migration also works for existing ledgers and reservations.
+        db.execute("CREATE TABLE IF NOT EXISTS settlement (id TEXT PRIMARY KEY, stack TEXT UNIQUE NOT NULL,"
+                   " estimate INTEGER NOT NULL, actual INTEGER, bill TEXT, cleanup TEXT)")
+        hold = db.execute("SELECT arn, amount FROM holds WHERE id=?", (reservation_id,)).fetchone()
+        if not hold or hold[0] != function:
+            raise ValueError("reservation does not own this function")
+        bound = db.execute("SELECT stack FROM settlement WHERE id=?", (reservation_id,)).fetchone()
+        if bound:
+            if bound[0] != stack_id:
+                raise ValueError("reservation already bound to another stack")
+            return
+        db.execute("INSERT INTO settlement (id, stack, estimate) VALUES (?, ?, ?)",
+                   (reservation_id, stack_id, hold[1]))
+
+
+def verify_cleanup(path, reservation_id, read=teardown.inspect):
+    """Preserve verified inventory while deleted-stack history is available."""
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db, db:
+        row = db.execute("SELECT stack, cleanup FROM settlement WHERE id=?", (reservation_id,)).fetchone()
+        if not row:
+            raise ValueError("no stack bound to reservation")
+        stack, cleanup = row
+        if cleanup is None:
+            evidence = teardown.verify(stack, read)
+            cleanup = json.dumps(evidence, sort_keys=True)
+            db.execute("UPDATE settlement SET cleanup=COALESCE(cleanup, ?) WHERE id=?", (cleanup, reservation_id))
+            # Prevent late claims without releasing any money.
+            db.execute("UPDATE holds SET claimed=1 WHERE id=?", (reservation_id,))
+        return json.loads(cleanup)
+
+
+def reconcile(path, statement):
+    reservation_id, stack = statement["reservation_id"], statement["stack_id"]
+    actual = cents(statement["actual_cents"])
+    bill = statement["billing_reference"]
+    if statement["currency"] != "USD" or statement["final"] is not True or not isinstance(bill, str) or not bill.strip():
+        raise ValueError("final attributable USD billing evidence required")
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        bound = db.execute("SELECT stack, estimate, actual, bill, cleanup FROM settlement WHERE id=?",
+                           (reservation_id,)).fetchone()
+        if not bound or bound[0] != stack:
+            raise ValueError("unbound reservation or incorrect stack")
+        if bound[4] is None:
+            raise ValueError("cleanup has not been verified")
+        if bound[2] is None:
+            db.execute("UPDATE settlement SET actual=?, bill=? WHERE id=?", (actual, bill, reservation_id))
+            # Move the actual charge into the cumulative baseline, even if it
+            # exceeds the estimate. Keep the ID consumed and release only once.
+            prior, = db.execute("SELECT prior FROM budget").fetchone()
+            db.execute("UPDATE budget SET prior=?", (cents(prior + actual),))
+            db.execute("UPDATE holds SET claimed=1, amount=0 WHERE id=?", (reservation_id,))
+        elif (actual, bill) != bound[2:4]:
+            raise ValueError("conflicting final statement")
+        return dict(reservation_id=reservation_id, estimate_cents=bound[1], actual_cents=actual,
+                    difference_cents=bound[1] - actual)
 
 
 if __name__ == "__main__":

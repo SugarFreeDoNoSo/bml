@@ -10,7 +10,7 @@ import statistics
 import time
 
 from offline import BLOCK, fixture, verify
-from budget import claim, reserve
+from budget import bind_stack, claim, reconcile, reserve, verify_cleanup
 
 
 def schedule():
@@ -104,11 +104,22 @@ if __name__=="__main__":
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--authorized-record",type=Path)
     mode.add_argument("--reserve",type=Path, help="reserve estimated costs before provisioning")
+    mode.add_argument("--bind-stack", nargs=2, metavar=("RESERVATION_ID", "STACK_ARN"))
+    mode.add_argument("--verify-cleanup", metavar="RESERVATION_ID")
+    mode.add_argument("--reconcile", type=Path, help="final operator-verified billing statement JSON")
     p.add_argument("--budget-ledger",type=Path, help="operator's shared cumulative ledger")
     mode.add_argument("--summary",type=Path)
     mode.add_argument("--session-policy",type=Path)
     args=p.parse_args()
-    if args.summary:
+    if (args.bind_stack or args.verify_cleanup or args.reconcile) and args.budget_ledger is None:
+        p.error("--budget-ledger is required")
+    if args.bind_stack:
+        bind_stack(args.budget_ledger, *args.bind_stack)
+    elif args.verify_cleanup:
+        print(json.dumps(verify_cleanup(args.budget_ledger, args.verify_cleanup)))
+    elif args.reconcile:
+        print(json.dumps(reconcile(args.budget_ledger, json.loads(args.reconcile.read_text()))))
+    elif args.summary:
         print(json.dumps(summary(args.summary),indent=2))
     elif args.session_policy:
         record=json.loads(args.session_policy.read_text())

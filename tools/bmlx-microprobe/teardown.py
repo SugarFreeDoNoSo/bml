@@ -15,12 +15,18 @@ def inspect(*arguments):
     return json.loads(response.stdout)
 
 
-def verify(stack_id, read=inspect):
+def function_arn(stack_id):
     match = re.fullmatch(r"arn:aws:cloudformation:us-east-2:(\d{12}):stack/"
                          r"(bmlx-probe-[a-z0-9-]{1,40})/[a-fA-F0-9-]{36}", stack_id)
     if not match:
         raise ValueError("expected original Ohio microprobe stack ARN")
     account, name = match.groups()
+    return f"arn:aws:lambda:us-east-2:{account}:function:{name}"
+
+
+def verify(stack_id, read=inspect):
+    arn = function_arn(stack_id)
+    account, _, name = arn.split(":")[4:]
     if read("sts", "get-caller-identity")["Account"] != account:
         raise ValueError("wrong account")
     stack, = read("cloudformation", "describe-stacks", "--stack-name", stack_id)["Stacks"]

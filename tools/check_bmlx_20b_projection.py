@@ -24,7 +24,7 @@ PREFIX = "model.layers.0.mlp."
 TENSOR = PREFIX + "experts.gate_up_proj"
 
 
-def check(pack):
+def projection_reference():
     source = Source(SOURCE)
     length, = struct.unpack("<Q", source.read(0, 8))
     if length != 22240:
@@ -55,12 +55,6 @@ def check(pack):
         raise AssertionError("projection does not belong to first routed expert")
     np.testing.assert_allclose(scalar, logits, atol=1e-3, rtol=1e-2)
     expert = routed[0]
-    with tempfile.TemporaryDirectory() as temp:
-        activation = Path(temp) / "activation.json"
-        activation.write_text(json.dumps(x.tolist()))
-        stage = json.loads(subprocess.check_output([
-            sys.executable, str(Path(__file__).with_name("bmlx_stage.py")),
-            str(pack), TENSOR, str(activation), "--expert", str(expert), "--rows", "17"]))
     raw = read(TENSOR + "_blocks", "U8", [32, 5760, 90, 16], 17*90*16, expert*5760*90*16)
     scales = read(TENSOR + "_scales", "U8", [32, 5760, 90], 17*90, expert*5760*90)
     packed = np.frombuffer(raw, "u1").reshape(17, 90, 16)
@@ -72,11 +66,21 @@ def check(pack):
     values = np.where(codes < 8, absolute, -absolute)
     exponents = np.frombuffer(scales, "u1").astype(int).reshape(17, 90, 1, 1) - 127
     reference = np.ldexp(values, exponents).reshape(17, 2880) @ x
+    return x, reference, dict(router_top4=routed, max_router_error=max(abs(logits-scalar)),
+                              reference_body_bytes=8+length+len(raw)+len(scales)+32*2880*2+64)
+
+
+def check(pack):
+    x, reference, routing = projection_reference()
+    with tempfile.TemporaryDirectory() as temp:
+        activation = Path(temp) / "activation.json"
+        activation.write_text(json.dumps(x.tolist()))
+        stage = json.loads(subprocess.check_output([
+            sys.executable, str(Path(__file__).with_name("bmlx_stage.py")),
+            str(pack), TENSOR, str(activation), "--expert", str(routing["router_top4"][0]), "--rows", "17"]))
     np.testing.assert_allclose(stage["output"], reference, atol=1e-3, rtol=1e-2)
     error = max(abs(reference - stage.pop("output")))
-    print(json.dumps(dict(stage=stage, max_projection_error=error, router_top4=routed,
-                          max_router_error=max(abs(logits-scalar)), reference_body_bytes=
-                          8+length+len(raw)+len(scales)+32*2880*2+64)))
+    print(json.dumps(dict(stage=stage, max_projection_error=error, **routing)))
 
 
 if __name__ == "__main__":

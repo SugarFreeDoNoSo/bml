@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resultados y comparativas · BML</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./charts.css">
+</head>
+<body><main>
+  <nav aria-label="Principal"><a class="brand" href="./">BML<span> / PROJECT BOARD</span></a><a href="./">Planes</a><a href="./resultados.html" aria-current="page">Resultados y comparativas</a></nav>
+  <header><p class="eyebrow">INFORME DEL PILOTO · GPT-OSS-20B</p><h1>Resultados y<br><em>comparativas.</em></h1>
+    <p class="intro">Mediciones locales de una proyección y de la subcapa MoE 0. La comparación CPU–GPU usa precios de Ohio; todavía no hay rendimiento medido en EC2.</p>
+    <a href="{{SOURCE}}/resultados-cpu-gpu.md">Leer el informe completo ↗</a></header>
+  <section><h2>Dos contenedores, la misma proyección</h2>
+    <p>17 filas del experto 4, una CPU por contenedor y dos calentamientos excluidos. Error absoluto máximo frente a NumPy: <strong>{{ERROR}}</strong>. Los bytes indican lecturas lógicas de pesos e índice, no tráfico de red. El residente los lee al arrancar.</p>
+    <div class="grid">{{PROJECTION}}</div>
+    <p><a href="{{SOURCE}}/container-projection-results.json">Muestras por petición ↗</a></p>
+  </section>
+  <section><h2>Subcapa MoE 0 en CPU</h2><p>Mediana local de diez muestras por secuencia con los pesos de ambas rutas residentes. La subcapa incluye cuatro expertos; no mide un token completo.</p>
+    {{LAYER}}<p><a href="{{SOURCE}}/ec2-local-results.json">Datos de la subcapa y paridad ↗</a></p></section>
+  <section><h2>CPU y GPU a igual coste de cómputo</h2>
+    <p>Tarifas públicas Linux On-Demand de Ohio, vigentes desde {{EFFECTIVE_DATE}}. Se compara el tiempo que compra una hora de CPU en dólares, sin almacenamiento ni red.</p>
+    <div class="grid">{{COST}}</div>
+    <aside><strong>Umbral de equilibrio: {{RATIO}}×.</strong> La L4 tendría que procesar esa cantidad de entradas correctas por segundo por cada una de la CPU. No se ha medido ese cociente. En el preflight había 0 vCPU de cuota G/VT y se necesitaban 4.</aside>
+    <a href="{{SOURCE}}/ec2-price-comparison.json">Tarifas y SKU de la comparación ↗</a></section>
+  <footer><a href="./">Volver al tablero</a><a href="{{SOURCE}}/ec2-comparison.md">Protocolo CPU/L4 ↗</a></footer>
+</main></body></html>
