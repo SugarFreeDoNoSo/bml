@@ -108,9 +108,10 @@ def assemble(expected, replies, width, first_row, rows):
     return output
 
 
-def run(pack, tensor, expert, vector, first_row, rows, workers, verify_delivery=False):
+def run(pack, tensor, expert, vector, first_row, rows, workers, verify_delivery=False, batch_size=None):
     if (not vector or len(vector) % 32 or not all(map(math.isfinite, vector))
-            or first_row < 0 or rows < 1 or workers < 1):
+            or first_row < 0 or rows < 1 or workers < 1
+            or (batch_size is not None and batch_size < 1)):
         raise ValueError("invalid projection")
     start = time.perf_counter_ns()
     index = (pack / "index.jsonl").read_bytes()
@@ -125,11 +126,18 @@ def run(pack, tensor, expert, vector, first_row, rows, workers, verify_delivery=
         block = expected[key]
         return key, project(source.read(block.offset, block.length), block, vector)
 
+    keys = list(expected)
+    batch_size = batch_size or len(keys)
+    batches = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(invoke, key) for key in expected]
-        replies = (f.result() for f in as_completed(futures))
-        if verify_delivery:
-            replies = list(replies)
+        replies = []
+        for offset in range(0, len(keys), batch_size):
+            batch = keys[offset:offset + batch_size]
+            tick = time.perf_counter_ns()
+            futures = [pool.submit(invoke, key) for key in batch]
+            replies.extend(f.result() for f in as_completed(futures))
+            batches.append(dict(blocks=len(batch), elapsed_ns=time.perf_counter_ns()-tick,
+                                serialized_bytes=sum(expected[key].length for key in batch)))
         output = assemble(expected, replies, width, first_row, rows)
     elapsed = time.perf_counter_ns()-start
     delivery = {}
@@ -143,7 +151,7 @@ def run(pack, tensor, expert, vector, first_row, rows, workers, verify_delivery=
                         max_replay_error=max(abs(a-b) for a,b in zip(replay,output)))
     return dict(output=output, blocks=len(blocks), valid_bytes=rows * width * 17,
                 serialized_bytes=sum(b.length for b in blocks), padding_bytes=0, index_bytes=len(index),
-                elapsed_ns=elapsed, **delivery,
+                elapsed_ns=elapsed, batches=batches, header_bytes=len(blocks)*HEADER.size, **delivery,
                 process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
 
 
@@ -156,6 +164,7 @@ if __name__ == "__main__":
     p.add_argument("--rows", type=int, required=True)
     p.add_argument("--first-row", type=int, default=0)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--batch-size", type=int, help="maximum indexed blocks per dispatch barrier")
     args = p.parse_args()
     print(json.dumps(run(args.pack, args.tensor, args.expert, json.loads(args.activation.read_text()),
-                         args.first_row, args.rows, args.workers), allow_nan=False))
+                         args.first_row, args.rows, args.workers, batch_size=args.batch_size), allow_nan=False))

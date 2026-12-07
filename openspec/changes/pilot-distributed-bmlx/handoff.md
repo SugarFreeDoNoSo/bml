@@ -1,5 +1,8 @@
 # Distributed BMLX handoff
 
+[Resultados CPU y comparación con GPU a igual coste](resultados-cpu-gpu.md):
+mediciones locales, precios de Ohio, umbral de rendimiento y estado del preflight.
+
 The local reference covers two deterministic inputs to the first 20b MoE sublayer. Both routes and outputs passed the independent FP32 check. Rust covers the projections; the whole-sublayer resident CPU cache control uses Python. The L4, optional RTX 3050 parity check and cloud microprobe require independent execution. This branch contains reproducible methods and grants no authority to provision resources.
 
 From the repository root, use an empty fixture path and the pinned Rust toolchain:

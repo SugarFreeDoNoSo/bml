@@ -10,6 +10,7 @@ import statistics
 import time
 
 from offline import BLOCK, fixture, verify
+from budget import claim, reserve
 
 
 def schedule():
@@ -102,6 +103,8 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--authorized-record",type=Path)
+    mode.add_argument("--reserve",type=Path, help="reserve estimated costs before provisioning")
+    p.add_argument("--budget-ledger",type=Path, help="operator's shared cumulative ledger")
     mode.add_argument("--summary",type=Path)
     mode.add_argument("--session-policy",type=Path)
     args=p.parse_args()
@@ -112,10 +115,17 @@ if __name__=="__main__":
         arn,_=admit(record)
         print(json.dumps({"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction",
               "Resource":arn,"Condition":{"DateLessThan":{"aws:CurrentTime":record["valid_until"]}}}]},indent=2))
-    elif args.authorized_record:
-        rec=json.loads(args.authorized_record.read_text())
+    elif args.authorized_record or args.reserve:
+        if args.budget_ledger is None:
+            p.error("--budget-ledger is required")
+        rec=json.loads((args.authorized_record or args.reserve).read_text())
         if not re.fullmatch("[a-zA-Z0-9-]{1,64}",rec["reservation_id"]):
             raise ValueError("invalid reservation ID")
+        admit(rec)
+        if args.reserve:
+            reserve(args.budget_ledger, rec)
+            raise SystemExit(0)
+        claim(args.budget_ledger, rec)
         def rotate():
             if input("Operator: update the same stack to epoch B, verify Active/Successful, then enter B: ") != "B":
                 raise ValueError("epoch transition unconfirmed")

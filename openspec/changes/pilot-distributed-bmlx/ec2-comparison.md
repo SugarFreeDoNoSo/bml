@@ -28,6 +28,15 @@ CUDA pre-expands original packed E2M1 nibbles and E8M0 scales into dense FP32 on
 
 ## Operational estimate and launch gates
 
+Read-only Ohio preflight, 2026-12-07 (AWS MCP): Service Quotas returned
+16 Standard and 0 G/VT On-Demand vCPUs. EC2 returned no pending or running
+instances, three default subnets with public-IP assignment, no VPC endpoints,
+and a single route table with local and internet-gateway routes only. There
+were no account-owned AMIs. The G6 and C7i offerings checked were listed in
+all three AZs; this does not establish capacity or a usable private artifact
+path. The L4 quota and private-network gates were not met. No resources
+were provisioned and no CUDA or billing result was collected.
+
 Use the current regional price list for both instance types, boot volumes, storage, requests, logs, transfer and cleanup. Reconcile the proposed upper bound with the private ledger before starting.
 
 1. Confirm connected account, region, available Standard On-Demand vCPUs >=8 and G/VT On-Demand vCPUs >=4 after existing use. Check SKU offering, AZ/subnet and actual start result. Quota and dry-run do not prove available capacity.

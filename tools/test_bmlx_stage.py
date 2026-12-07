@@ -53,5 +53,16 @@ class StageTest(unittest.TestCase):
             self.assertEqual(replay["output"], [48., 48.])
             self.assertEqual(replay["retry_bytes"], len(raw))
             self.assertEqual(replay["max_replay_error"], 0.)
+            record = struct.pack("<4sII", b"BMLX", 1, 1) + raw[12:29]
+            (root / "blocks.bmlx").write_bytes(record * 3)
+            entries = [dict(selected, first=i, offset=i*29, length=29, groups=1) for i in range(3)]
+            (root / "index.jsonl").write_text("\n".join(map(json.dumps, entries)))
+            grouped = run(root, "w", 1, [1., -2.]*16, 0, 3, 2, batch_size=2)
+            self.assertEqual(grouped["output"], [48.] * 3)
+            self.assertEqual([(b["blocks"], b["serialized_bytes"]) for b in grouped["batches"]],
+                             [(2, 58), (1, 29)])
+            self.assertEqual(grouped["header_bytes"] + grouped["valid_bytes"], 87)
+            self.assertTrue(all(0 < b["elapsed_ns"] <= grouped["elapsed_ns"] for b in grouped["batches"]))
+            (root / "index.jsonl").write_text(json.dumps(selected))
             (root / "blocks.bmlx").write_bytes(raw[:-1])
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)

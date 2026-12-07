@@ -206,9 +206,14 @@ class BenchmarkContracts(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "wait4"), "individual child resource accounting requires wait4")
     def test_peak_rss_belongs_to_each_process_not_earlier_children(self):
+        import resource
+        # On Linux the child's peak includes the fork before exec. Exceed the
+        # suite runner's own high-water mark even when it has imported NumPy.
+        parent_peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_bytes = parent_peak if sys.platform == "darwin" else parent_peak * 1024
         with tempfile.TemporaryDirectory() as directory:
             measurements = []
-            for index, size in enumerate((32 * 1024 * 1024, 1024 * 1024)):
+            for index, size in enumerate((peak_bytes + 16 * 1024 * 1024, 1024 * 1024)):
                 command = [sys.executable, "-c", f"import json; data=bytearray({size}); print(json.dumps({{'bytes':len(data)}}))"]
                 output, measured = benchmark.measure(command, Path(directory) / f"child-{index}", 10, None)
                 self.assertEqual(output, {"bytes": size})

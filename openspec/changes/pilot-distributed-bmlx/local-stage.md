@@ -15,4 +15,14 @@ One local run returned ordered IDs 4, 29, 26, 13 and zero maximum absolute discr
 
 The stage consumes full indexed blocks over the declared row span. New indexes carry groups per row. With a legacy index, the caller supplies the original input width via the activation. A result key scopes the partition to the index digest and invocation inputs. The local barrier checks row coverage as well as partition IDs. Retries with matching finite partials are idempotent, and a conflict aborts the stage.
 
+`--batch-size N` limits a dispatch barrier to N blocks. `batches` records
+caller wall time and serialized bytes from submission through receipt of each
+batch; `elapsed_ns` also includes planning and deterministic assembly.
+On 2026-12-07 the pinned 1530-group slice above returned one two-block batch:
+3,047,843 ns, 26,034 serialized bytes (24 header, 26,010 payload), zero
+padding, 572 index bytes, and 52,028 KiB process peak RSS. Stage time was
+3,695,844 ns. Both projection and router maximum errors were zero against
+the independent checker; top four IDs were `[4, 29, 26, 13]`. This measures
+17 rows of one projection, not a layer or a complete token.
+
 For full layer parity, use the same activation and checkpoint, gather gate/up and down projections and biases for all four selected experts, apply the checkpoint's gated activation and top-k mixing, and compare the full output vector against an independent model implementation with the declared tolerance. Four experts alone require 52,876,800 encoded weight bytes for these two projections, excluding bias and router. The current check exercises one routed projection slice. Full-layer and token-level timing remain pending.
