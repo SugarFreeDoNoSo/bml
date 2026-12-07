@@ -17,6 +17,12 @@
   <section><h2>Subcapa MoE 0 residente en CPU</h2>
   <p>Tiempo de ida y vuelta con ambas rutas residentes en el mismo proceso. La secuencia alterna A/B no es un lote de dos entradas.</p>
   {{SUBLAYER}}<a href="{{SOURCE}}/ec2-local-results.json">Series originales de la subcapa ↗</a></section>
+  <section><h2>Ohio · BMLX en CPU de CodeBuild</h2>
+  <p>Lecturas para cargar cuatro expertos, con 52 971 840 bytes por entrada en ambos casos:</p>
+  <table><tr><th>Organización</th><th>Lecturas</th><th>Tiempo residente observado</th></tr>
+  <tr><td>Por lotes</td><td><meter min="0" max="272" value="272"></meter> 272</td><td>7,328–7,485 s</td></tr>
+  <tr><td>Por experto</td><td><meter min="0" max="272" value="4"></meter> 4</td><td>7,331–7,535 s</td></tr></table>
+  <a href="{{SOURCE}}/../evaluate-gptoss-bmlx-cpu/resultados.md">Informe y muestras por entrada ↗</a></section>
   <aside>Estas mediciones no son tokens por segundo. La L4 sigue sin medición; la <a href="./resultados.html">comparación CPU–GPU</a> usa tarifas, no latencias GPU estimadas.</aside>
   <footer><a href="./">Volver al tablero</a><a href="{{SOURCE}}/resultados-cpu-gpu.md">Informe completo ↗</a></footer>
 </main></body></html>
