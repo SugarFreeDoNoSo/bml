@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Últimos benchmarks · BML</title>
+  <link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./charts.css">
+</head><body><main>
+  <nav aria-label="Principal"><a class="brand" href="./">BML<span> / PROJECT BOARD</span></a><a href="./">Planes</a><a href="./resultados.html">Resultados y comparativas</a><a href="./benchmarks.html" aria-current="page">Benchmarks</a></nav>
+  <header><p class="eyebrow">MEDICIONES DEL PILOTO · GPT-OSS-20B</p><h1>Últimos<br><em>benchmarks.</em></h1>
+  <p class="intro">Resultados locales publicados en el repositorio. Cada tabla compara la misma carga y muestra el número de muestras usadas en su mediana.</p></header>
+  <section><h2>Proyección en contenedores</h2>
+  <p>Experto 4, 17 filas, una CPU por contenedor. Los calentamientos no entran en las medianas. El error es la máxima diferencia absoluta frente a la referencia NumPy.</p>
+  {{LATENCY_CHART}}{{CONTAINERS}}
+  <a href="{{SOURCE}}/container-projection-results.json">Muestras de los contenedores ↗</a></section>
+  <section><h2>Pesos por tandas o por experto</h2>
+  <p>Comparar modalidades dentro de cada entrada. Las lecturas y los bytes corresponden a la carga de expertos; el tiempo residente se mide después de la carga.</p>
+  {{LAYOUT}}<a href="{{SOURCE}}/expert-layout-results.json">Muestras por entrada y organización de pesos ↗</a></section>
+  <section><h2>Subcapa MoE 0 residente en CPU</h2>
+  <p>Tiempo de ida y vuelta con ambas rutas residentes en el mismo proceso. La secuencia alterna A/B no es un lote de dos entradas.</p>
+  {{SUBLAYER}}<a href="{{SOURCE}}/ec2-local-results.json">Series originales de la subcapa ↗</a></section>
+  <aside>Estas mediciones no son tokens por segundo. La L4 sigue sin medición; la <a href="./resultados.html">comparación CPU–GPU</a> usa tarifas, no latencias GPU estimadas.</aside>
+  <footer><a href="./">Volver al tablero</a><a href="{{SOURCE}}/resultados-cpu-gpu.md">Informe completo ↗</a></footer>
+</main></body></html>

@@ -5,3 +5,9 @@ nav { flex-wrap: wrap; }
 .bar-label strong { font-variant-numeric: tabular-nums; }
 .bar-track { background: var(--line); margin: .3rem 0 .9rem; height: .65rem; border-radius: 4px; overflow: hidden; }
 .bar-track i { display: block; background: var(--accent); height: 100%; }
+.table-scroll { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+caption { text-align: left; color: var(--muted); }
+th, td { padding: .65rem; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child { text-align: left; }
+thead { background: var(--panel); }
