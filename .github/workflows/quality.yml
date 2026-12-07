@@ -30,6 +30,11 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust
         run: rustup show active-toolchain
+      - name: Install NumPy for BMLX tooling tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bmlx-test-env"
+          "$RUNNER_TEMP/bmlx-test-env/bin/python" -m pip install numpy==2.2.6
+          echo "$RUNNER_TEMP/bmlx-test-env/bin" >> "$GITHUB_PATH"
       - name: Tests, contracts, traceability, format and Clippy ratchet
         run: ./scripts/check.sh "$BASE_SHA"
       - name: Reports
