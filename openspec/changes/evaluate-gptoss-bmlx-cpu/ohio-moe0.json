@@ -1,0 +1,24 @@
+{
+  "region": "us-east-2",
+  "build": "bmlx-moe0-cpu-20261207-b:8f39b49d-2f0c-4067-927d-4de58bee1ecd",
+  "status": "SUCCEEDED",
+  "start_utc": "2026-12-07T09:51:07.581000Z",
+  "end_utc": "2026-12-07T09:53:14.141000Z",
+  "worker": "CodeBuild Linux BUILD_GENERAL1_LARGE, standard:7.0",
+  "source_revision": "f6738cf2cdb3851976e229a7c06d759994f98be2",
+  "numpy": "2.2.6",
+  "openblas_threads": 1,
+  "checkpoint": "openai/gpt-oss-20b@6cee5e81ee83917806bbde320786a8fb61efebee",
+  "parity": [
+    {"input": 0, "route": [4,9,21,26], "max_abs_error": 0.0004011756996078475, "bmlx_output_sha256": "43b720155186275d5f77f8fe4db71c216229a1e2a0b0cbcffddf7713af1f2665"},
+    {"input": 1, "route": [13,6,1,29], "max_abs_error": 0.00032982045775042934, "bmlx_output_sha256": "2698b1f11d0f488d5ec5c069071771152188452f34040d209654c78f3e04610b"}
+  ],
+  "runs": [
+    {"input":0,"mode":"batch","expert_reads":272,"expert_bytes":52971840,"peak_rss_kib":91832,"resident_s":[7.477169052000022,7.442314371000009]},
+    {"input":1,"mode":"batch","expert_reads":272,"expert_bytes":52971840,"peak_rss_kib":92020,"resident_s":[7.328325115000041,7.485272491999979]},
+    {"input":0,"mode":"expert","expert_reads":4,"expert_bytes":52971840,"peak_rss_kib":91904,"resident_s":[7.442394942000021,7.3306423129999985]},
+    {"input":1,"mode":"expert","expert_reads":4,"expert_bytes":52971840,"peak_rss_kib":91924,"resident_s":[7.498006169000007,7.534841433999986]}
+  ],
+  "budget": {"duration_limit_minutes":40,"hold_usd":2,"billed_usd":null,"previous_hold_usd":2,"pilot_ceiling_usd":50},
+  "verified_absent": ["CodeBuild project", "IAM role", "CloudWatch log group"]
+}
