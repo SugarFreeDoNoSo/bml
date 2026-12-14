@@ -47,3 +47,15 @@ Los microensayos de [4](writes-4.txt) y [16](writes-16.txt) particiones usan soc
 ## EML con residuos
 
 Se reservaron los pares capa/experto 4/101, 18/173, 29/89 y 35/225. [Las 12 matrices](eml.json) abarcan 12.582.912 pesos Q4_K y 300 tramas. Las entradas y salidas reconstruidas tienen el mismo SHA-256. El programa de 53 operaciones añade 108 bytes. Los 6.772.066 bytes finales ahorran 4,45 % respecto de 7.087.488 bytes enmarcados, o 4,33 % respecto del archivo de matrices original. rANS ocupó 6.907.935 bytes y el predictor aritmético 6.771.958. Los 300 payloads de EML coincidieron con los aritméticos. El pico de proceso fue 37.532 KiB y la lectura dispersa tardó 21,93 s con competencia de disco. Se descarta este programa EML para la ruta crítica. Reabrir con un predictor que supere al aritmético incluyendo programa, memoria y costo de restauración.
+
+## Geometría de los objetos
+
+El [ensayo de reconstrucción](geometry.json) recorre los 762 tensores y el índice con sus offsets y rellenos originales. Para cada límite se comparan orden de archivo y agrupación por destino. El escritor calcula SHA-256 mientras escribe. El lector verifica versión, digest del índice, rangos disjuntos y completos, cada objeto y el núcleo completo. Las seis reconstrucciones recuperaron el mismo digest. La versión experimental v2 vive en un directorio temporal y conserva intacta la publicación v1 para volver a ella sin migración destructiva.
+
+| Límite | Objetos por variante | Bytes si ambos destinos leen el orden original | Bytes agrupados |
+|---|---:|---:|---:|
+| 256 MiB | 56 | 17.998.254.080 | 15.334.821.888 |
+| 128 MiB | 111 | 17.192.947.712 | 15.334.821.888 |
+| 64 MiB | 221 | 16.253.423.616 | 15.334.821.888 |
+
+Agrupar a 256 MiB elimina 2.663.432.192 bytes duplicados, un 14,80 % del tráfico del núcleo con dos destinos. La matriz mide reconstrucción en el disco de EC2, con otras actividades de E/S. La cifra de transferencia suma el tamaño de los objetos que leería cada etapa. El tiempo de arranque de este formato en S3 sigue sin medirse.

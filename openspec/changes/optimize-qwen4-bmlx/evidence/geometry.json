@@ -1,0 +1,86 @@
+[
+  {
+    "cap": 268435456,
+    "grouped": false,
+    "objects": 56,
+    "manifest_bytes": 23994,
+    "index": "324f3ec48482330b28d773d9cf885e4cf29a604d26c15173fd01725398fe50f6",
+    "write_s": 124.33651507400009,
+    "restore_s": 164.67749234600024,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      14508593152,
+      3489660928
+    ]
+  },
+  {
+    "cap": 268435456,
+    "grouped": true,
+    "objects": 56,
+    "manifest_bytes": 23950,
+    "index": "d47d2b574af02ce5b61e6150183369cf9eead7fec121d3730b42d9dcf3653a0c",
+    "write_s": 95.43322119599998,
+    "restore_s": 162.3997778969997,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      13168590848,
+      2166231040
+    ]
+  },
+  {
+    "cap": 134217728,
+    "grouped": false,
+    "objects": 111,
+    "manifest_bytes": 31686,
+    "index": "14251f14b34e6293ccc95c41bf12078a830facba767f1f2f35969c9d15a4a1aa",
+    "write_s": 53.06707329400024,
+    "restore_s": 112.68265598900007,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      14105939968,
+      3087007744
+    ]
+  },
+  {
+    "cap": 134217728,
+    "grouped": true,
+    "objects": 111,
+    "manifest_bytes": 31643,
+    "index": "146059e933841bd07edce0d01b9fd6d4a70e9cd55a26e42169149ab97dd87186",
+    "write_s": 81.593973258,
+    "restore_s": 180.99652140699982,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      13168590848,
+      2166231040
+    ]
+  },
+  {
+    "cap": 67108864,
+    "grouped": false,
+    "objects": 221,
+    "manifest_bytes": 46667,
+    "index": "7781e0175764bc294cd8e05008a49463e4847f87a13a5e21a2574c7937e954f8",
+    "write_s": 81.28896382799985,
+    "restore_s": 181.77304632300002,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      13636177920,
+      2617245696
+    ]
+  },
+  {
+    "cap": 67108864,
+    "grouped": true,
+    "objects": 221,
+    "manifest_bytes": 46624,
+    "index": "aaf2fbeb26f818fb1a5d9edc2d002370fda1f817226337a3871a7c8cf0c8209e",
+    "write_s": 75.53436254600001,
+    "restore_s": 140.13352777299997,
+    "restored": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "stage_bytes": [
+      13168590848,
+      2166231040
+    ]
+  }
+]

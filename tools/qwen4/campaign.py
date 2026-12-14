@@ -93,6 +93,20 @@ def run(s3, bucket, tag, release):
         summary["arrivals"] = arrivals
         cases = ";".join(f"1 {lanes} 8 8 1 {threads} 1"
                          for threads in (2,4) for lanes in (1,2,4))
+        if (root/"loopback.py").exists():
+            with open("loopback.log","xb") as out, open("loopback.err","xb") as err:
+                proc = subprocess.Popen([sys.executable,"loopback.py",cases],stdout=out,
+                                        stderr=err,start_new_session=True)
+                try:
+                    proc.wait(timeout=600)
+                except subprocess.TimeoutExpired:
+                    import signal
+                    os.killpg(proc.pid,signal.SIGKILL)
+                    proc.wait()
+            upload("loopback.log",Path("loopback.log").read_bytes())
+            upload("loopback.err",Path("loopback.err").read_bytes()[-12000:])
+            summary["loopback_status"] = proc.returncode
+            save()
         with open("matrix.log","xb") as out, open("matrix.err","xb") as err:
             with subprocess.Popen(command,stdout=out,stderr=err,start_new_session=True,
                                   env=dict(os.environ,BMLX_CASES=cases,**env)) as job:

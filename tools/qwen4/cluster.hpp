@@ -4,6 +4,8 @@
 #include "coverage.hpp"
 #ifndef BMLX_GRAPH_ONLY
 #include <gguf.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #endif
 #include <algorithm>
 #include <memory>
@@ -171,7 +173,10 @@ struct Cluster {
         }
     }
 
+    std::vector<std::shared_ptr<void>> source_files;
     void distribute(int nfiles, char **paths) {
+        const bool mapped=getenv("BMLX_MMAP_REFERENCE");
+        check(!mapped || local,"only the source adapter may map input weights");
         auto begin=now();
         std::array<std::array<bool,3>,layers> seen{};
         std::array<WeightBundle,nodes> bundles;
@@ -180,6 +185,17 @@ struct Cluster {
         for (int s=0;s<nfiles;s++) {
             std::unique_ptr<FILE,decltype(&fclose)> file(fopen(paths[s],"rb"),fclose);
             check(file!=nullptr,"GGUF open");
+            size_t bound=0;
+            const unsigned char *mapping=nullptr;
+            if (mapped) {
+                struct stat st{};
+                check(!fstat(fileno(file.get()),&st) && st.st_size>0 && S_ISREG(st.st_mode),"reference extent");
+                bound=st.st_size;
+                void *ptr=mmap(nullptr,bound,PROT_READ,MAP_PRIVATE,fileno(file.get()),0);
+                check(ptr!=MAP_FAILED,"reference mmap");
+                source_files.emplace_back(ptr,[bound](void *p){munmap(p,bound);});
+                mapping=static_cast<const unsigned char *>(ptr);
+            }
             std::unique_ptr<gguf_context,decltype(&gguf_free)> meta(
                 gguf_init_from_file(paths[s],{true,nullptr}),gguf_free);
             auto *g=meta.get();
@@ -204,12 +220,15 @@ struct Cluster {
                       shape[2]==experts && shape[3]==1 && supported(type),"expert layout");
                 size_t size=ggml_row_size(type,ncols(k))*shape[1];
                 check(size*experts==gguf_get_tensor_size(g,id),"tensor bytes");
-                check(!fseeko(file.get(),gguf_get_data_offset(g)+gguf_get_tensor_offset(g,id),
-                              SEEK_SET),"seek");
+                auto start=gguf_get_data_offset(g);
+                auto offset=gguf_get_tensor_offset(g,id);
+                if (mapped) check(start<=bound && offset<=bound-start &&
+                                  size*experts<=bound-start-offset,"truncated mapped expert");
+                else check(!fseeko(file.get(),start+offset,SEEK_SET),"seek");
                 std::vector<unsigned char> data(sizeof(Header)+size),frames;
                 auto *src=data.data()+sizeof(Header);
                 for (unsigned e=0;e<experts;e++) {
-                    check(fread(src,1,size,file.get())==size,"short projection");
+                    if (!mapped) check(fread(src,1,size,file.get())==size,"short projection");
                     const unsigned key=layer*experts+e, node=owner(key);
                     if (local) {
                         const auto len=fused ? size/2 : size;
@@ -217,7 +236,8 @@ struct Cluster {
                             auto &m=bank[key][k+j];
                             m.type=type;
                             m.rows=nrows(k+j);
-                            m.data.assign(src+j*len,src+(j+1)*len);
+                            if (mapped) m.mapped=mapping+start+offset+e*size+j*len;
+                            else m.data.assign(src+j*len,src+(j+1)*len);
                         }
                         bytes[node]+=size;
                     } else if (!fused && !sample && !macros && data.size()<=cap) {

@@ -181,6 +181,7 @@ struct Activation {
 struct Matrix {
     ggml_type type=GGML_TYPE_COUNT;
     unsigned rows=0;
+    const unsigned char *mapped=nullptr;
     std::vector<unsigned char> data;
     void append(Header h, int fd) {
         check(h.kind<=Down && supported(h.type),"type");
@@ -200,7 +201,8 @@ struct Matrix {
         check(dot,"dot kernel");
         scratch.ensure(trait->vec_dot_type,cols,x);
         const size_t stride=ggml_row_size(type,cols);
-        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch.bytes,0,1);
+        const auto *base=mapped?mapped:data.data();
+        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,base+stride*r,0,scratch.bytes,0,1);
     }
     void multiply(int cols,const float *x,float *out) const {
         Prepared scratch;

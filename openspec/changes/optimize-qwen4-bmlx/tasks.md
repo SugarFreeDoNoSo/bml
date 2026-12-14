@@ -34,7 +34,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [x] 3.1 [D1] Iniciar la carga del banco desde el plan verificado en paralelo con la restauración del grafo. Probar ambos órdenes de finalización y una rama interrumpida.
 - [x] 3.2 [D2] Comparar 1, 2 y 4 lecturas por etapa con memoria acotada. Registrar GET, hash, escritura, mapeo y fallos de página. Inyectar lecturas cortas y rangos incorrectos.
 - [x] 3.3 [D2] Evaluar caché compartida por contenido, lectores concurrentes y publicación atómica. Probar fallo de un escritor, expulsión durante lectura y archivos dispersos incompletos.
-- [ ] 3.4 [D2] Evaluar agrupación por destino, objetos de 64, 128 y 256 MiB y hash durante escritura. Verificar reconstrucción, identidad, versionado y reversión antes de comparar arranques.
+- [x] 3.4 [D2] Evaluar agrupación por destino, objetos de 64, 128 y 256 MiB y hash durante escritura. Verificar reconstrucción, identidad, versionado y reversión antes de comparar arranques.
 - [x] 3.5 [D3] Medir cabecera y vector por experto frente a escritura vectorizada y grupos de 2 y 4. Verificar negociación, subtramas de hasta 24 KiB, vaciado parcial y tiempos de espera.
 - [x] 3.6 [D3] Comparar lectura fija y por disponibilidad. Dispersar por identidad y conservar la reducción original. Simular retraso, duplicado, respuesta obsoleta, desconexión y falta de finitud.
 - [x] 3.7 [D4] Preparar una entrada por fila y tipo compatible para gate y up. Verificar byte a byte contra dos conversiones independientes y medir el ahorro real.

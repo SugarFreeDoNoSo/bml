@@ -213,3 +213,18 @@ class QualityGate(unittest.TestCase):
             self.assertEqual(jobs[-2:], [["fixed"],["natural"]])
             self.assertEqual(len(Path(opts["BMLX_FORK_TEST"]).read_text().splitlines()),len(jobs))
             self.assertEqual(len(arrivals),15)
+
+
+class LocalTCP(unittest.TestCase):
+    def test_read_only_source_binds_prefix(self):
+        from qwen4.loopback import Local
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root/"piece").write_bytes(b"data")
+            gate = Local(root,"test")
+            item = gate.get_object("local","q4/test/piece")
+            with item["Body"] as f:
+                self.assertEqual(f.read(),b"data")
+            for key in ("q4/test/../file","q4/old/piece","q4/test/..","q4/test//etc"):
+                with self.assertRaises(ValueError):
+                    gate.get_object("local",key)
