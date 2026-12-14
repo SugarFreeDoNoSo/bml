@@ -4,9 +4,11 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 
 ## 1. Instrumentación y precisión
 
-- [ ] 1.1 [E1] Fijar las identidades del control, las cargas y la intervención. Probar que el validador distingue un cambio de revisión, política, topología o entrada no declarado.
-- [ ] 1.2 [E1, E4] Recalcular sin AWS ambas trazas de IDs y logits con los tres casos calientes. Verificar 384 tokens de decode, 390 salidas medidas, 408 IDs totales y contabilidad de bytes por canal. Agregar casos truncados y alterados.
-- [ ] 1.3 [E2] Añadir reproducción con historial forzado a la suite y al sondeo de logits, con comparación por posición, margen de los dos máximos, errores, huellas y selección natural y enmascarada.
+[Resultados y pruebas de 1.1–1.3](evidence/README.md) · [Guía de reproducción](../../../tools/qwen4/REPLAY.md)
+
+- [x] 1.1 [E1] Fijar las identidades del control, las cargas y la intervención. Probar que el validador distingue un cambio de revisión, política, topología o entrada no declarado.
+- [x] 1.2 [E1, E4] Recalcular sin AWS ambas trazas de IDs y logits con los tres casos calientes. Verificar 384 tokens de decode, 390 salidas medidas, 408 IDs totales y contabilidad de bytes por canal. Agregar casos truncados y alterados.
+- [x] 1.3 [E2] Añadir reproducción con historial forzado a la suite y al sondeo de logits, con comparación por posición, margen de los dos máximos, errores, huellas y selección natural y enmascarada.
 - [ ] 1.4 [E2] Reproducir las divergencias de Valparaíso y estrellas con lotes de 1, 2 y 4. Cambiar una variable por vez, localizar la primera capa divergente y adjuntar prueba de regresión a la tarea 4.5 del piloto.
 - [ ] 1.5 [E2] Comprobar aislamiento al permutar vecinos, retirar y reutilizar cupos, forzar empates y EOG e inyectar logits no finitos. Probar que un fallo invalida la promoción exacta.
 - [ ] 1.6 [E3] Instrumentar operaciones y fases de ambos procesos y workers. Correlacionar eventos, separar intervalos solapados y medir CPU, memoria, fallos de página y bytes de ida y vuelta.

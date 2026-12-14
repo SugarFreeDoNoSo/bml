@@ -12,6 +12,7 @@ else:
 
 
 def summarize_suite(log):
+    require(not records(log, "REPLAY"), "diagnostic replay has no throughput")
     require(log.strip().endswith("COMPLETE"), "unfinished suite")
     resident = single(log, "RESIDENT")
     count = int(resident["nodes"])

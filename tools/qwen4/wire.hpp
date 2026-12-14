@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <stdexcept>
+#include "check.hpp"
 #include <vector>
 
 extern "C" void ggml_vec_swiglu_f32(int, float *, const float *, const float *);
@@ -39,9 +39,6 @@ static_assert(sizeof(Header)==32 && sizeof(float)==4);
 inline double now() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
-}
-inline void check(bool ok, const char *msg) {
-    if (!ok) throw std::runtime_error(msg);
 }
 inline int tune(int fd) {
     check(fd>=0,"socket");

@@ -1,5 +1,10 @@
 #pragma once
 #include "greedy.hpp"
+#include "replay.hpp"
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <numeric>
 #include <sys/resource.h>
 #include <sstream>
 
@@ -14,10 +19,18 @@ const std::array<std::string,5> prompts={
     "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
-int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool fixed,int &masked) {
+int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool fixed,int &masked,
+                 Replay &replay,int lane,int step) {
     auto local=[&] {
-        return greedy_token(llama_get_logits_ith(ctx,row),n,fixed,masked,
-                            [&](int id){return llama_vocab_is_eog(vocab,id);});
+        const float *scores=llama_get_logits_ith(ctx,row);
+        int choice=greedy_token(scores,n,fixed,masked,[&](int id){return llama_vocab_is_eog(vocab,id);});
+        if (replay.enabled()) {
+            char piece[512];
+            int len=llama_token_to_piece(vocab,choice,piece,sizeof piece,0,false);
+            check(len>=0 && len<=int(sizeof piece),"replay token text");
+            replay.record(lane,step,row,choice,scores,piece,len);
+        }
+        return choice;
     };
 #ifdef BMLX_DAG
     return bmlx_dag::selected(n,local);
@@ -61,6 +74,18 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         input[s].resize(k);
         prefix+=k;
     }
+    Replay replay;
+    bool writer=true;
+#ifdef BMLX_DAG
+    writer=bmlx_dag::program.stage!=1;
+#endif
+    replay.start(first,steps,n,fixed,chunk,input,[&](int tok){return llama_vocab_is_eog(vocab,tok);},writer);
+    if (replay.enabled()) {
+        puts("REPLAY diagnostic=1");
+#ifdef BMLX_DAG
+        bmlx_dag::check_replay(replay.header());
+#endif
+    }
     auto add=[&](int s,int tok) {
         int i=llama_batch_ext_add_token(batch,s,tok);
         check(i>=0 && llama_batch_ext_set_pos(batch,i,&pos[s]) &&
@@ -80,7 +105,8 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
             int count=std::min(chunk,len-i);
             for (int j=0;j<count;j++) add(s,input[s][i+j]);
             process(count);
-            if (i+count==len) out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s]));
+            if (i+count==len)
+                out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s],replay,s,0));
         }
     }
     const double prefill=now()-start,wait=c.barrier;
@@ -100,7 +126,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         llama_batch_ext_clear(batch);
         active.clear();
         for (int s=0;s<lanes;s++) {
-            auto tok=out[s].back();
+            auto tok=replay.next(s,i,out[s].back());
             if (!llama_vocab_is_eog(vocab,tok)) {
                 active.push_back(s);
                 add(s,tok);
@@ -108,13 +134,15 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         }
         if (active.empty()) break;
         process(int(active.size()));
-        for (int r=0;r<int(active.size());r++)
-            out[active[r]].push_back(select_token(ctx,r,n,vocab,fixed,masked[active[r]]));
+        for (int r=0;r<int(active.size());r++) {
+            int s=active[r];
+            out[s].push_back(select_token(ctx,r,n,vocab,fixed,masked[s],replay,s,i+1));
+        }
         decoded+=int(active.size());
         ++rounds;
         full+=int(active.size())==lanes;
         latency.push_back(now()-mark);
-        if (rounds%256==0) {
+        if (!replay.enabled() && rounds%256==0) {
             double t=now();
             printf("WINDOW id=%d step=%d tokens=%d seconds=%.6f\n",
                    id,rounds,decoded-block_tokens,t-block_start);
@@ -128,6 +156,13 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
 #ifdef BMLX_DAG
     if (fixed) bmlx_dag::sync_masked(masked,steps);
 #endif
+    if (replay.enabled()) {
+        check(decoded==steps*lanes && full==steps,"short replay");
+        replay.finish();
+        llama_batch_ext_free(batch);
+        llama_free(ctx);
+        return;
+    }
     std::sort(latency.begin(),latency.end());
     auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
         1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
@@ -161,6 +196,8 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
 }
 void run_suite(llama_model *model,Cluster &c) {
     const char *cases=std::getenv("BMLX_CASES");
+    if (std::getenv("BMLX_REPLAY") || std::getenv("BMLX_REPLAY_DUMP"))
+        check(cases && !std::strchr(cases,';'),"one explicit case per replay");
     std::istringstream in(cases ? cases :
         "0 1 8 1 0 2;0 1 64 1 0 2;0 1 64 1 1 2;0 1 64 8 1 2;"
         "1 1 256 8 1 2;1 2 256 8 1 2;1 4 128 8 1 2");

@@ -1,5 +1,6 @@
 #pragma once
-#include "wire.hpp"
+#include "check.hpp"
+#include <cmath>
 
 namespace bmlx {
 template<class End>

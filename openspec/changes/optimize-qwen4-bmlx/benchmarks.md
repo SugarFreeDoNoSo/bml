@@ -20,9 +20,10 @@ El protocolo de IDs registró 20.447.232 bytes de residuales, 1.632 de IDs y 14.
 
 El [resumen](../qwen4-bmlx-16/ids/comparison.json) permite recalcular la sensibilidad. Si a y b son fracciones eliminadas del tiempo dentro y fuera del operador remoto, la tasa hipotética es `384 / (16,29416 × (1 − a) + 69,35464 × (1 − b))`. Si solo se reduce a la mitad el primero, da 4,955 t/s. Si desaparece, 5,537 t/s. Para 6 t/s con el tiempo remoto fijo se necesitan 64 s de decode y un recorte del 31,2 % del resto. Los cambios de arquitectura pueden alterar ambas componentes.
 
-Para reproducir el control histórico sin usar AWS, desde la raíz del repositorio ejecutar
+Para verificar los registros de ambas etapas y reproducir el control histórico sin usar AWS, ejecutar desde la raíz del repositorio
 
 ```sh
+python3 tools/qwen4/evidence.py
 d=openspec/changes/qwen4-bmlx-16/ids
 python3 tools/qwen4/compare_full.py "$d/logits.txt" "$d/ids.txt"
 ```

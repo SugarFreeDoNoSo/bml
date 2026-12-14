@@ -18,6 +18,7 @@ static void team(bool first,int fd) {
     program.stage=first?1:2;
     program.cut=20;
     ready();
+    check_replay("same diagnostic inputs");
     ggml_cpu_init();
     auto *ctx=ggml_init({8*1024*1024,nullptr,false});
     auto *res=ggml_new_tensor_3d(ctx,GGML_TYPE_F32,8,2,2);
@@ -97,6 +98,12 @@ static void test_ids() {
     rejects([&]{selected(32,pick);});
     rejects([&]{selected(32,[]{return 32;});});
     check(recv(pair[0],&id,4,MSG_DONTWAIT)==-1 && errno==EAGAIN,"extra payload");
+    program.stage=1;
+    peer=pair[0];
+    check_replay("A");
+    program.stage=2;
+    peer=pair[1];
+    rejects([]{check_replay("B");});
     program.stage=1;
     peer=pair[0];
     auto read_id=[] {selected(32,[]{return 0;});};

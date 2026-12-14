@@ -1,12 +1,12 @@
 # Optimización integral de Qwen4 en BMLX
 
-**Estado de la propuesta** · Planificación. Aquí se define el próximo ciclo de trabajo. Las [mediciones existentes](../qwen4-bmlx-16/ids/README.md) pertenecen al piloto.
+**En implementación** · [Tareas 1.1–1.3 verificadas localmente](evidence/README.md). Las [mediciones existentes](../qwen4-bmlx-16/ids/README.md) pertenecen al piloto.
 
 [Propuesta](proposal.md) · [Diseño](design.md) · [Protocolo y presupuesto](benchmarks.md) · [Lista de tareas](tasks.md)
 
-## Por dónde empezar
+## Próximo ensayo
 
-Comenzar por 1.1–1.3 con las trazas existentes y el historial fijo. Priorizar localizar la divergencia entre lotes y perfilar el tiempo fuera de los expertos. El siguiente control de arquitectura es el banco BMLX integral compartido en una tarea de cuatro hilos. Comparar réplicas antes de invertir en un pipeline.
+Reproducir Valparaíso y estrellas con [historial forzado](../../../tools/qwen4/REPLAY.md) para localizar la primera capa divergente entre lotes. Después, perfilar el tiempo fuera de los expertos. El siguiente control de arquitectura es el banco BMLX integral compartido en una tarea de cuatro hilos. Comparar réplicas antes de invertir en un pipeline.
 
 | Etapa | Contrato y tareas | Dependencia | Resultado para decidir |
 |---|---|---|---|

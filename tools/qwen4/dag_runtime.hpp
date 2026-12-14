@@ -74,11 +74,29 @@ static void configure(const std::string &bank) {
 }
 static void ready() {
     if (peer<0) return;
-    const uint32_t expected=0x44414732u | (getenv("BMLX_FIXED") ? 0x80000000u : 0);
+    const uint32_t expected=0x44414732u | (getenv("BMLX_REPLAY") ? 0x20000000u : 0) |
+                            (getenv("BMLX_FIXED") ? 0x80000000u : 0);
     auto value=expected;
     write_all(peer,&value,sizeof value);
     read_all(peer,&value,sizeof value);
-    check(value==expected,"peer version or EOG mode mismatch");
+    check(value==expected,"peer version, replay or EOG mode mismatch");
+}
+// Before any diagnostic graph, compare the actual tokenization, EOG mask
+// and full forced inputs. Never send this metadata during timed runs.
+static void check_replay(const std::string &header) {
+    if (program.stage==3) return;
+    const uint64_t length=header.size();
+    if (program.stage==1) {
+        write_all(peer,&length,sizeof length);
+        write_all(peer,header.data(),length);
+    } else {
+        uint64_t received=0;
+        read_all(peer,&received,sizeof received);
+        check(received==length,"peer replay size mismatch");
+        std::string other(length,' ');
+        read_all(peer,other.data(),length);
+        check(other==header,"peer replay inputs mismatch");
+    }
 }
 // Version 2. A residual has a tensor body. Its acknowledgement has none.
 // Keep control separate from selection: the backend can split a logical batch
