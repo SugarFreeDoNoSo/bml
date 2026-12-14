@@ -43,3 +43,9 @@ El plan agrupado conserva los destinos de cada posición, ordena los envíos por
 ## Compilación del modelo de texto
 
 Separamos la identidad del despliegue y la planificación del cálculo. El plan especifica la topología y el hash del banco. El planificador entrega las conexiones al worker de grafo en el mismo host y sale del camino de datos. El worker de grafo conserva los estados por solicitud y calcula el router. Los workers de expertos siguen descargando exclusivamente su propia partición. El [formato y los límites](../../../tools/qwen4/FULL.md) se fijan a la revisión de CPU probada. El control histórico permite medir si la separación afecta los tokens, la carga y el rendimiento.
+
+## Grafo de operaciones y particiones
+
+El compilador Rust genera el programa lógico a partir del índice BMLX. Define la topología por capa y conserva una arista residual entre etapas, con una frontera configurable. Los pesos del grafo se publican en fragmentos direccionados por el SHA-256 de la imagen y su posición. El manifiesto de la publicación liga el programa al banco de expertos y permite asignar fragmentos completos a una o ambas etapas. Ver [formato, comandos y límites](../../../tools/qwen4/DAG.md).
+
+Cada proceso de grafo se responsabiliza de sus capas, transfiere datos directamente con el otro y comparte por turnos las conexiones de expertos. Un único lote está en vuelo. El paso de turno transmite también el contador de secuencias y la contabilidad de RPC. Las tres configuraciones comparan por separado el efecto del programa y el de la partición. Se comprueban las secuencias de salida antes de interpretar tasas.

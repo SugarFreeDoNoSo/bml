@@ -111,3 +111,19 @@ The full compiler SHALL generate a BMLX graph image and an expert bank from veri
 #### Scenario: Wrong image or wrong bank
 - **WHEN** an input has the wrong magic, malformed tensor extent or another manifest digest
 - **THEN** reject it before executing the graph without falling back to the source model.
+
+### Requirement: Compile and partition the text graph
+
+The Rust compiler SHALL derive layer operations, explicit residual dependencies and fragment ownership from the BMLX image. The runtime SHALL lower the generated layer graph to the pinned CPU kernels and support one or two graph processes without a persistent local model.
+
+#### Scenario: S3 deployment
+- **WHEN** publishing after the expert bank is complete
+- **THEN** store the remaining model in parts up to 256 MiB and commit a digest-bound DAG and part inventory last.
+
+#### Scenario: Two graph processes
+- **WHEN** splitting after layer 19
+- **THEN** each process loads only its assigned parts, checks their hashes and executes its portion. Residuals and logits travel directly between the processes, without scheduler intervention.
+
+#### Scenario: Corrupted deployment
+- **WHEN** a digest, length, assignment, dependency or bank identity fails validation
+- **THEN** reject the deployment before decoding. Do not silently fall back to GGUF.

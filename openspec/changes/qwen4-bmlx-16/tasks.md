@@ -46,3 +46,9 @@
 - [x] 8.2 Exclude the source format reader from the graph binary and test malformed images.
 - [x] 8.3 Transfer the planner's sockets to a graph worker and validate the handoff.
 - [x] 8.4 Run isolated inference and compare the emitted IDs, prefill, decode and memory against the GGUF control in Ohio.
+
+## 9. Rust layer graph and distributed execution
+
+- [x] 9.1 Compile typed layer operations, residual edges and part masks from the BMLX index.
+- [x] 9.2 Publish a versioned program and fragment inventory, and reject malformed downloads.
+- [x] 9.3 Implement direct graph-stage communication and expert socket ownership transfer.

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run after build.sh in the same disposable working directory.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+rustc --edition 2021 --test "$src/dag.rs" -o test-dag
+./test-dag
+rustc --edition 2021 -O "$src/dag.rs" -o bmlx-dag
+tmp=$(mktemp -d)
+cp llama/src/{llama-model-loader.cpp,models/qwen4exp.cpp} "$tmp/"
+restore() {
+    cp "$tmp/llama-model-loader.cpp" llama/src/
+    cp "$tmp/qwen4exp.cpp" llama/src/models/
+    rm -rf "$tmp"
+}
+trap restore EXIT
+python3 "$src/native_patch.py" llama
+python3 "$src/dag_patch.py" llama
+cmake --build build --target llama -j"${JOBS:-2}"
+cp build/src/libllama.a libdag.a
+g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O3 -std=c++17 -I llama/ggml/include -I llama/include \
+    -DBMLX_GRAPH_ONLY -DBMLX_DAG -ffunction-sections -fdata-sections \
+    "$src/main.cpp" "$src/core_runtime.cpp" -o bmlx-stage -static-libstdc++ -static-libgcc \
+    -Wl,--gc-sections libdag.a -Wl,--start-group libgraph-base.a build/ggml/src/libggml{,-cpu}.a \
+    -Wl,--end-group -ldl -lpthread
+nm bmlx-stage > "$tmp/symbols"
+if grep -E 'gguf_(init|write|set_|add_|get_meta)' "$tmp/symbols"; then exit 1; fi
+sha256sum bmlx-stage bmlx-dag

@@ -1,3 +1,6 @@
+#ifdef BMLX_DAG
+#include "dag_runtime.hpp"
+#endif
 // The scheduler passes connected sockets. This process owns the entire data plane.
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
@@ -8,6 +11,11 @@ int main(int argc,char **argv) try {
     remote=&cluster;
     cluster.configure();
     check(!cluster.manifest.empty(),"expert manifest required");
+    bool first=true;
+#ifdef BMLX_DAG
+    bmlx_dag::configure(cluster.manifest);
+    first=bmlx_dag::program.stage!=2;
+#endif
     if (!probe) {
         for (int i=0;i<nodes;i++) cluster.fd[i]=tune(std::stoi(argv[i+2]));
     }
@@ -21,9 +29,18 @@ int main(int argc,char **argv) try {
     printf("MODEL seconds=%.3f\n",now()-t);
     Run run(model);
     if (!probe) {
-        cluster.load_s3();
+#ifdef BMLX_DAG
+        bmlx_dag::ready();
+#endif
+        if (first) cluster.load_s3();
+#ifdef BMLX_DAG
+        bmlx_dag::ready();
+#endif
         run_suite(model,cluster);
-        cluster.stop();
+#ifdef BMLX_DAG
+        bmlx_dag::report();
+#endif
+        if (first) cluster.stop();
     }
     llama_model_free(model);
     llama_backend_free();
