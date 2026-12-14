@@ -85,12 +85,18 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     c.barrier=0;
     c.avoided=0;
     c.reuse=reuse;
+    const bool rotate=getenv("BMLX_ROTATE"),neighbor=getenv("BMLX_OTHER_PREFIX");
+    if (rotate || neighbor) {
+        check(getenv("BMLX_REPLAY") && lanes==2 && first==1 && c.local && !(rotate && neighbor),
+              "only one isolation variable");
+        printf("ISOLATION rotation=%d neighbor_prefix=%d\n",int(rotate),neighbor?3:2);
+    }
     int prefix=0;
     std::vector<int> masked(lanes);
     std::vector<Tokens> input(lanes),out(lanes);
     std::vector<int> pos(lanes);
     for (int s=0;s<lanes;s++) {
-        auto &p=prompts[first+s];
+        auto &p=prompts[neighbor && s==1 ? 3 : first+s];
         input[s].resize(128);
         int k=llama_tokenize(vocab,p.data(),p.size(),input[s].data(),128,false,false);
         check(k>0 && k<=128,"prompt length");
@@ -117,7 +123,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     (void)first_layer; (void)end_layer;
 #endif
     auto add=[&](int s,int tok,bool emit=true) {
-        int i=llama_batch_ext_add_token(batch,s,tok);
+        int i=llama_batch_ext_add_token(batch,(s+int(rotate))%lanes,tok);
         check(i>=0 && llama_batch_ext_set_pos(batch,i,&pos[s]) &&
               llama_batch_ext_set_output_logits(batch,i,emit),"token batch");
         ++pos[s];

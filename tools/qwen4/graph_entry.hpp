@@ -1,5 +1,6 @@
 #include "resident.hpp"
 #include "trials.hpp"
+#include "replicas.hpp"
 // The scheduler passes connected sockets. This process owns the entire data plane.
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
@@ -46,7 +47,8 @@ int main(int argc,char **argv) try {
 #ifdef BMLX_DAG
         bmlx_dag::ready();
 #endif
-        if (auto *schedule=getenv("BMLX_REPLAY_SERIES")) probes(model,cluster,schedule);
+        if (auto *jobs=getenv("BMLX_FORK_TEST")) replicas(model,cluster,jobs);
+        else if (auto *schedule=getenv("BMLX_REPLAY_SERIES")) probes(model,cluster,schedule);
         else if (auto *path=getenv("BMLX_SERVICE")) serve(model,cluster,path);
         else run_suite(model,cluster);
 #ifdef BMLX_DAG

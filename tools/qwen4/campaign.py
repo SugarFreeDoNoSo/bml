@@ -87,6 +87,24 @@ def run(s3, bucket, tag, release):
             summary["cases"][name]["timings"] = suite_report.summarize_suite(log.read_text())
         save()
 
+    if tag.startswith("matrix"):
+        import fork_matrix
+        env, jobs, arrivals = fork_matrix.prepare(root)
+        summary["arrivals"] = arrivals
+        cases = ";".join(f"1 {lanes} 8 8 1 {threads} 1"
+                         for threads in (2,4) for lanes in (1,2,4))
+        with open("matrix.log","xb") as out, open("matrix.err","xb") as err:
+            proc = subprocess.run(command,stdout=out,stderr=err,timeout=2100,
+                                  env=dict(os.environ,BMLX_CASES=cases,**env))
+        for name in ("matrix.log","matrix.err"):
+            upload(name,Path(name).read_bytes())
+        proc.check_returncode()
+        result = fork_matrix.finish(root,Path("matrix.log").read_text(),jobs,upload)
+        for i,item in result.items():
+            upload(f"group-{i}.json",json.dumps(item,allow_nan=False).encode())
+            summary["cases"][str(i)] = {k:v for k,v in item.items() if k not in ("service","cuts","cohorts")}
+        save()
+        return
     if Path("service_matrix.py").exists() and tag.startswith("service"):
         import service_matrix
         index, cases = service_matrix.prepare(root)

@@ -13,7 +13,7 @@ last = body.index("    // the MTP head reads", first)
 body = body[:first] + (src/"dag_lower.inc").read_text() + body[last:]
 for old, new in (
     ("if (hparams.ple_n_heads > 0) {", "const auto &plan=bmlx_dag::program;\n    if (plan.ple()) {"),
-    ("= build_inp_out_ids();", "= plan.stage==1 ? nullptr : build_inp_out_ids();"),
+    ("= build_inp_out_ids();", "= plan.stage==1 || (plan.stage==3 && n_outputs==0) ? nullptr : build_inp_out_ids();"),
     ("res->t_logits = cur;", "res->t_logits = plan.stage==2 ? bmlx_dag::reply(ctx0,cur) : cur;"),
 ):
     if body.count(old) != 1:
