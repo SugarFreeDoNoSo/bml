@@ -88,7 +88,7 @@ python3 "$src/suite_report.py" suite.txt >summary.json
 python3 "$src/fragment_probe.py" frames.bin >fragments.json
 ```
 
-Cada caso usa seis enteros separados por espacios. Se permiten hasta 32 casos separados por punto y coma.
+Cada caso usa seis enteros obligatorios y uno opcional separados por espacios. Se permiten hasta 32 casos separados por punto y coma.
 
 | Posición | Campo | Valores |
 |---|---|---|
@@ -98,13 +98,46 @@ Cada caso usa seis enteros separados por espacios. Se permiten hasta 32 casos se
 | 4 | Tamaño del bloque de prefill | 1 a 32 tokens |
 | 5 | Reutilizar activaciones | 0 o 1 |
 | 6 | Hilos del coordinador | 1 a 16, independiente del hilo único de cada worker |
+| 7 | Agrupar las solicitudes por worker | 0 por defecto, 1 habilita grupos y requiere la posición 5 en 1 |
 
-Cada caso inicia un contexto nuevo con IDs de secuencia, posiciones e historial propios. Se procesan los prompts uno tras otro en bloques. Al comenzar el decode se incorpora un token de cada secuencia activa al mismo lote. La ruta de expertos recorre las filas de este lote en orden y distribuye ocho consultas por fila y capa. El siguiente paso excluye secuencias que hayan emitido un token de fin. La prueba no admite llegadas durante el decode. Los archivos `text-CASO-PROMPT.txt` contienen los bytes de la continuación, que pueden acabar en un carácter incompleto si se alcanza el límite.
+Cada caso inicia un contexto nuevo con IDs de secuencia, posiciones e historial propios. Se procesan los prompts uno tras otro en bloques. Al comenzar el decode se incorpora un token de cada secuencia activa al mismo lote. La ruta de expertos evalúa ocho expertos por fila y capa, en rondas de una o dos filas según la opción 7. El siguiente paso excluye secuencias que hayan emitido un token de fin. La prueba no admite llegadas durante el decode. Los archivos `text-CASO-PROMPT.txt` contienen los bytes de la continuación, que pueden acabar en un carácter incompleto si se alcanza el límite.
 
 El informe distingue tasa conjunta y aporte de cada secuencia durante el intervalo común. La mediana y el percentil 95 se calculan sobre pasos de lote. El tiempo del prompt cubre toda la fase de prefill del grupo. El contador de CPU suma tiempo de usuario y sistema del coordinador en decode. El RSS es el máximo del proceso hasta ese punto. Las comparaciones por ID emplean las ejecuciones individuales anteriores del mismo prompt y exponen la longitud del prefijo común, incluso cuando se produce una divergencia. El primer caso sirve de calentamiento.
 
 ### Activaciones y fragmentos
 
-En cada ronda de ocho expertos, el coordinador envía la activación FP32 completa una vez por worker consultado si se habilita la reutilización. Para los demás expertos del mismo worker usa `Reuse`, una cabecera con el ID de la primera consulta y sin datos. La respuesta siempre contiene la proyección completa. La referencia local al worker caduca al recibir la siguiente activación y se comprueba capa, orden y ventana de ocho solicitudes. El ahorro de tráfico en decode equivale al contador `avoided` multiplicado por 8.192 bytes. La intervención se limita a la comunicación y conserva los kernels originales.
+En el protocolo individual, en cada ronda de ocho expertos, el coordinador envía la activación FP32 completa una vez por worker consultado si se habilita la reutilización. Para los demás expertos del mismo worker usa `Reuse`, una cabecera con el ID de la primera consulta y sin datos. La respuesta siempre contiene la proyección completa. La referencia local al worker caduca al recibir la siguiente activación y se comprueba capa, orden y ventana de ocho solicitudes. El ahorro de tráfico en decode equivale al contador `avoided` multiplicado por 8.192 bytes. La intervención se limita a la comunicación y conserva los kernels originales.
 
 Con `BMLX_SAMPLE` definido se guardan en `frames.bin` los primeros fragmentos de las tres proyecciones de los expertos 0 y 127 por capa. Contienen pesos del modelo. Eliminar el archivo temporal al terminar y publicar solo el resumen. Sin esa variable no se escribe la muestra. La prueba de compresión se ejecuta fuera de la medición de inferencia.
+
+### Envío conjunto y longitudes fijas
+
+`Group` permite que cada worker reciba dos filas en una sola solicitud. La cabecera identifica la capa y la primera secuencia de transporte. El cuerpo contiene pares de posición y experto, seguidos de las activaciones FP32 de las filas que tienen trabajo en ese worker. Una posición es ocho veces el número de fila más la posición del experto en el router. El receptor termina de leer el grupo completo antes de devolver una proyección por posición. El coordinador valida cada respuesta y restaura el orden del router. Se conservan los kernels monohilo. El límite superior de la solicitud es de 16.544 bytes, incluidos los 32 de cabecera. Para lotes de mayor tamaño se repiten rondas de dos filas. No se comparten activaciones entre filas.
+
+El siguiente ensayo fija el número de pasos, con dos textos independientes. El caso 0 calienta, los casos 1 y 2 comparan el transporte individual con el conjunto y los casos 3 y 4 miden generaciones largas desde contextos nuevos. Cada worker se inicia en paralelo con un límite externo de 2.940 segundos. Siempre recompilar coordinador y workers desde la misma revisión.
+
+```sh
+export BMLX_CASES='1 2 8 8 1 2 1;1 2 64 8 1 2 0;1 2 64 8 1 2 1;1 2 1024 8 1 2 1;1 2 2048 8 1 2 1'
+unset BMLX_SAMPLE
+export BMLX_MACROS=1 BMLX_FIXED=1
+timeout 2870 ../coord suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >suite.txt 2>suite.err
+python3 "$src/suite_report.py" suite.txt >summary.json
+python3 "$src/macro_residual.py" macros.bin >macro-report.json
+python3 "$src/macro_archive.py" verify macros.bin >archive.json
+```
+
+`BMLX_FIXED` definido modifica la selección greedy solo si el token de mayor logit finaliza la secuencia. En ese caso se elige el mejor token que no sea de fin y se incrementa `masked` en esa secuencia. Para observar la duración natural de un texto se debe desactivar con `unset BMLX_FIXED`. El informe contabiliza los pasos posteriores al primer token, separa el prefill y valida ventanas de 256 rondas. `requests` cuenta mensajes BMLX de ida durante decode. Las respuestas son individuales, una por experto. Los bytes excluyen transporte TCP/IP.
+
+### Generador EML con residuos
+
+`BMLX_MACROS` escribe 12 matrices cuantizadas completas del experto cero en las capas 0, 13, 26 y 39. Se incluyen las proyecciones gate, up y down. Las muestras y archivos de pesos se mantienen fuera de Git y se eliminan al terminar. La prueba trabaja sobre las matrices Q4_K en CPU y mide el tamaño con los mismos cortes de fila del transporte.
+
+En un grupo de 32 valores Q4_K, el peso representado es `d × scale × q − dmin × minimum`. El programa One/Magma predice el código de peso más próximo a cero a partir de los parámetros compartidos de cuantización. El residuo de cada código es `(q − predicción) mod 16`. Al sumar la predicción y el residuo módulo 16 se recuperan los cuatro bits. Se conservan los 16 bytes de metadatos de cada bloque de 256 pesos. Si no hay escala válida por ser cero, se usa el predictor cero. El archivo solo guarda un programa común de 108 bytes. El decodificador reconoce únicamente este programa, de uso experimental en el mismo entorno de coma flotante. No se ha probado la portabilidad de los redondeos entre bibliotecas matemáticas.
+
+El control aritmético evalúa la misma razón con división ordinaria. Los otros controles usan rANS sobre todos los bytes o solo sobre los códigos, con los metadatos aparte. Si la codificación resultara mayor, se conserva la trama bruta. El archivo experimental usa los bits superiores del tipo de la cabecera para señalar el códec. Antes de entregar pesos a la ruta actual hay que decodificar el archivo. El ensayo de inferencia usa las matrices originales.
+
+```sh
+python3 "$src/macro_archive.py" pack macros.bin macros.eml
+python3 "$src/macro_archive.py" unpack macros.eml restored.bin
+cmp macros.bin restored.bin
+```

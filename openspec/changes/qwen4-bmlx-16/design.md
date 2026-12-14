@@ -25,3 +25,13 @@ Se conserva el coordinador m7i-flex.large y el presupuesto total de 4 vCPU y 32 
 La prueba de generación usa cohortes fijas. Cada secuencia conserva su propio ID desde el prompt hasta el último paso del lote, incluso si otra termina antes. El callback de GGML usa los strides de los tensores de entrada y de los índices del router. El coordinador envía y recibe por fila para limitar a ocho el número de solicitudes en vuelo, incluso durante el prefill. Se pueden compartir activaciones solo entre expertos de una misma fila y capa. Los pesos se mantienen cuantizados y residentes entre casos.
 
 El estudio EML conserva el formato de los bloques GGML. Usa dos índices de cuatro bits por byte sobre un DAG de 16 raíces, con redondeo a los enteros 0 a 15. Compara este esquema con rANS por fragmento, con una tabla de frecuencias independiente para cada fragmento y el mismo alfabeto. El límite superior implícito de una reconstrucción aceptable es cero bytes diferentes. La representación de valores mediante un programa simbólico nuevo que aproveche correlación entre pesos queda fuera de este experimento.
+
+## Solicitudes agrupadas
+
+Se mantiene el transporte individual como control. En modo agrupado cada worker recibe los índices del router que le corresponden en una o dos filas, sin más de una copia de cada activación. El worker termina de consumir el cuerpo antes de emitir respuestas. Solo se mantiene una ronda pendiente por conexión. Así se evita depender de que los buffers TCP admitan todas las respuestas mientras el coordinador aún envía la misma ronda.
+
+La prueba de contexto largo permite bloquear los tokens de fin de generación. Cada bloqueo se registra porque modifica el muestreo y puede alargar artificialmente textos terminados. Las medidas por ventana permiten detectar cambios de velocidad dentro de la misma corrida. Una prueba de control con el mismo número de secuencias evita confundir los efectos del protocolo y del tamaño del lote.
+
+## Predicción en Q4_K
+
+El archivo experimental comparte un programa One/Magma con cuatro entradas de metadatos y la constante One. Predice el código de cero de cada grupo de 32 valores. Las diferencias de cuatro bits se codifican módulo 16 con rANS. La comparación incluye una ruta de división directa que permite separar el efecto del predictor del efecto de expresarlo con EML. Los pesos se reconstruyen fuera del generador de texto para analizar compresión y exactitud sin mezclar sus tiempos con los de inferencia.

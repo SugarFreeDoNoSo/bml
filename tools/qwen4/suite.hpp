@@ -13,7 +13,7 @@ const std::array<std::string,5> prompts={
     "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
-int select_token(llama_context *ctx,int row,int n) {
+int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool fixed,int &masked) {
     const float *p=llama_get_logits_ith(ctx,row);
     check(p,"logits");
     int best=0;
@@ -21,14 +21,23 @@ int select_token(llama_context *ctx,int row,int n) {
         check(std::isfinite(p[i]),"nonfinite logit");
         if (p[i]>p[best]) best=i;
     }
+    if (fixed && llama_vocab_is_eog(vocab,best)) {
+        ++masked;
+        best=-1;
+        for (int i=0;i<n;++i) if ((best<0 || p[i]>p[best]) && !llama_vocab_is_eog(vocab,i))
+            best=i;
+        check(best>=0,"no non-EOG token");
+    }
     return best;
 }
-void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads) {
+void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads,int grouped) {
     check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
           steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
-          threads>=1 && threads<=16,"invalid case");
-    printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d\n",
-           id,first,lanes,steps,chunk,reuse,threads);
+          threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
+    const bool fixed=std::getenv("BMLX_FIXED")!=nullptr;
+    c.grouped=grouped;
+    printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d grouped=%d fixed=%d\n",
+           id,first,lanes,steps,chunk,reuse,threads,grouped,int(fixed));
     const auto *vocab=llama_model_get_vocab(model);
     int n=llama_vocab_n_tokens(vocab);
     auto cp=llama_context_default_params();
@@ -45,6 +54,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     c.avoided=0;
     c.reuse=reuse;
     int prefix=0;
+    std::vector<int> masked(lanes);
     std::vector<Tokens> input(lanes),out(lanes);
     std::vector<int> pos(lanes);
     for (int s=0;s<lanes;s++) {
@@ -74,11 +84,11 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
             int count=std::min(chunk,len-i);
             for (int j=0;j<count;j++) add(s,input[s][i+j]);
             process(count);
-            if (i+count==len) out[s].push_back(select_token(ctx,count-1,n));
+            if (i+count==len) out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s]));
         }
     }
     const double prefill=now()-start,wait=c.barrier;
-    const uint64_t saved=c.avoided;
+    const uint64_t saved=c.avoided, requests=c.requests;
     rusage a{},b{};
     getrusage(RUSAGE_SELF,&a);
     int decoded=0, rounds=0,full=0;
@@ -87,6 +97,8 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     active.reserve(lanes);
     latency.reserve(steps);
     const double begin=now();
+    double block_start=begin;
+    int block_tokens=0;
     for (int i=0;i<steps;i++) {
         double mark=now();
         llama_batch_ext_clear(batch);
@@ -101,11 +113,18 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         if (active.empty()) break;
         process(int(active.size()));
         for (int r=0;r<int(active.size());r++)
-            out[active[r]].push_back(select_token(ctx,r,n));
+            out[active[r]].push_back(select_token(ctx,r,n,vocab,fixed,masked[active[r]]));
         decoded+=int(active.size());
         ++rounds;
         full+=int(active.size())==lanes;
         latency.push_back(now()-mark);
+        if (rounds%256==0) {
+            double t=now();
+            printf("WINDOW id=%d step=%d tokens=%d seconds=%.6f\n",
+                   id,rounds,decoded-block_tokens,t-block_start);
+            block_start=t;
+            block_tokens=decoded;
+        }
     }
     double elapsed=now()-begin;
     getrusage(RUSAGE_SELF,&b);
@@ -114,14 +133,14 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
         1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
     printf("MEASURE id=%d prompt=%d prefill_s=%.6f decode_n=%d rounds=%d full=%d decode_s=%.6f "
-           "p50_s=%.6f p95_s=%.6f moe_s=%.6f cpu_s=%.6f major=%ld rss_kib=%ld avoided=%llu calls=",
+           "p50_s=%.6f p95_s=%.6f moe_s=%.6f cpu_s=%.6f major=%ld rss_kib=%ld avoided=%llu requests=%llu calls=",
            id,prefix,prefill,decoded,rounds,full,elapsed,latency[(rounds-1)/2],
            latency[(95*rounds-1)/100],c.barrier-wait,cpu(b)-cpu(a),b.ru_majflt-a.ru_majflt,
-           b.ru_maxrss,(unsigned long long)(c.avoided-saved));
+           b.ru_maxrss,(unsigned long long)(c.avoided-saved),(unsigned long long)(c.requests-requests));
     for (auto v:c.calls) printf("%u,",v);
     puts("");
     for (int s=0;s<lanes;s++) {
-        printf("LANE id=%d prompt_id=%d input=%zu eog=%d ids=",id,first+s,input[s].size(),
+        printf("LANE id=%d prompt_id=%d input=%zu masked=%d eog=%d ids=",id,first+s,input[s].size(),masked[s],
                int(llama_vocab_is_eog(vocab,out[s].back())));
         for (int tok:out[s]) printf("%d,",tok);
         puts("");
@@ -148,10 +167,12 @@ void run_suite(llama_model *model,Cluster &c) {
     while (std::getline(in,line,';')) {
         std::istringstream row(line);
         int first,lanes,steps,chunk,reuse,threads;
+        int grouped=0;
         std::string extra;
-        check(id<32 && (row>>first>>lanes>>steps>>chunk>>reuse>>threads) &&
-              !(row>>extra),"bad BMLX_CASES");
-        trial(model,c,id++,first,lanes,steps,chunk,reuse,threads);
+        check(id<32 && (row>>first>>lanes>>steps>>chunk>>reuse>>threads),"bad BMLX_CASES");
+        row>>std::ws;
+        if (!row.eof()) check((row>>grouped) && !(row>>extra),"bad group option");
+        trial(model,c,id++,first,lanes,steps,chunk,reuse,threads,grouped);
     }
     check(id>0,"no cases");
 }

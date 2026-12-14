@@ -42,3 +42,24 @@ The offline probe SHALL measure the size of the same sampled BMLX records with a
 #### Scenario: Reversible reconstruction
 - **WHEN** probing quantized fragments
 - **THEN** validate byte equality, include headers, code tables and dictionary costs, and keep uncompressed data when an entropy-coded frame would grow.
+
+### Requirement: Group expert calls by worker
+The adapter SHALL place the routed jobs of up to two activation rows in one bounded request per participating worker and preserve the original router order when scattering replies.
+
+#### Scenario: Non-contiguous input and reversed order
+- **WHEN** two rows use different activations, tensor strides and routing orders
+- **THEN** each evaluated slot shall use the corresponding row, return exactly once and reach the correct destination. The worker shall reject invalid lengths, repeated slot indices and misrouted requests.
+
+### Requirement: Fixed long generation
+The adapter SHALL support independent fixed-length trials of 1,024 and 2,048 decode steps per sequence and record suppressed end-of-generation choices.
+
+#### Scenario: Two sequences and long context
+- **WHEN** fixed-length mode is active for a two-sequence test
+- **THEN** both lanes must complete the requested decode steps with one additional token from the prompt, 320 expert replies per processed token and a timing record every 256 rounds.
+
+### Requirement: Reversible macro prediction
+The offline experiment SHALL evaluate a One/Magma predictor on Q4_K parameters, encode residues, include the serialized program and compare with arithmetic and entropy-only controls.
+
+#### Scenario: Reconstruct original matrices
+- **WHEN** the archive of sampled matrices is decoded
+- **THEN** the full input must match byte for byte, including headers, and malformed or incomplete rows shall be rejected.

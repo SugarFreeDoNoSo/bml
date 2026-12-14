@@ -23,7 +23,7 @@ static_assert(nodes==4 || nodes==16, "supported topologies: 4 or 16");
 static_assert(experts%nodes==0, "expert assignment must be balanced");
 constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
 constexpr int port=19482;
-enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse};
+enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse, Group};
 struct Header {
     uint32_t tag=magic, ver=version, kind=0, key=0, type=0, row=0, count=0, size=0;
 };
@@ -82,6 +82,33 @@ using Vector=std::array<float,width>;
 inline void finite(const Vector &x) {
     for (float v:x) check(std::isfinite(v),"non-finite projection");
 }
+// Each worker receives at most two activation rows and their routed slots.
+// The complete group is read before the first reply, even on small TCP buffers.
+struct Slot { uint32_t index, expert; };
+constexpr unsigned group_rows=2, slots=group_rows*top;
+static_assert(sizeof(Slot)==8 && sizeof(Header)+slots*sizeof(Slot)+group_rows*sizeof(Vector)<=limit);
+struct GroupBody {
+    std::array<Slot,slots> jobs;
+    std::array<Vector,group_rows> rows;
+    void read(int fd,const Header &h,unsigned node,uint32_t last) {
+        check(h.kind==Group && h.key<layers && h.row>last && h.row<=UINT32_MAX-slots &&
+              h.count && h.count<=slots && h.type && h.type<=group_rows &&
+              h.size==h.count*sizeof(Slot)+h.type*sizeof(Vector),"group header");
+        read_all(fd,jobs.data(),h.count*sizeof(Slot));
+        unsigned used=0;
+        for (unsigned j=0;j<h.count;++j) {
+            const auto &job=jobs[j];
+            check(job.index<slots && (!j || job.index>jobs[j-1].index) &&
+                  job.expert<experts && owner(h.key*experts+job.expert)==node,"group route");
+            used|=1u<<(job.index/top);
+        }
+        check(h.type==((used&1)+((used>>1)&1)),"group row count");
+        for (unsigned r=0;r<group_rows;++r) if (used&(1u<<r)) {
+            read_all(fd,rows[r].data(),sizeof(Vector));
+            finite(rows[r]);
+        }
+    }
+};
 struct Activation {
     Vector x{};
     uint32_t first=0, layer=0;

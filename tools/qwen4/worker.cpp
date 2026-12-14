@@ -49,16 +49,8 @@ int main(int argc,char **argv) try {
     hello.count=bank.size();
     hello.row=usage.ru_maxrss;
     write_all(fd,&hello,sizeof hello);
-    Activation activation;
-    uint32_t last=0;
-    for (;;) {
-        Header h=receive(fd);
-        if (h.kind==Stop) break;
-        check(h.key<layers*experts && owner(h.key)==hello.key && h.row>last,"bad dispatch");
-        last=h.row;
+    auto eval=[&](Header h,const Vector &x) {
         const auto &e=bank[h.key/nodes];
-        activation.read(fd,h);
-        const auto &x=activation.x;
         Vector y;
         float gate[hidden],up[hidden],act[hidden];
         e[Gate].multiply(width,x.data(),gate);
@@ -69,6 +61,30 @@ int main(int argc,char **argv) try {
         h.size=sizeof y;
         write_all(fd,&h,sizeof h);
         write_all(fd,y.data(),sizeof y);
+    };
+    GroupBody group;
+    Activation activation;
+    uint32_t last=0;
+    for (;;) {
+        Header h=receive(fd);
+        if (h.kind==Stop) break;
+        if (h.kind==Group) {
+            activation.first=0;
+            group.read(fd,h,hello.key,last);
+            for (unsigned j=0;j<h.count;++j) {
+                const auto job=group.jobs[j];
+                Header reply;
+                reply.kind=Eval;
+                reply.key=h.key*experts+job.expert;
+                reply.row=last=h.row+job.index;
+                eval(reply,group.rows[job.index/top]);
+            }
+            continue;
+        }
+        check(h.key<layers*experts && owner(h.key)==hello.key && h.row>last,"bad dispatch");
+        last=h.row;
+        activation.read(fd,h);
+        eval(h,activation.x);
     }
     check(thread_count()==1,"worker thread count changed");
     close(fd);

@@ -13,7 +13,9 @@ struct Cluster {
     std::array<uint64_t,nodes> bytes{};
     uint32_t sequence=0;
     double barrier=0;
-    bool reuse=false;
+    bool reuse=false, grouped=false;
+    uint64_t requests=0;
+    FILE *macros=nullptr;
     uint64_t avoided=0;
     FILE *sample=nullptr;
 
@@ -51,6 +53,16 @@ struct Cluster {
               std::vector<unsigned char> &out) {
         const size_t stride=ggml_row_size(type,ncols(kind));
         const unsigned step=(limit-sizeof(Header))/stride;
+        if (macros && key%experts==0 && (key/experts)%13==0) {
+            Header h;
+            h.key=key;
+            h.kind=kind;
+            h.type=type;
+            h.count=nrows(kind);
+            h.size=h.count*stride;
+            check(fwrite(&h,1,sizeof h,macros)==sizeof h &&
+                  fwrite(src,1,h.size,macros)==h.size,"macro sample");
+        }
         check(step>0,"row too wide");
         for (unsigned row=0;row<nrows(kind);row+=step) {
             Header h;
@@ -135,8 +147,62 @@ struct Cluster {
                nodes,(unsigned long long)*std::max_element(bytes.begin(),bytes.end()),peak,now()-begin);
     }
 
+    void group(unsigned layer,unsigned n,const void *inputs,size_t input_stride,
+               const void *router,size_t router_stride,float *out) {
+        const double start=now();
+        check(n && n<=group_rows && layer<layers && sequence<UINT32_MAX-2*slots,"group range");
+        const unsigned base=sequence+1;
+        sequence+=n*top;
+        std::array<std::array<Slot,slots>,nodes> jobs;
+        std::array<unsigned,nodes> counts{},masks{};
+        for (unsigned r=0;r<n;++r) {
+            auto ids=reinterpret_cast<const int32_t *>(
+                static_cast<const unsigned char *>(router)+r*router_stride);
+            for (unsigned j=0;j<top;++j) {
+                check(ids[j]>=0 && ids[j]<experts,"group id");
+                const unsigned e=ids[j], i=owner(layer*experts+e);
+                jobs[i][counts[i]++]={r*top+j,e};
+                masks[i]|=1u<<r;
+            }
+        }
+        std::array<unsigned char,limit> packet;
+        for (unsigned i=0;i<nodes;++i) if (counts[i]) {
+            Header h;
+            h.kind=Group;
+            h.key=layer;
+            h.row=base;
+            h.count=counts[i];
+            h.size=h.count*sizeof(Slot);
+            auto *data=packet.data()+sizeof h;
+            memcpy(data,jobs[i].data(),h.size);
+            for (unsigned r=0;r<n;++r) if (masks[i]&(1u<<r)) {
+                memcpy(data+h.size,static_cast<const unsigned char *>(inputs)+r*input_stride,
+                       sizeof(Vector));
+                ++h.type;
+                h.size+=sizeof(Vector);
+            }
+            avoided+=h.count-h.type;
+            memcpy(packet.data(),&h,sizeof h);
+            write_all(fd[i],packet.data(),sizeof h+h.size);
+            ++requests;
+        }
+        for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<counts[i];++j) {
+            const Slot job=jobs[i][j];
+            const auto h=receive(fd[i]);
+            check(h.kind==Eval && h.key==layer*experts+job.expert && h.row==base+job.index &&
+                  h.size==sizeof(Vector) && !h.type && !h.count,"group reply");
+            Vector y;
+            read_all(fd[i],y.data(),sizeof y);
+            finite(y);
+            memcpy(out+job.index*width,y.data(),sizeof y);
+            ++calls[i];
+        }
+        barrier+=now()-start;
+    }
+
     void compute(int layer,const float *x,const int32_t *ids,float *out) {
         const auto t=now();
+        requests+=top;
         std::array<Header,top> req;
         std::array<unsigned,nodes> first{};
         for (int j=0;j<top;j++) {

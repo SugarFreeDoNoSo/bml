@@ -50,6 +50,28 @@ COMPLETE
         variant = self.log.replace("5,6,7,", "5,6,8,", 1)
         self.assertEqual(summarize_suite(variant)[1]["comparisons"][0]["common_prefix"], 2)
 
+    def test_grouped_transfers_and_windows(self):
+        base = self.log.split("BEGIN")[0]
+        ids = "4,"*257
+        trace = base + f"""BEGIN id=0 first=1 lanes=2 steps=256 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+WINDOW id=0 step=256 tokens=512 seconds=128
+MEASURE id=0 prompt=4 prefill_s=2 decode_n=512 rounds=256 full=256 decode_s=128 p50_s=0.5 p95_s=0.6 moe_s=10 cpu_s=200 major=1 rss_kib=42 avoided=81920 requests=40960 calls=41280,41280,41280,41280,
+LANE id=0 prompt_id=1 input=2 masked=1 eog=0 ids={ids}
+LANE id=0 prompt_id=2 input=2 masked=0 eog=0 ids={ids}
+COMPLETE
+"""
+        result, = summarize_suite(trace)
+        self.assertEqual(result["evaluations"], 512*320)
+        self.assertEqual(result["request_bytes"], 40960*32+512*320*8+81920*8192)
+        self.assertEqual(result["windows"][0]["tps"], 4)
+        for before, after in [("tokens=512", "tokens=256"), ("step=256", "step=255"),
+                              ("seconds=128", "seconds=127"), ("grouped=1", "grouped=0"),
+                              ("requests=40960", "requests=40959"), ("masked=1", "masked=258"),
+                              ("eog=0", "eog=1"), ("fixed=1", "fixed=0"),
+                              ("WINDOW", "MISSING")]:
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                summarize_suite(trace.replace(before, after, 1))
+
     def test_reject_inconsistent_trace(self):
         for before, after in [("COMPLETE", ""), ("560,", "559,"), ("prompt_id=2", "prompt_id=1"),
                               ("threads=1", "threads=2"), ("eog=1", "eog=0"),

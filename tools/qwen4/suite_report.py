@@ -22,17 +22,20 @@ def summarize_suite(log):
     cases = []
     for raw in log.splitlines():
         kind = raw.split(" ", 1)[0]
-        if kind not in ("BEGIN", "MEASURE", "LANE"):
+        if kind not in ("BEGIN", "MEASURE", "LANE", "WINDOW"):
             continue
         row = fields(raw)
         index = int(row["id"])
         if kind == "BEGIN":
             require(index == len(cases), "case order")
-            cases.append(dict(config={k: int(v) for k, v in row.items()}, lanes=[]))
+            cases.append(dict(config={k: int(v) for k, v in row.items()}, lanes=[], windows=[]))
             continue
         require(cases and index == len(cases)-1, "unexpected record")
         case = cases[-1]
-        if kind == "MEASURE":
+        if kind == "WINDOW":
+            require("measurement" not in case, "late window")
+            case["windows"].append(row)
+        elif kind == "MEASURE":
             require("measurement" not in case, "duplicate measurement")
             case["measurement"] = row
         else:
@@ -89,6 +92,35 @@ def summarize_suite(log):
                             moe_fraction=wait/dt, cpu_cores=cpu/dt,
                             major_faults=int(m["major"]), peak_rss_kib=int(m["rss_kib"]),
                             avoided_bytes=saved*8192, comparisons=matches))
+        if "grouped" in cfg or "requests" in m or case["windows"]:
+            grouped, fixed = cfg["grouped"], cfg["fixed"]
+            require(grouped in (0, 1) and fixed in (0, 1) and
+                    (not grouped or cfg["reuse"]), "protocol flags")
+            masked = [int(l["masked"]) for l in lanes]
+            require(all(0 <= x <= fixed*(k+1) for x, k in zip(masked, lengths)),
+                    "masked stops")
+            if fixed:
+                require(min(lengths) == limit and all(l["eog"] == "0" for l in lanes),
+                        "fixed decode length")
+            requests = int(m["requests"])
+            evaluations = n*320
+            activations = evaluations - saved
+            require((grouped and (activations+1)//2 <= requests <= activations) or
+                    (not grouped and requests == evaluations), "request count")
+            windows = []
+            for i, w in enumerate(case["windows"], 1):
+                end, seconds = i*256, float(w["seconds"])
+                size = sum(max(0, min(k, end)-(end-256)) for k in lengths)
+                require(int(w["step"]) == end and int(w["tokens"]) == size and
+                        0 < seconds < math.inf, "window data")
+                windows.append(dict(step=end, tokens=size, seconds=seconds, tps=size/seconds))
+            require(len(windows) == max(lengths)//256, "missing window")
+            covered = sum(w["seconds"] for w in windows)
+            require(covered <= dt+0.0001 and
+                    (max(lengths) % 256 or abs(covered-dt) < 0.02), "window time")
+            results[-1].update(masked_stops=masked, requests=requests, evaluations=evaluations,
+                               request_bytes=32*requests + 8*grouped*evaluations +
+                               8192*activations, windows=windows)
     return results
 
 

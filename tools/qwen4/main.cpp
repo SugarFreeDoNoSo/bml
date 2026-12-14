@@ -15,12 +15,20 @@ static void dispatch(ggml_tensor *dst,int ith,int,void *arg) {
           x->ne[2]>0 && x->ne[3]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
           ids->ne[1]==x->ne[2] && ids->nb[0]==4 && x->nb[0]==4 &&
           ggml_is_contiguous(dst) && dst->ne[2]==x->ne[2],"batch layout");
-    for (int64_t i=0;i<x->ne[2];++i) {
+    for (int64_t i=0;i<x->ne[2];) {
         auto row=static_cast<const unsigned char *>(x->data)+i*x->nb[2];
         auto router=static_cast<const unsigned char *>(ids->data)+i*ids->nb[1];
+        if (remote->grouped) {
+            unsigned n=std::min<int64_t>(group_rows,x->ne[2]-i);
+            remote->group(layer,n,row,x->nb[2],router,ids->nb[1],
+                          static_cast<float *>(dst->data)+i*top*width);
+            i+=n;
+            continue;
+        }
         remote->compute(layer,reinterpret_cast<const float *>(row),
                         reinterpret_cast<const int32_t *>(router),
                         static_cast<float *>(dst->data)+i*top*width);
+        ++i;
     }
 }
 
@@ -167,7 +175,15 @@ int main(int argc,char **argv) try {
             cluster.sample=fopen("frames.bin","wb");
             check(cluster.sample,"sample file");
         }
+        if (suite && std::getenv("BMLX_MACROS")) {
+            cluster.macros=fopen("macros.bin","wb");
+            check(cluster.macros,"macro file");
+        }
         cluster.distribute(argc-2,argv+2);
+        if (cluster.macros) {
+            check(!fclose(cluster.macros),"flush macros");
+            cluster.macros=nullptr;
+        }
         if (cluster.sample) {
             check(!fclose(cluster.sample),"flush frames");
             cluster.sample=nullptr;
@@ -175,11 +191,11 @@ int main(int argc,char **argv) try {
         if (suite) {
             run_suite(model,cluster);
         } else {
-        run.generate(0,8,f);
-        check(fgetc(f)==EOF && !ferror(f),"extra reference data");
-        fclose(f);
-        const int steps=std::getenv("BMLX_LONG") ? 64 : 8;
-        for (int i=1;i<=3;i++) run.generate(i,steps,nullptr);
+            run.generate(0,8,f);
+            check(fgetc(f)==EOF && !ferror(f),"extra reference data");
+            fclose(f);
+            const int steps=std::getenv("BMLX_LONG") ? 64 : 8;
+            for (int i=1;i<=3;i++) run.generate(i,steps,nullptr);
         }
         cluster.stop();
     }

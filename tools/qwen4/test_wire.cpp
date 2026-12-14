@@ -7,7 +7,71 @@ template<class F> void rejected(F operation) {
     throw std::runtime_error("invalid record accepted");
 }
 
+// Exercise two rows with distinct strides and router orders over real sockets.
+static void group_test() {
+    Cluster c;
+    constexpr int peers=4;
+    std::array<std::thread,peers> workers;
+    for (int i=0;i<peers;++i) {
+        int pair[2];
+        check(!socketpair(AF_UNIX,SOCK_STREAM,0,pair),"group socket");
+        c.fd[i]=pair[0];
+        workers[i]=std::thread([i,fd=pair[1]]{
+            GroupBody body;
+            auto h=receive(fd);
+            body.read(fd,h,i,0);
+            check(h.count==4 && h.type==2,"unexpected group");
+            for (unsigned j=0;j<h.count;++j) {
+                auto slot=body.jobs[j];
+                Header a;
+                a.kind=Eval;
+                a.key=h.key*experts+slot.expert;
+                a.row=h.row+slot.index;
+                a.size=sizeof(Vector);
+                auto y=body.rows[slot.index/top];
+                y[0]+=slot.expert;
+                write_all(fd,&a,sizeof a);
+                write_all(fd,y.data(),sizeof y);
+            }
+            close(fd);
+        });
+    }
+    float x[2][width+8]{};
+    int32_t ids[2][top+4]{};
+    for (int r=0;r<2;r++) {
+        x[r][0]=float(r*100);
+        for (int j=0;j<top;j++) {
+            int k=r?top-1-j:j;
+            ids[r][j]=k%peers+nodes*(k/peers);
+        }
+    }
+    std::vector<float> out(2*top*width);
+    c.group(3,2,x,sizeof x[0],ids,sizeof ids[0],out.data());
+    for (auto &w:workers) w.join();
+    for (int j=0;j<2*top;j++)
+        check(out[j*width]==x[j/top][0]+ids[j/top][j%top],"router order");
+    check(c.sequence==16 && c.requests==4 && c.avoided==8,"accounting");
+    GroupBody body;
+    Header bad;
+    bad.kind=Group;
+    bad.row=1;
+    bad.count=slots+1;
+    bad.type=1;
+    bad.size=bad.count*sizeof(Slot)+sizeof(Vector);
+    rejected([&]{body.read(-1,bad,0,0);});
+    int pair[2];
+    check(!socketpair(AF_UNIX,SOCK_STREAM,0,pair),"bad group socket");
+    bad.count=2;
+    bad.size=2*sizeof(Slot)+sizeof(Vector);
+    Slot duplicated[2]={{0,0},{0,0}};
+    write_all(pair[0],duplicated,sizeof duplicated);
+    rejected([&]{body.read(pair[1],bad,0,0);});
+    close(pair[0]);
+    close(pair[1]);
+}
+
 int main() {
+    group_test();
     Cluster c;
     int pair[2];
     check(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0,"socketpair");
