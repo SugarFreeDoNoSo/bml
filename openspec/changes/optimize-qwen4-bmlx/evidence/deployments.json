@@ -62,6 +62,13 @@
         "yield/stage16": "81f6bc240a933555d7c7e093057f916572ddfaf15d734dff8f81f9ff906c3d9c",
         "yield/stage4": "f9d95dc9c89b196fc6fc3b0a0e88f4fdafa39439eac0ccc545ad6ddc1eb3b6ec"
       }
+    },
+    "isolation": {
+      "commit": "c41eedd2c79da807f211ed046805de1c4d4c43a3",
+      "archive_sha256": "cbd483f3642606bb3ca7190627ce93ae7ff08a58ea2a8ddff4e1354e392b9a98",
+      "stage_sha256": "fbda03294fc817f98c3564d7209fe8fe56b2e406cbad09d421818dcaf9c7c4ad",
+      "kernel_diagnostic": true,
+      "yield_patch": true
     }
   }
 }
