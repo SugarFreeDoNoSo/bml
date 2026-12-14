@@ -29,3 +29,7 @@ g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
     "$src/test_peer.cpp" -o test-peer -Wl,--start-group libgraph-base.a \
     build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
 timeout 20 ./test-peer
+g++ -DBMLX_GRAPH_ONLY -O3 -std=c++17 -I llama/ggml/include \
+    "$src/test_optimized.cpp" -o test-optimized -Wl,--start-group libgraph-base.a \
+    build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
+timeout 30 ./test-optimized

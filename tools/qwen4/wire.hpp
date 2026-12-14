@@ -149,6 +149,22 @@ struct Activation {
         }
     }
 };
+// Lifetime is one immutable activation. A different input always gets a fresh object.
+struct Prepared {
+    alignas(64) unsigned char bytes[width*sizeof(float)];
+    ggml_type format=GGML_TYPE_COUNT;
+    int cols=0;
+    unsigned conversions=0;
+    void ensure(ggml_type t,int n,const float *input) {
+        if (format==t && cols==n) return;
+        auto quantize=ggml_get_type_traits_cpu(t)->from_float;
+        check(quantize && ggml_row_size(t,n)<=sizeof bytes,"conversion kernel");
+        quantize(input,bytes,n);
+        format=t;
+        cols=n;
+        ++conversions;
+    }
+};
 struct Matrix {
     ggml_type type=GGML_TYPE_COUNT;
     unsigned rows=0;
@@ -165,24 +181,32 @@ struct Matrix {
         read_all(fd,data.data()+stride*rows,h.size);
         rows+=h.count;
     }
-    void multiply(int cols, const float *x, float *out) const {
+    void apply(int cols,const float *x,float *out,Prepared &scratch) const {
         const auto *trait=ggml_get_type_traits_cpu(type);
         auto dot=trait->vec_dot;
-        auto quantize=ggml_get_type_traits_cpu(trait->vec_dot_type)->from_float;
-        alignas(64) unsigned char scratch[width*sizeof(float)];
-        check(dot && quantize && ggml_row_size(trait->vec_dot_type,cols)<=sizeof scratch,"kernel");
-        quantize(x,scratch,cols);
+        check(dot,"dot kernel");
+        scratch.ensure(trait->vec_dot_type,cols,x);
         const size_t stride=ggml_row_size(type,cols);
-        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch,0,1);
+        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch.bytes,0,1);
+    }
+    void multiply(int cols,const float *x,float *out) const {
+        Prepared scratch;
+        apply(cols,x,out,scratch);
     }
 };
 using Expert=std::array<Matrix,3>;
-inline void evaluate(const Expert &e,const float *x,float *y) {
+inline void evaluate_mode(const Expert &e,const float *x,float *y,bool reuse) {
     float gate[hidden],up[hidden],act[hidden];
-    e[Gate].multiply(width,x,gate);
-    e[Up].multiply(width,x,up);
+    Prepared scratch;
+    e[Gate].apply(width,x,gate,scratch);
+    if (!reuse) scratch.format=GGML_TYPE_COUNT;
+    e[Up].apply(width,x,up,scratch);
     ggml_vec_swiglu_f32(hidden,act,gate,up);
     e[Down].multiply(hidden,act,y);
     for (int j=0;j<width;++j) check(std::isfinite(y[j]),"non-finite projection");
+}
+inline void evaluate(const Expert &e,const float *x,float *y) {
+    static const bool reuse=std::getenv("BMLX_SHARE_INPUT")!=nullptr;
+    evaluate_mode(e,x,y,reuse);
 }
 } // namespace bmlx

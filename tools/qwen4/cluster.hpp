@@ -1,5 +1,6 @@
 #pragma once
 #include "plan.hpp"
+#include "coverage.hpp"
 #ifndef BMLX_GRAPH_ONLY
 #include <gguf.h>
 #endif
@@ -63,6 +64,8 @@ struct Cluster {
     FILE *sample=nullptr;
     unsigned cap=weight_limit;
     uint64_t frames_sent=0;
+    bool cover=false;
+    Coverage coverage;
     std::vector<Expert> bank;
     bool local=false, bundled=false;
     std::string output, manifest;

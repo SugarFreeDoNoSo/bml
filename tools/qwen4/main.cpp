@@ -16,7 +16,10 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
           x->ne[2]>0 && x->ne[3]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
           ids->ne[1]==x->ne[2] && ids->nb[0]==4 && x->nb[0]==4 &&
           ggml_is_contiguous(dst) && dst->ne[2]==x->ne[2],"batch layout");
-    if (!ith) observation.route(layer,ids,int(x->ne[2]));
+    if (!ith) {
+        if (remote->cover) remote->coverage.consume(layer,int(x->ne[2]));
+        observation.route(layer,ids,int(x->ne[2]));
+    }
     if (remote->local) {
         // GGML owns the thread pool and synchronizes this node. Each thread
         // writes disjoint slots, even if two rows select the same expert.

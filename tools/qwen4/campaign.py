@@ -1,0 +1,131 @@
+"""One disposable CPU task. Restore a pinned release and run paired local cases."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+import layers
+import profile_report
+import replay
+import s3_artifacts as store
+import s3_graph
+import suite_report
+
+
+def restore(s3, bucket, release, directory):
+    directory.mkdir()
+    bank = release["bank"]
+    root = directory/"experts"
+    root.mkdir()
+    prefix = f"q4/{bank}/"
+    raw = s3.get_object(Bucket=bucket, Key=prefix+"manifest.json")["Body"].read(1048577)
+    doc = store.validate(raw, bank, release["workers"])
+    (root/"manifest.json").write_bytes(raw)
+    (directory/"plan.json").write_text(json.dumps(dict(format="BMLXQ4G1", manifest=bank, workers=release["workers"])))
+
+    def shard(item):
+        start = time.monotonic()
+        key = item["file"]
+        h = hashlib.sha256()
+        with s3.get_object(Bucket=bucket, Key=prefix+key)["Body"] as src, (root/key).open("xb") as dst:
+            while block := src.read(store.CHUNK):
+                h.update(block)
+                dst.write(block)
+                store.require(dst.tell() <= item["bytes"], "oversized bundle")
+            store.require(dst.tell() == item["bytes"] and h.hexdigest() == item["sha256"], "bundle")
+        return time.monotonic()-start
+
+    begin = time.monotonic()
+    with ThreadPoolExecutor(4) as pool:
+        graph = pool.submit(s3_graph.restore, s3, bucket, release["graph"], bank, 3, directory)
+        reads = list(pool.map(shard, (p for group in doc["shards"] for p in group)))
+        core = graph.result()
+    store.require(store.sha((directory/"graph.dag").read_bytes()) == release["dag"], "program")
+    core.rename(directory/"core.bmlx")
+    return dict(wall_s=time.monotonic()-begin, bundles=len(reads), bank_get_sum_s=sum(reads))
+
+
+def run(s3, bucket, tag, release):
+    root = Path.cwd()
+    summary = dict(cpu=next(line.split(":")[1].strip() for line in
+                            Path("/proc/cpuinfo").read_text().splitlines() if "model name" in line),
+                   release=release, cases={}, comparisons={})
+
+    def upload(name, data):
+        s3.put_object(Bucket=bucket, Key=f"results/{tag}/{name}", Body=data)
+
+    def save():
+        payload = json.dumps(summary, allow_nan=False, indent=2).encode()
+        upload("summary.json", payload)
+        Path("summary.json").write_bytes(payload)
+
+    summary["restore"] = restore(s3, bucket, release, root/"model")
+    save()
+    command = [sys.executable, "resident.py", "stage-opt", "model", "--budget", str(19 << 30),
+               "--core", release["core"], "--dag", release["dag"], "--bank", release["bank"]]
+    def execute(name, cases, **options):
+        begin = time.monotonic()
+        log, err = Path(name+".log"), Path(name+".err")
+        with log.open("xb") as stdout, err.open("xb") as stderr:
+            p = subprocess.run(command, stdout=stdout, stderr=stderr, timeout=700,
+                               env=dict(os.environ, BMLX_CASES=cases, **options))
+        upload(log.name, log.read_bytes())
+        if p.returncode:
+            upload(err.name, err.read_bytes()[-12000:])
+            print(err.read_text(errors="replace")[-1800:], flush=True)
+            p.check_returncode()
+        summary["cases"][name] = dict(seconds=time.monotonic()-begin, cases=cases)
+        if "BMLX_REPLAY" not in options:
+            summary["cases"][name]["timings"] = suite_report.summarize_suite(log.read_text())
+        save()
+
+    def probe(prompt, lanes, capture=True, threads=2):
+        first = prompt if lanes == 1 else 1
+        name = f"p{prompt}-b{lanes}-t{threads}" + ("" if capture else "-plain")
+        meta = dict(BMLX_REPLAY=str(root/"input.h1"), BMLX_REPLAY_DUMP=str(root/(name+".rp")))
+        if capture:
+            meta.update(BMLX_LAYER_DUMP=str(root/(name+".layers")), BMLX_TRACE_PROMPT=str(prompt))
+        execute(name, f"{first} {lanes} 8 8 1 {threads} 1", **meta)
+        return name
+
+    def diff(a, b, prompt, capture=True):
+        key = f"{a}_vs_{b}"
+        with open(a+".rp", "rb") as x, open(b+".rp", "rb") as y:
+            result = replay.compare_streams(x, y, prompt)
+        if capture:
+            with open(a+".layers", "rb") as x, open(b+".layers", "rb") as y:
+                result["layers"] = layers.compare(x, y, prompt, 8)
+        upload(key+".json", json.dumps(result, allow_nan=False).encode())
+        summary["comparisons"][key] = dict(first=result["first_difference"],
+            choices=[[r[k]["selected"] for r in result["rows"]] for k in ("control","candidate")],
+            layers=[[r["step"], r["first_residual"] and r["first_residual"]["layer"],
+                     r["first_route"] and r["first_route"]["layer"]] for r in result.get("layers",[])])
+        save()
+
+    for target in (1, 2):
+        own = probe(target, 1)
+        for width in (2, 4):
+            paired = probe(target, width)
+            diff(own, paired, target)
+            if width == 2:
+                diff(paired, probe(target, width, False), target, False)
+    for threads in (2, 4):
+        cases = ";".join(f"1 2 {n} 8 1 {threads} 1" for n in (8,64,64,64))
+        execute(f"timed-{threads}", cases, BMLX_FIXED="1")
+        execute(f"prof-{threads}", cases, BMLX_FIXED="1", BMLX_PROFILE=str(root/"ops"))
+        with open("ops") as f:
+            stats = profile_report.summarize(f)
+        upload(f"profile-{threads}.json", json.dumps(stats, allow_nan=False).encode())
+        Path("ops").unlink()
+        stats.pop("batches")
+        summary[f"profile-{threads}"] = stats
+        save()
+
+
+if __name__ == "__main__":
+    run(store.client("us-east-2"), os.environ["BUCKET"], os.environ["RUN"],
+        json.loads(Path("release.json").read_text()))

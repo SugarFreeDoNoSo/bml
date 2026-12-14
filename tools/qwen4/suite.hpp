@@ -1,5 +1,6 @@
 #pragma once
 #include "greedy.hpp"
+#include "coverage.hpp"
 #include "replay.hpp"
 #include <algorithm>
 #include <array>
@@ -42,6 +43,17 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
           steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
           threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
+    const Output mode=output_policy();
+    int first_layer=0,end_layer=layers;
+#ifdef BMLX_DAG
+    const auto &plan=bmlx_dag::program;
+    if (plan.stage==1) end_layer=plan.cut;
+    if (plan.stage==2) first_layer=plan.cut;
+    check(plan.stage==3 || mode==Output::Full,"cropped output requires single stage");
+#else
+    check(mode==Output::Full,"cropped output requires DAG");
+#endif
+    check(mode==Output::Full || !std::getenv("BMLX_LAYER_DUMP"),"full residuals required");
     const bool fixed=std::getenv("BMLX_FIXED")!=nullptr;
     check(!c.local || threads<=nodes,"local worker limit");
     c.grouped=grouped;
@@ -93,22 +105,33 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         bmlx_dag::check_replay(replay.header());
 #endif
     }
-    auto add=[&](int s,int tok) {
+    int projected=0;
+#ifndef BMLX_SUITE_FIXTURE
+    c.cover=true;
+    c.coverage={};
+#else
+    (void)first_layer; (void)end_layer;
+#endif
+    auto add=[&](int s,int tok,bool emit=true) {
         int i=llama_batch_ext_add_token(batch,s,tok);
         check(i>=0 && llama_batch_ext_set_pos(batch,i,&pos[s]) &&
-              llama_batch_ext_set_output_logits(batch,i,true),"token batch");
+              llama_batch_ext_set_output_logits(batch,i,emit),"token batch");
         ++pos[s];
     };
     auto process=[&](int rows,[[maybe_unused]] int prompt,[[maybe_unused]] int step) {
 #ifndef BMLX_SUITE_FIXTURE
+        int final_rows=step>0?rows:projections(mode,rows,step==0);
+        c.coverage.declare(rows,final_rows,first_layer,end_layer);
         observation.start(prompt,step,rows,first);
 #endif
         auto before=c.sequence;
         check(!llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch),"suite decode");
 #ifndef BMLX_SUITE_FIXTURE
+        c.coverage.finish();
         observation.finish(c.sequence,rows);
 #endif
-        check(c.sequence-before==unsigned(rows*layers*top),"incomplete batch");
+        int last=step>0?rows:projections(mode,rows,step==0);
+        check(c.sequence-before==unsigned(((layers-1)*rows+last)*top),"incomplete batch");
     };
     double start=now();
     for (int s=0;s<lanes;s++) {
@@ -116,7 +139,9 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         for (int i=0;i<len;i+=chunk) {
             llama_batch_ext_clear(batch);
             int count=std::min(chunk,len-i);
-            for (int j=0;j<count;j++) add(s,input[s][i+j]);
+            const int outputs=projections(mode,count,i+count==len);
+            projected+=outputs;
+            for (int j=0;j<count;j++) add(s,input[s][i+j],j>=count-outputs);
             process(count,first+s,i+count==len?0:-1);
             if (i+count==len)
                 out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s],replay,s,0));
@@ -176,6 +201,14 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         llama_free(ctx);
         return;
     }
+#ifndef BMLX_SUITE_FIXTURE
+    if (mode!=Output::Full) {
+        printf("COVER id=%d output=%s projected=%d rows=",id,
+               mode==Output::Auxiliary?"auxiliary":"selective",projected);
+        for (int k:c.coverage.observed) printf("%d,",k);
+        puts("");
+    }
+#endif
     std::sort(latency.begin(),latency.end());
     auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
         1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
@@ -186,7 +219,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
            b.ru_maxrss,(unsigned long long)(c.avoided-saved),(unsigned long long)(c.requests-requests));
     const int workers=c.local?threads:nodes;
     check(std::accumulate(c.calls.begin(),c.calls.end(),uint64_t{0})==
-          uint64_t(prefix+decoded)*layers*top,"evaluation count");
+          uint64_t((prefix+decoded)*layers-prefix+projected)*top,"evaluation count");
     for (int i=0;i<workers;++i) printf("%u,",c.calls[i]);
     puts("");
     for (int s=0;s<lanes;s++) {
@@ -208,6 +241,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     llama_free(ctx);
 }
 void run_suite(llama_model *model,Cluster &c) {
+    printf("KERNEL select=%s share_input=%d\n",selector().name,int(std::getenv("BMLX_SHARE_INPUT")!=nullptr));
     const char *cases=std::getenv("BMLX_CASES");
     if (std::getenv("BMLX_REPLAY") || std::getenv("BMLX_REPLAY_DUMP"))
         check(cases && !std::strchr(cases,';'),"one explicit case per replay");

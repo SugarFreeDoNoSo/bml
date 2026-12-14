@@ -72,7 +72,7 @@ def summarize_suite(log):
     cases = []
     for raw in log.splitlines():
         kind = raw.split(" ", 1)[0]
-        if kind not in ("BEGIN", "MEASURE", "LANE", "WINDOW"):
+        if kind not in ("BEGIN", "MEASURE", "LANE", "WINDOW", "COVER"):
             continue
         row = fields(raw)
         index = int(row["id"])
@@ -82,7 +82,10 @@ def summarize_suite(log):
             continue
         require(cases and index == len(cases)-1, "unexpected record")
         case = cases[-1]
-        if kind == "WINDOW":
+        if kind == "COVER":
+            require("coverage" not in case and "measurement" not in case, "duplicate or late coverage")
+            case["coverage"] = row
+        elif kind == "WINDOW":
             require("measurement" not in case, "late window")
             case["windows"].append(row)
         elif kind == "MEASURE":
@@ -116,9 +119,17 @@ def summarize_suite(log):
         require(int(m["decode_n"]) == n and int(m["prompt"]) == prompt and
                 int(m["rounds"]) == max(lengths) and int(m["full"]) == min(lengths),
                 "step coverage")
+        projected = prompt
+        if "coverage" in case:
+            cov = case["coverage"]
+            require(cov["output"] in ("auxiliary", "selective"), "output policy")
+            projected = width if cov["output"] == "selective" else sum(
+                (int(lane["input"])+cfg["chunk"]-1)//cfg["chunk"] for lane in lanes)
+            require(int(cov["projected"]) == projected and
+                    numbers(cov["rows"]) == [prompt+n]*39+[projected+n], "layer coverage")
         calls = numbers(m["calls"])
         require(len(calls) == (cfg["threads"] if shared else count) and
-                min(calls) > 0 and sum(calls) == 320*(prompt+n),
+                min(calls) > 0 and sum(calls) == 320*(prompt+n)-8*(prompt-projected),
                 "expert coverage")
         saved = int(m["avoided"])
         require(0 <= saved <= cfg["reuse"]*n*40*7, "activation accounting")
@@ -144,6 +155,8 @@ def summarize_suite(log):
                             moe_fraction=None if shared else wait/dt, cpu_cores=cpu/dt,
                             major_faults=int(m["major"]), peak_rss_kib=int(m["rss_kib"]),
                             avoided_bytes=saved*8192, comparisons=matches))
+        if "coverage" in case:
+            results[-1].update(output=case["coverage"]["output"], projected=projected)
         if direct:
             results[-1].update(transport="tcp", weight_source="s3")
         elif transfers:

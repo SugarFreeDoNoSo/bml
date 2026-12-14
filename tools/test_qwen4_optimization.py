@@ -1,0 +1,120 @@
+import copy
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import numpy as np
+
+from qwen4 import decision, layers, profile_report, resident, s3_artifacts, suite_report
+from qwen4.evidence import ARCHIVE, PLAN
+
+
+class Decisions(unittest.TestCase):
+    def test_budget_and_verified_close(self):
+        plan = json.loads((PLAN.parent/"ceiling.json").read_text())
+        self.assertLess(float(decision.budget(plan)["hourly"]), 5)
+        for changes in ({"remaining": ".01"}, {"deadline_s": 0}, {"quota_verified": False},
+                        {"hourly":dict(plan["hourly"],compute=5)}, {"hourly":{}}):
+            with self.assertRaises(ValueError):
+                decision.budget(dict(plan, **changes))
+        receipts = [dict(id=r, state="removed", verified=True) for r in plan["inventory"]]
+        self.assertTrue(decision.closed(plan, receipts))
+        self.assertFalse(decision.closed(plan, receipts[:-1]))
+        self.assertFalse(decision.closed(plan, receipts+[receipts[0]]))
+        receipts[0]["verified"] = False
+        self.assertFalse(decision.closed(plan, receipts))
+
+    def test_independent_pairs(self):
+        def arm(name, speed):
+            return dict(deployment=name, p95=.25, parity=True,
+                        warm=[dict(decode=100, decode_s=s/speed, prefill_s=3, first=2)
+                              for s in (10,15,5)])
+        pairs = [dict(A=arm(f"a{i}",1), B=arm(f"b{i}",1.2), matched=True, complete=True,
+                      order="BA" if i%2 else "AB") for i in range(5)]
+        rates = decision.rates(pairs[0]["A"]["warm"])
+        self.assertEqual(rates["tps"], 10)
+        self.assertAlmostEqual(rates["all_tps"], 306/39)
+        self.assertEqual(decision.pairs(pairs)["decision"], "eligible")
+        self.assertEqual(decision.pairs(pairs[:4])["decision"], "inconclusive")
+        for k, v, status in (("complete", False, "inconclusive"), ("matched", False, "inconclusive"),
+                             ("order", "BA", "inconclusive")):
+            broken = copy.deepcopy(pairs)
+            broken[0][k] = v
+            self.assertEqual(decision.pairs(broken)["decision"], status)
+        pairs[0]["B"]["parity"] = False
+        self.assertEqual(decision.pairs(pairs)["decision"], "reject")
+
+
+class LayerProbe(unittest.TestCase):
+    def test_logical_layers_cross_physical_rows(self):
+        def fake(slot, changed):
+            raw = io.BytesIO()
+            for step in range(2):
+                for layer in range(2):
+                    raw.write(f"X 2 {step} {layer} {slot}\n".encode())
+                    raw.write((np.arange(8,dtype="<i4")+int(changed and layer==1)).tobytes())
+                    raw.write(f"T 2 {step} {layer} {slot}\n".encode())
+                    raw.write(np.full(8192, float(changed and step==1), dtype="<f4").tobytes())
+            return raw.getvalue()+b"COMPLETE\n"
+        a,b = fake(0,False),fake(1,True)
+        rows = layers.compare(io.BytesIO(a),io.BytesIO(b),2,1,stop=2)
+        self.assertIsNone(rows[0]["first_residual"])
+        self.assertEqual(rows[0]["first_route"]["layer"], 1)
+        self.assertEqual(rows[1]["first_residual"]["layer"], 0)
+        self.assertEqual(rows[1]["outside_tolerance"], 0)
+        for broken in (b[:-1], b.replace(b"T 2 1 1 ", b"T 2 1 0 "), b+b"extra"):
+            with self.assertRaises(ValueError):
+                layers.compare(io.BytesIO(a),io.BytesIO(broken),2,1,stop=2)
+
+    def test_exclusive_intervals(self):
+        events = ["OP 1 0 1 1 2 MUL_MAT x", "OP 1 0 1 3 4 MUL_MAT y",
+                  "BATCH 1 0 1 1 5 0 1 320 2 3 4 5", "COMPLETE"]
+        result = profile_report.summarize(events)
+        self.assertEqual(result["uncovered_s"], 2)
+        self.assertEqual(result["by_op_s"], {"MUL_MAT":2})
+        for bad in (events[:-1], [events[0],events[0],*events[2:]]):
+            with self.assertRaises(ValueError):
+                profile_report.summarize(bad)
+
+    def test_cropped_coverage(self):
+        log = (ARCHIVE/"ids.txt").read_text()
+        for mode, f in (("selective",2),("auxiliary",8)):
+            sections = log.splitlines()
+            for i, row in enumerate(sections):
+                if row.startswith("MEASURE "):
+                    head, tail = row.split("calls=")
+                    first, rest = tail.split(",",1)
+                    n = 16 if "id=0 " in head else 128
+                    calls = int(first)-8*(56-f)
+                    cid = row.split()[1]
+                    rows = [56+n]*39+[f+n]
+                    cover = f"COVER {cid} output={mode} projected={f} rows="+",".join(map(str,rows))
+                    sections[i] = f"{cover}\n{head}calls={calls},{rest}"
+            altered = "\n".join(sections)
+            self.assertEqual(suite_report.summarize_suite(altered)[0]["projected"], f)
+            with self.assertRaisesRegex(ValueError, "layer coverage"):
+                suite_report.summarize_suite(altered.replace("rows=72,72,", "rows=71,73,",1))
+
+
+class Resident(unittest.TestCase):
+    def test_seal_only_after_every_verified_bundle(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)
+            for i in range(4):
+                data = s3_artifacts.HEADER.pack(s3_artifacts.MAGIC,2,8,i,0,0,1,96)+bytes(96)
+                (path/f"w{i}-0.bmlx").write_bytes(data)
+            digest = s3_artifacts.seal(path,4)
+            doc = s3_artifacts.validate((path/"manifest.json").read_bytes(),digest,4)
+            sink = io.BytesIO()
+            resident.stream_bank(path,doc,digest,512,sink)
+            self.assertTrue(sink.getvalue().endswith(digest.encode()))
+            with self.assertRaises(ValueError):
+                resident.stream_bank(path,doc,digest,511,io.BytesIO())
+            for damaged in (data[:-1],data[:-1]+b"1",(path/"w0-0.bmlx").read_bytes()):
+                (path/"w3-0.bmlx").write_bytes(damaged)
+                failed = io.BytesIO()
+                with self.assertRaises(ValueError):
+                    resident.stream_bank(path,doc,digest,512,failed)
+                self.assertFalse(failed.getvalue().endswith(digest.encode()))
