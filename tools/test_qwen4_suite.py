@@ -25,6 +25,22 @@ class Suite(unittest.TestCase):
         # This is a trace of an observed numerical divergence, not a parity claim.
         self.assertEqual(summary[9]["comparisons"][0]["common_prefix"], 7)
 
+    def test_recorded_grouped_transport_and_long_runs(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16/long"
+        trace = (root / "suite.txt").read_text()
+        report = summarize_suite(trace)
+        self.assertEqual(report, json.loads((root / "summary.json").read_text()))
+        self.assertEqual([r["steps_per_lane"] for r in report],
+                         [[n, n] for n in (8, 64, 64, 1024, 2048)])
+        self.assertEqual([r["grouped"] for r in report], [1, 0, 1, 1, 1])
+        self.assertLess(report[2]["requests"], report[1]["requests"])
+        self.assertEqual(report[2]["evaluations"], report[1]["evaluations"])
+        ids = {(int(l["id"]), int(l["prompt_id"])): numbers(l["ids"])
+               for l in records(trace, "LANE")}
+        for prompt in (1, 2):
+            self.assertEqual(ids[1, prompt], ids[2, prompt])
+        self.assertEqual([len(r["windows"]) for r in report[-2:]], [4, 8])
+
     def setUp(self):
         self.log = "PROMPT vocab=100\n"
         for i in range(4):

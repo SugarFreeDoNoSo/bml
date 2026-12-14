@@ -1,5 +1,7 @@
 # Coordinador, generación de texto y tamaño de fragmentos
 
+Ver la [prueba de solicitudes agrupadas y residuos EML](../long/README.md) para las corridas de 1.024 y 2.048 pasos.
+
 **Ohio, 14 de diciembre de 2026 UTC.** Se midió Qwen4-35B-A3B Q4_K_M con cuatro tareas de Fargate de 1 vCPU y 8 GiB, cada una con un worker monohilo. Se mantuvo el coordinador EC2 m7i-flex.large de 2 vCPU y 8 GiB. La cuenta estaba en el plan gratuito y las variantes m7i-flex.xlarge y m7i-flex.2xlarge figuraban como no elegibles. Solo se varió el software. El piloto usa llama.cpp y GGML con un operador BMLX para los expertos enrutados.
 
 ## Qué optimizar

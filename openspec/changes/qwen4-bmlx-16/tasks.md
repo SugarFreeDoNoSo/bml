@@ -19,3 +19,9 @@
 - [x] 4.3 Run 1, 2 and 4 sequences in a shared batch and compare continuations.
 - [x] 4.4 Compare lossless One/Magma root IDs, rANS and zlib on sampled GGUF frames.
 - [ ] 4.5 Isolate the numerical divergence of greedy text between batch sizes with fixed token histories and logits.
+
+## 5. Grouped requests and long generation
+- [x] 5.1 Validate the combined dispatch and scatter with strided two-row inputs.
+- [x] 5.2 Run separate 1,024 and 2,048 step cohorts on four one-thread workers.
+- [x] 5.3 Validate the common prefixes, completion lengths, per-window timings and expert counts.
+- [x] 5.4 Compare the EML residual archive with entropy and arithmetic controls, including full restoration.

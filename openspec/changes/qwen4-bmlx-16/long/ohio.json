@@ -1,0 +1,93 @@
+{
+  "region": "us-east-2",
+  "coordinator": "m7i-flex.large",
+  "startUTC": "2026-12-14T04:37:31+00:00",
+  "terminateUTC": "2026-12-14T05:09:51Z",
+  "coordinator_seconds": 1940,
+  "workers": {
+    "tasks": 4,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "cpu_ram": [
+      [
+        "1024",
+        "8192"
+      ]
+    ],
+    "image": [
+      "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    ],
+    "times": [
+      [
+        "2026-12-14T04:42:34.484000+00:00",
+        "2026-12-14T05:07:53.252000+00:00"
+      ],
+      [
+        "2026-12-14T04:42:34.484000+00:00",
+        "2026-12-14T05:07:51.400000+00:00"
+      ],
+      [
+        "2026-12-14T04:42:34.484000+00:00",
+        "2026-12-14T05:07:51.731000+00:00"
+      ],
+      [
+        "2026-12-14T04:42:34.484000+00:00",
+        "2026-12-14T05:07:51.739000+00:00"
+      ]
+    ],
+    "td": "INACTIVE",
+    "delete": [
+      "DELETE_IN_PROGRESS"
+    ],
+    "failures": []
+  },
+  "worker_seconds": 6070.186000000001,
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.027123287671232878
+  },
+  "estimated_usd": 0.20556151431171996,
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "adapter": "d979e3b054a61bb9665804874020b38a78719468"
+  },
+  "sha256": {
+    "main.cpp": "ad3306e50613b6fab06b0c910a8bfbe8367a50b5e5d5e8243e89e48cfa4c55a5",
+    "cluster.hpp": "5a18d10dcd60ad3cdba897ce46edbdeecdaad9ff6dd58926152aee887c5646f9",
+    "suite.hpp": "ceda39938409bf170e2d5fd27707712297ed1f4795373301e5e067f2f2ef2aca",
+    "worker.cpp": "57277ebea7f443242a8b1a8989b6aab0fd2e03fcba87a2d7476a79ebbc7428e6",
+    "wire.hpp": "ccfde22f1294672e2cfe03b3e90d670983454a197e90efa1fae40f61301321b5",
+    "test_wire.cpp": "d91dd9ad46ff9c1cd49dab3322d15b3e285542c0a2d1efb2abe6f00b36cea9f8",
+    "worker": "a6e5a0071570a6d75d012e5433dbe131247a0cf2801375cf03e0294f0efeacd7",
+    "coord": "a2ec0a481f0e560a3f399a57d79802626eef2b22999853e5a1a324c8525c1031",
+    "macro_residual.py": "5c949e1e5afc20eefd5dbba3e770f8f5e3e03598dc070142c03609a5c0e0eca0",
+    "fragment_probe.py": "16c620e7c372256108aafa2e2bf5b0746a490b45865a471cef6cb72006caac6b",
+    "macro_archive.py": "008f51465f6e8991bb4a558eef1c7f7e8c5127b148a6a3e88667944a602ac3c1"
+  },
+  "cleanup": {
+    "state": "terminated",
+    "time": "User initiated (2026-12-14 05:09:51 GMT)",
+    "volumes": 0,
+    "enis": 0,
+    "security": 0,
+    "active_tasks": 0,
+    "active_definitions": 0
+  }
+}

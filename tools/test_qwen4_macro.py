@@ -1,4 +1,6 @@
+import json
 import math
+from pathlib import Path
 import random
 import struct
 import unittest
@@ -8,6 +10,22 @@ from qwen4 import macro_archive
 
 
 class Macro(unittest.TestCase):
+    def test_recorded_program_and_verified_archive(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16/long"
+        study = json.loads((root / "macro.json").read_text())
+        archive = json.loads((root / "archive.json").read_text())
+        self.assertEqual(study["program_hex"], macro.program().hex())
+        self.assertEqual(len(study["matrices"]), 12)
+        self.assertEqual({(r["layer"], r["projection"]) for r in study["matrices"]},
+                         {(layer, k) for layer in (0, 13, 26, 39) for k in range(3)})
+        self.assertEqual(archive["input_sha256"], study["sample_sha256"])
+        self.assertEqual(archive["input_sha256"], archive["restored_sha256"])
+        totals = study["bytes_and_counts"]
+        self.assertEqual(totals["eml_with_program"], archive["archive_bytes"])
+        self.assertEqual(totals["eml"]+len(macro.program()), totals["eml_with_program"])
+        for key in ("raw", "rans", "split", "eml", "ratio", "frames"):
+            self.assertEqual(totals[key], sum(r[key] for r in study["matrices"]))
+
     def setUp(self):
         self.dag = macro.parse_program(macro.program())
 

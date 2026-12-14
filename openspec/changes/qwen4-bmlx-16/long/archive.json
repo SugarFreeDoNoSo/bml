@@ -1,0 +1,9 @@
+{
+  "input_bytes": 7078272,
+  "archive_bytes": 6794468,
+  "input_sha256": "9bf16ef975b8ec862769d1af63998a46be7f1af013da5ca6f0df806e92dc57b6",
+  "archive_sha256": "887daff1197b7594fffb84b9a80f989313a1467f6c3801a4625f9ab6b5524d67",
+  "restored_sha256": "9bf16ef975b8ec862769d1af63998a46be7f1af013da5ca6f0df806e92dc57b6",
+  "pack_s": 7.635817,
+  "unpack_s": 7.451157
+}
