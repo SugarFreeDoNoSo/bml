@@ -170,6 +170,9 @@ struct Run {
 
 #include "suite.hpp"
 
+#ifdef BMLX_GRAPH_ONLY
+#include "graph_entry.hpp"
+#else
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
     check(argc>=3,"usage: bmlx-q4 reference|distributed|suite ordered-gguf-shards...");
@@ -235,3 +238,4 @@ int main(int argc,char **argv) try {
     fprintf(stderr,"bmlx-q4: %s\n",e.what());
     return 2;
 }
+#endif

@@ -2,6 +2,8 @@
 
 Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, hasta cuatro secuencias, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
 
+Ver [compilación integral y ejecución sin GGUF](FULL.md) para el modo con planificador separado. Las instrucciones con `coord` describen el control histórico.
+
 ## Qué se distribuye
 
 El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo `reference` usa el grafo original. El modo distribuido encarga ocho evaluaciones por fila y capa a los workers. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. El adaptador experimental usa C++ en Linux x86-64.

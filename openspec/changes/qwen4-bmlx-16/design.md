@@ -39,3 +39,7 @@ El archivo experimental comparte un programa One/Magma con cuatro entradas de me
 ## Coordinación local y TCP
 
 El plan agrupado conserva los destinos de cada posición, ordena los envíos por trabajo pendiente y deja el cálculo en los workers. La ejecución compartida asigna las posiciones del router directamente a los hilos del grafo y comparte las matrices de solo lectura. Esta opción requiere que todos los expertos quepan en el mismo proceso y elimina las solicitudes de red entre capas. Ambos modos mantienen las mismas operaciones cuantizadas. La comparación usa una cohorte fija, con mediciones separadas para carga, prefill y decode.
+
+## Compilación del modelo de texto
+
+Separamos la identidad del despliegue y la planificación del cálculo. El plan especifica la topología y el hash del banco. El planificador entrega las conexiones al worker de grafo en el mismo host y sale del camino de datos. El worker de grafo conserva los estados por solicitud y calcula el router. Los workers de expertos siguen descargando exclusivamente su propia partición. El [formato y los límites](../../../tools/qwen4/FULL.md) se fijan a la revisión de CPU probada. El control histórico permite medir si la separación afecta los tokens, la carga y el rendimiento.

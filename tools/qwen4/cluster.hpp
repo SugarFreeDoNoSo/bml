@@ -1,6 +1,8 @@
 #pragma once
 #include "plan.hpp"
+#ifndef BMLX_GRAPH_ONLY
 #include <gguf.h>
+#endif
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -92,6 +94,7 @@ struct Cluster {
     Cluster() { fd.fill(-1); }
     ~Cluster() { for (int s:fd) if (s>=0) close(s); }
 
+#ifndef BMLX_GRAPH_ONLY
     void connect_workers() {
         const int server=socket(AF_INET,SOCK_STREAM,0);
         sockaddr_in a{};
@@ -272,6 +275,7 @@ struct Cluster {
         await_workers(begin,false);
     }
 
+#endif
     void load_s3() {
         // Start all downloads together, after the last worker joined.
         check(!manifest.empty(),"missing manifest digest");

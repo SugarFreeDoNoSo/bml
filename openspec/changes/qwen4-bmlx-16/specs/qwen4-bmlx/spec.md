@@ -86,7 +86,7 @@ The TCP coordinator SHALL optionally bundle validated weight records for a singl
 - **THEN** reject the transfer before acknowledging the bank.
 
 ### Requirement: Offline artifact compilation and direct S3 loading
-The Qwen4 adapter SHALL support an offline expert compiler, independent publication and inference from a pinned immutable manifest. The coordinator SHALL send only the manifest digest and routing assignment for weight initialization. It SHALL keep using the GGUF for the other model components.
+The Qwen4 adapter SHALL support an offline expert compiler, independent publication and inference from a pinned immutable manifest. The coordinator SHALL send only the manifest digest and routing assignment for weight initialization. The historical control keeps using GGUF for the remaining components.
 
 #### Scenario: Publish a complete bank
 - **WHEN** compiling the verified Q4_K_M shards for four workers
@@ -99,3 +99,15 @@ The Qwen4 adapter SHALL support an offline expert compiler, independent publicat
 #### Scenario: Reject a bad artifact
 - **WHEN** the topology, assignment, manifest, body length, hash or row coverage is invalid
 - **THEN** the worker shall exit without acknowledging readiness. The coordinator shall not silently rebuild or transfer weights over TCP.
+
+### Requirement: Self-contained Qwen4 text deployment and scheduling
+
+The full compiler SHALL generate a BMLX graph image and an expert bank from verified input. The scheduler SHALL assign slots and cohorts without running tensor operations or proxying activations.
+
+#### Scenario: Standalone inference
+- **WHEN** only the native image and graph executable are accessible to the graph worker and the expert workers receive the pinned S3 bank
+- **THEN** the graph worker shall tokenize, run the text model and generate tokens without a GGUF reader, including after handoff of all expert sockets by the scheduler.
+
+#### Scenario: Wrong image or wrong bank
+- **WHEN** an input has the wrong magic, malformed tensor extent or another manifest digest
+- **THEN** reject it before executing the graph without falling back to the source model.
