@@ -20,6 +20,12 @@ const std::array<std::string,5> prompts={
     "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
+const std::array<std::string,4> extra_prompts={
+    "En la cima del cerro, el astrónomo anotó en su cuaderno las coordenadas de",
+    "Para demostrar el teorema, partimos del caso más sencillo y luego",
+    "Los pescadores de Chiloé conocen el viento y saben que al amanecer",
+    "Antes de encender el primer computador del laboratorio, la profesora explicó"
+};
 const std::array<std::string,2> held_out={
     "Escribe en español el relato de una guardaparques que encuentra una carta al pie de un glaciar. La primera línea dice",
     "Responde con una sola oración en español y luego termina. ¿En qué continente está Chile? Respuesta:"
@@ -51,7 +57,13 @@ int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool 
     return token;
 }
 void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads,int grouped) {
-    check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
+    bool extended=false;
+#if defined(BMLX_DAG) && !defined(BMLX_SUITE_FIXTURE)
+    extended=c.local && first==1 && lanes==8 && getenv("BMLX_FUSION_PANEL") &&
+             !getenv("BMLX_REPLAY") && !getenv("BMLX_HOLDOUT") && bmlx_dag::program.stage==3;
+    if (c.local && fused::current().cap) fused::stats={};
+#endif
+    check((extended || (first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5)) &&
           steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
           threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
     const Output mode=output_policy();
@@ -118,7 +130,9 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     for (int s=0;s<lanes;s++) {
         const bool reserved=getenv("BMLX_HOLDOUT")!=nullptr;
         check(!reserved || (!neighbor && !rotate && first==1 && lanes==2),"held-out shape");
-        const auto &p=reserved ? held_out.at(s) : prompts[neighbor && s==1 ? 3 : first+s];
+        const unsigned index=neighbor && s==1 ? 3 : first+s;
+        const auto &p=reserved ? held_out.at(s) :
+                      index<prompts.size() ? prompts[index] : extra_prompts.at(index-prompts.size());
         input[s].resize(128);
         int k=llama_tokenize(vocab,p.data(),p.size(),input[s].data(),128,false,false);
         check(k>0 && k<=128,"prompt length");
@@ -180,6 +194,9 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         }
     }
     const double prefill=now()-start,wait=c.barrier;
+#if defined(BMLX_DAG) && !defined(BMLX_SUITE_FIXTURE)
+    if (c.local && fused::current().cap) fused::begin_decode();
+#endif
     const uint64_t saved=c.avoided, requests=c.requests;
     rusage a{},b{};
     getrusage(RUSAGE_SELF,&a);
@@ -222,6 +239,12 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     }
     double elapsed=now()-begin;
     getrusage(RUSAGE_SELF,&b);
+#if defined(BMLX_DAG) && !defined(BMLX_SUITE_FIXTURE)
+    if (c.local && fused::current().cap) {
+        fused::report("prefill",fused::prefill);
+        fused::report("decode",fused::stats);
+    }
+#endif
     check(decoded>0 && full>0,"empty decode");
 #ifdef BMLX_DAG
     if (fixed) bmlx_dag::sync_masked(masked,steps);

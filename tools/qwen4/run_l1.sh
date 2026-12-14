@@ -3,6 +3,10 @@
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 export JOBS=4 BMLX_WORKERS=4
+if (( $# > 1 )) || [[ $# == 1 && $1 != --fusion ]]; then
+    echo "usage: run_l1.sh [--fusion]" >&2
+    exit 2
+fi
 mark() { echo "STAGE $SECONDS $*"; }
 trap 'mark "failure at $LINENO"; tail -n 18 build.log >&2 || true' ERR
 mkdir weights
@@ -31,7 +35,7 @@ mark build
 bash "$src/build.sh" >build.log 2>&1
 mark dag
 bash "$src/build_dag.sh" >>build.log 2>&1
-grep '^L1_TEST ' build.log
+grep -E '^(L1_TEST|FUSED_TEST|FUSED_DISPATCH) ' build.log
 sha256sum bmlx-stage bmlx-dag
 objdump -d bmlx-stage | awk '/vpmaddubsw.*ymm/{a++} /vpmaddubsw.*zmm/{b++} END{print "MADDUBSW ymm=" a,"zmm=" b}'
 for pid in "${pids[@]}"; do wait "$pid"; done
@@ -41,5 +45,5 @@ grep '\.gguf: OK$' build.log
 ./bmlx-dag model/core.bmlx 20 >model/graph.dag
 sha256sum model/{graph.dag,core.bmlx,experts/manifest.json}
 mark resident
-python3 -u "$src/l1_bench.py"
+python3 -u "$src/l1_bench.py" "$@"
 mark done

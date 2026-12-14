@@ -36,9 +36,28 @@ def available(build):
     return modes
 
 
+def fusion_schedule():
+    """One warmup per width followed by three order-balanced comparisons."""
+    for lanes in (2, 4, 8):
+        yield f"fuse-0-base-{lanes}-8"
+        panel = ["0-base", f"{lanes}-serial", f"{lanes}-avx2"]
+        for offset in range(3):
+            for variant in panel[offset:]+panel[:offset]:
+                yield f"fuse-{variant}-{lanes}-{128//lanes}"
+
+
 def main():
     pin = json.loads(CONTROL.read_text())["invariants"]
-    jobs = list(schedule(available(Path("build.log").read_text())))
+    build = Path("build.log").read_text()
+    modes = available(build)
+    if sys.argv[1:] == ["--fusion"]:
+        if not all(f"FUSED_TEST mixed={v} sizes=8 equal=1" in build.splitlines() for v in (0, 1)):
+            raise RuntimeError("missing fused native parity tests")
+        jobs = list(fusion_schedule())
+    elif sys.argv[1:]:
+        raise SystemExit("usage: l1_bench.py [--fusion]")
+    else:
+        jobs = list(schedule(modes))
     path = Path("l1.schedule").resolve()
     with path.open("x") as out:
         out.writelines(job+"\n" for job in jobs)

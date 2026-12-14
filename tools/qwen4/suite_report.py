@@ -11,7 +11,7 @@ else:
     from validate import fields, numbers, records, require, single
 
 
-def summarize_suite(log):
+def summarize_suite(log, *, fusion_panel=False):
     require(not records(log, "REPLAY"), "diagnostic replay has no throughput")
     require(log.strip().endswith("COMPLETE"), "unfinished suite")
     resident = single(log, "RESIDENT")
@@ -106,7 +106,8 @@ def summarize_suite(log):
         m = case.get("measurement")
         lanes = case["lanes"]
         first, width, limit = cfg["first"], cfg["lanes"], cfg["steps"]
-        require(m and 1 <= width <= 4 and 0 <= first <= 5-width and
+        extended = fusion_panel and shared and first == 1 and width == 8
+        require(m and (extended or (1 <= width <= 4 and 0 <= first <= 5-width)) and
                 1 <= limit <= 2048 and 1 <= cfg["chunk"] <= 32 and
                 1 <= cfg["threads"] <= 16 and cfg["reuse"] in (0, 1), "invalid case")
         require([int(l["prompt_id"]) for l in lanes] == list(range(first, first+width)),

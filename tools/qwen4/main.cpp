@@ -1,5 +1,6 @@
 #include "cluster.hpp"
 #include "l1.hpp"
+#include "fused.hpp"
 #include <llama.h>
 #include "observe.hpp"
 #include <numeric>
@@ -31,6 +32,12 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
             remote->sequence+=count;
         }
         unsigned done=0;
+        const auto &f=fused::current();
+        if (f.cap) {
+            remote->calls[ith]+=fused::dispatch(f,remote->bank.data()+layer*experts,ids,x,
+                                                static_cast<float *>(dst->data),ith,nth);
+            return;
+        }
         const auto &tiles=l1::current();
         if (tiles.bytes) {
             for (int64_t r=0;r<x->ne[2];r+=2) {
@@ -214,6 +221,7 @@ struct Run {
 #else
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
+    check(!getenv("BMLX_FUSE") && !getenv("BMLX_FUSE_SERIAL"),"fusion requires resident graph");
     check(argc>=3,"usage: bmlx-q4 reference|distributed|suite ordered-gguf-shards...");
     const bool suite=std::string(argv[1])=="suite";
     const bool dist=suite || std::string(argv[1])=="distributed";
