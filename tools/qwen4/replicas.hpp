@@ -8,7 +8,32 @@
 // creating any context. The inherited bank stays read-only, while each
 // process owns its graph, scheduler, slots, recurrent state and KV.
 static void child_job(llama_model *model,Cluster &cluster,const std::string &job) {
-    if (job=="closed") {
+    if (job.rfind("l1-",0)==0) {
+        auto line=job.substr(3);
+        std::replace(line.begin(),line.end(),'-',' ');
+        std::istringstream cfg(line);
+        std::string kib,mode,pair,extra;
+        int lanes,steps;
+        check((cfg>>kib>>mode>>pair>>lanes>>steps) && !(cfg>>extra) &&
+              (lanes==1 || lanes==2 || lanes==4) && steps>0 && steps<=2048,
+              "tile job");
+        if (kib=="0") {
+            check((mode=="base" || mode=="reuse") && pair=="0","invalid reference");
+            if (mode=="reuse") setenv("BMLX_SHARE_INPUT","1",1);
+            else unsetenv("BMLX_SHARE_INPUT");
+        } else {
+            setenv("BMLX_L1_KIB",kib.c_str(),1);
+            setenv("BMLX_L1_DOT",mode.c_str(),1);
+            setenv("BMLX_L1_PAIR",pair.c_str(),1);
+            setenv("BMLX_SHARE_INPUT","1",1);
+        }
+        const auto &p=l1::current();
+        auto cases="1 "+std::to_string(lanes)+" "+std::to_string(steps)+" 8 1 4 1";
+        setenv("BMLX_CASES",cases.c_str(),1);
+        setenv("BMLX_FIXED","1",1);
+        run_suite(model,cluster);
+        if (p.bytes) l1::report(p);
+    } else if (job=="closed") {
         run_suite(model,cluster);
     } else if (job=="fixed" || job=="natural") {
         if (job=="natural") unsetenv("BMLX_FIXED");
@@ -50,7 +75,7 @@ static void replicas(llama_model *model,Cluster &cluster,const char *schedule) {
         std::vector<std::string> jobs;
         std::string job;
         while (in>>job) jobs.push_back(job);
-        check(group<32 && !jobs.empty() && jobs.size()<=2,"replica schedule");
+        check(group<96 && !jobs.empty() && jobs.size()<=2,"replica schedule");
         std::vector<pid_t> children;
         fflush(nullptr);
         const double start=now();

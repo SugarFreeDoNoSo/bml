@@ -7,6 +7,8 @@ int main(int argc,char **argv) try {
     bool probe=argc==3 && std::string(argv[2])=="--check";
     bool local=argc==3 && std::string(argv[2])=="--resident";
     check(probe || local || argc==nodes+2,"usage: bmlx-graph core.bmlx fd... | --resident | --check");
+    const bool tiles=getenv("BMLX_L1_KIB") || getenv("BMLX_L1_DOT") || getenv("BMLX_L1_PAIR");
+    if (tiles) check(local && !getenv("BMLX_FORK_TEST") && l1::current().bytes,"local L1 required");
     llama_backend_init();
     Cluster cluster;
 #ifdef BMLX_DAG
@@ -59,6 +61,7 @@ int main(int argc,char **argv) try {
         }
         bmlx_dag::report();
 #endif
+        if (tiles) l1::report(l1::current());
         if (first && !local) cluster.stop();
     }
     llama_model_free(model);

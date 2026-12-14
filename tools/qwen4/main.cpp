@@ -1,4 +1,5 @@
 #include "cluster.hpp"
+#include "l1.hpp"
 #include <llama.h>
 #include "observe.hpp"
 #include <numeric>
@@ -30,6 +31,28 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
             remote->sequence+=count;
         }
         unsigned done=0;
+        const auto &tiles=l1::current();
+        if (tiles.bytes) {
+            for (int64_t r=0;r<x->ne[2];r+=2) {
+                const auto *a=static_cast<const unsigned char *>(ids->data)+r*ids->nb[1];
+                auto route=reinterpret_cast<const int32_t *>(a);
+                auto next=r+1<x->ne[2]?reinterpret_cast<const int32_t *>(a+ids->nb[1]):nullptr;
+                done+=l1::schedule(route,next,tiles.pair,ith,nth,[&](int e,int j,int other) {
+                    check(e>=0 && e<experts,"L1 route");
+                    auto row=[&](int k) {
+                        return reinterpret_cast<const float *>(static_cast<const unsigned char *>(x->data)
+                                                              +(r+k/top)*x->nb[2]);
+                    };
+                    auto slot=[&](int k){return static_cast<float *>(dst->data)+(r*top+k)*width;};
+                    const float *inputs[]={row(j),other<0?nullptr:row(other)};
+                    float *outputs[]={slot(j),other<0?nullptr:slot(other)};
+                    l1::evaluate_rows(tiles,remote->bank[layer*experts+e],inputs,outputs,
+                                      other<0?1:2,l1::stats[ith]);
+                });
+            }
+            remote->calls[ith]+=done;
+            return;
+        }
         for (int64_t j=ith;j<count;j+=nth) {
             const int64_t r=j/top;
             auto router=static_cast<const unsigned char *>(ids->data)+r*ids->nb[1];

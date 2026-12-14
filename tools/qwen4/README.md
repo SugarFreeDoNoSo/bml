@@ -2,6 +2,8 @@
 
 Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, hasta cuatro secuencias, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
 
+Ver [macropesos residentes por bloques de L1 y productos SIMD](L1.md) para comparar la ejecución en un nodo.
+
 Para investigar divergencias entre lotes usar [reproducción con historial forzado](REPLAY.md).
 
 Ver [generación del DAG en Rust y despliegue completo desde S3](DAG.md) para distribuir el grafo entre dos procesos.
