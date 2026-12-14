@@ -19,3 +19,9 @@ Después de la prueba breve se repitió el despliegue con otro lote de 16 tareas
 ## Comparación con un proceso monohilo por vCPU
 
 Se conserva el coordinador m7i-flex.large y el presupuesto total de 4 vCPU y 32 GiB para expertos. Cuatro tareas de 1 vCPU y 8 GiB reciben 2.560 expertos cada una. Se usa el mismo GGUF, prompt de 23 tokens, selección greedy, calentamiento con referencia y tres repeticiones de 64 pasos. Se comparan los IDs completos con el ensayo histórico. La comparación usa despliegues sucesivos, por lo que pueden influir el host y las condiciones de red. El reparto cambia el número de respuestas por proceso y conserva los ocho despachos por capa.
+
+## Carga de trabajo concurrente y compresión
+
+La prueba de generación usa cohortes fijas. Cada secuencia conserva su propio ID desde el prompt hasta el último paso del lote, incluso si otra termina antes. El callback de GGML usa los strides de los tensores de entrada y de los índices del router. El coordinador envía y recibe por fila para limitar a ocho el número de solicitudes en vuelo, incluso durante el prefill. Se pueden compartir activaciones solo entre expertos de una misma fila y capa. Los pesos se mantienen cuantizados y residentes entre casos.
+
+El estudio EML conserva el formato de los bloques GGML. Usa dos índices de cuatro bits por byte sobre un DAG de 16 raíces, con redondeo a los enteros 0 a 15. Compara este esquema con rANS por fragmento, con una tabla de frecuencias independiente para cada fragmento y el mismo alfabeto. El límite superior implícito de una reconstrucción aceptable es cero bytes diferentes. La representación de valores mediante un programa simbólico nuevo que aproveche correlación entre pesos queda fuera de este experimento.

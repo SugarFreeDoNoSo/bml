@@ -23,7 +23,7 @@ static_assert(nodes==4 || nodes==16, "supported topologies: 4 or 16");
 static_assert(experts%nodes==0, "expert assignment must be balanced");
 constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
 constexpr int port=19482;
-enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop};
+enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse};
 struct Header {
     uint32_t tag=magic, ver=version, kind=0, key=0, type=0, row=0, count=0, size=0;
 };
@@ -82,6 +82,22 @@ using Vector=std::array<float,width>;
 inline void finite(const Vector &x) {
     for (float v:x) check(std::isfinite(v),"non-finite projection");
 }
+struct Activation {
+    Vector x{};
+    uint32_t first=0, layer=0;
+    void read(int fd,const Header &h) {
+        if (h.kind==Eval) {
+            check(h.size==sizeof x && h.count==0,"activation size");
+            read_all(fd,x.data(),sizeof x);
+            finite(x);
+            layer=h.key/experts;
+            first=h.row;
+        } else {
+            check(h.kind==Reuse && first && h.count==first && h.size==0 &&
+                  h.row>first && h.row-first<top && layer==h.key/experts,"activation reference");
+        }
+    }
+};
 struct Matrix {
     ggml_type type=GGML_TYPE_COUNT;
     unsigned rows=0;

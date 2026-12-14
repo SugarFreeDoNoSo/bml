@@ -31,6 +31,29 @@ int main() {
         Matrix empty;
         rejected([&]{empty.append(last,pair[1]);});
     }
+    Activation act;
+    Vector values{};
+    values[33]=1.25f;
+    Header full,ref;
+    full.kind=Eval;
+    full.row=61;
+    full.size=sizeof values;
+    ref.kind=Reuse;
+    ref.row=64;
+    ref.count=61;
+    rejected([&]{act.read(-1,ref);});
+    write_all(pair[0],values.data(),sizeof values);
+    act.read(pair[1],full);
+    act.read(-1,ref);
+    check(values==act.x,"activation changed");
+    for (int i=0;i<4;++i) {
+        Header bad=ref;
+        if (i==0) bad.key=experts;
+        if (i==1) bad.row=61+top;
+        if (i==2) bad.count++;
+        if (i==3) bad.size=sizeof values;
+        rejected([&]{act.read(-1,bad);});
+    }
     Header invalid;
     invalid.size=limit;
     write_all(pair[0],&invalid,sizeof invalid);

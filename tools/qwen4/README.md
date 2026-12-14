@@ -73,3 +73,38 @@ El protocolo experimental usa little-endian nativo, TCP sin autenticación y sin
 BMLX v2 del piloto emplea una cabecera de ocho u32 de 32 bytes en total. El bloque completo se limita a 24.576 bytes. Los campos son magic BMLX, versión, operación, identificador de experto, tipo GGML, primera fila, cantidad de filas y bytes del cuerpo. Las altas de pesos contienen filas completas en el tipo cuantizado original. En las peticiones de inferencia se usa el campo de fila como secuencia y el cuerpo lleva 2.048 valores FP32. La respuesta conserva la cabecera y sustituye el cuerpo por la salida del experto. Los registros v1 MXFP4 usan otra estructura y siguen su ruta original.
 
 Los tiempos incluyen la espera de los expertos dentro del grafo. La lectura inicial del archivo, el reparto de pesos y la creación de contexto se informan aparte o quedan fuera del reloj de generación. El primer token resulta del prompt. El contador de decode incluye únicamente los pasos adicionales que producen el resto de los tokens.
+
+## Generación larga y concurrente
+
+El modo `suite` ejecuta varios casos con un único coordinador y los mismos pesos residentes. Se inicia como el modo distribuido con cuatro workers. Tiene que ejecutarse en un directorio nuevo con permisos de escritura. No necesita `reference.f32`. El modo `reference` y la comprobación independiente del modo `distributed` siguen disponibles. Usar los binarios del mismo commit en todos los nodos.
+
+```sh
+export BMLX_CASES='0 1 8 1 0 2;0 1 64 1 0 2;0 1 64 1 1 2;0 1 64 8 1 2;0 1 32 8 1 1;2 1 16 8 1 2;3 1 16 8 1 2;4 1 16 8 1 2;1 1 256 8 1 2;1 2 256 8 1 2;1 4 128 8 1 2'
+export BMLX_SAMPLE=1
+timeout 1750 ../coord suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >suite.txt 2>suite.err
+# En cada tarea, durante la espera LISTEN, iniciar el worker con el límite de tiempo adecuado.
+# timeout 1800 ./worker "$COORDINATOR_IP"
+python3 "$src/suite_report.py" suite.txt >summary.json
+python3 "$src/fragment_probe.py" frames.bin >fragments.json
+```
+
+Cada caso usa seis enteros separados por espacios. Se permiten hasta 32 casos separados por punto y coma.
+
+| Posición | Campo | Valores |
+|---|---|---|
+| 1 | Primer prompt | 0 para números primos, 1 a 4 para los textos en `suite.hpp` |
+| 2 | Secuencias simultáneas | 1 a 4, se toman prompts consecutivos sin superar el índice 4 |
+| 3 | Máximo de pasos de decode por secuencia | 1 a 2.048, además del primer token obtenido con el prompt |
+| 4 | Tamaño del bloque de prefill | 1 a 32 tokens |
+| 5 | Reutilizar activaciones | 0 o 1 |
+| 6 | Hilos del coordinador | 1 a 16, independiente del hilo único de cada worker |
+
+Cada caso inicia un contexto nuevo con IDs de secuencia, posiciones e historial propios. Se procesan los prompts uno tras otro en bloques. Al comenzar el decode se incorpora un token de cada secuencia activa al mismo lote. La ruta de expertos recorre las filas de este lote en orden y distribuye ocho consultas por fila y capa. El siguiente paso excluye secuencias que hayan emitido un token de fin. La prueba no admite llegadas durante el decode. Los archivos `text-CASO-PROMPT.txt` contienen los bytes de la continuación, que pueden acabar en un carácter incompleto si se alcanza el límite.
+
+El informe distingue tasa conjunta y aporte de cada secuencia durante el intervalo común. La mediana y el percentil 95 se calculan sobre pasos de lote. El tiempo del prompt cubre toda la fase de prefill del grupo. El contador de CPU suma tiempo de usuario y sistema del coordinador en decode. El RSS es el máximo del proceso hasta ese punto. Las comparaciones por ID emplean las ejecuciones individuales anteriores del mismo prompt y exponen la longitud del prefijo común, incluso cuando se produce una divergencia. El primer caso sirve de calentamiento.
+
+### Activaciones y fragmentos
+
+En cada ronda de ocho expertos, el coordinador envía la activación FP32 completa una vez por worker consultado si se habilita la reutilización. Para los demás expertos del mismo worker usa `Reuse`, una cabecera con el ID de la primera consulta y sin datos. La respuesta siempre contiene la proyección completa. La referencia local al worker caduca al recibir la siguiente activación y se comprueba capa, orden y ventana de ocho solicitudes. El ahorro de tráfico en decode equivale al contador `avoided` multiplicado por 8.192 bytes. La intervención se limita a la comunicación y conserva los kernels originales.
+
+Con `BMLX_SAMPLE` definido se guardan en `frames.bin` los primeros fragmentos de las tres proyecciones de los expertos 0 y 127 por capa. Contienen pesos del modelo. Eliminar el archivo temporal al terminar y publicar solo el resumen. Sin esa variable no se escribe la muestra. La prueba de compresión se ejecuta fuera de la medición de inferencia.

@@ -1,0 +1,158 @@
+#pragma once
+#include <sys/resource.h>
+#include <sstream>
+
+// A closed cohort. Each lane has its own positions and recurrent/KV state.
+// Prefill in chunks per lane, then one token per live lane in each graph.
+namespace {
+using Tokens=std::vector<llama_token>;
+const std::array<std::string,5> prompts={
+    "Los primeros cien números primos son 2, 3, 5, 7, 11,",
+    "Capítulo primero. A las seis de la mañana, cuando el puerto de Valparaíso todavía estaba cubierto de niebla, Emilia abrió la carta y descubrió que",
+    "En este capítulo explicaremos cómo se forma una estrella. El proceso comienza cuando una gran nube de gas y polvo",
+    "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
+    "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
+};
+int select_token(llama_context *ctx,int row,int n) {
+    const float *p=llama_get_logits_ith(ctx,row);
+    check(p,"logits");
+    int best=0;
+    for (int i=0;i<n;++i) {
+        check(std::isfinite(p[i]),"nonfinite logit");
+        if (p[i]>p[best]) best=i;
+    }
+    return best;
+}
+void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads) {
+    check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
+          steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
+          threads>=1 && threads<=16,"invalid case");
+    printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d\n",
+           id,first,lanes,steps,chunk,reuse,threads);
+    const auto *vocab=llama_model_get_vocab(model);
+    int n=llama_vocab_n_tokens(vocab);
+    auto cp=llama_context_default_params();
+    cp.n_seq_max=lanes;
+    cp.n_ctx=lanes*((steps+128+511)/512*512);
+    cp.n_batch=cp.n_ubatch=std::max(chunk,lanes);
+    cp.n_threads=cp.n_threads_batch=threads;
+    auto *ctx=llama_init_from_model(model,cp);
+    check(ctx,"suite context");
+    auto *batch=llama_batch_ext_init(ctx);
+    check(batch,"suite batch");
+    c.calls.fill(0);
+    c.barrier=0;
+    c.avoided=0;
+    c.reuse=reuse;
+    int prefix=0;
+    std::vector<Tokens> input(lanes),out(lanes);
+    std::vector<int> pos(lanes);
+    for (int s=0;s<lanes;s++) {
+        auto &p=prompts[first+s];
+        input[s].resize(128);
+        int k=llama_tokenize(vocab,p.data(),p.size(),input[s].data(),128,false,false);
+        check(k>0 && k<=128,"prompt length");
+        input[s].resize(k);
+        prefix+=k;
+    }
+    auto add=[&](int s,int tok) {
+        int i=llama_batch_ext_add_token(batch,s,tok);
+        check(i>=0 && llama_batch_ext_set_pos(batch,i,&pos[s]) &&
+              llama_batch_ext_set_output_logits(batch,i,true),"token batch");
+        ++pos[s];
+    };
+    auto process=[&](int rows) {
+        auto before=c.sequence;
+        check(!llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch),"suite decode");
+        check(c.sequence-before==unsigned(rows*layers*top),"incomplete batch");
+    };
+    double start=now();
+    for (int s=0;s<lanes;s++) {
+        int len=int(input[s].size());
+        for (int i=0;i<len;i+=chunk) {
+            llama_batch_ext_clear(batch);
+            int count=std::min(chunk,len-i);
+            for (int j=0;j<count;j++) add(s,input[s][i+j]);
+            process(count);
+            if (i+count==len) out[s].push_back(select_token(ctx,count-1,n));
+        }
+    }
+    const double prefill=now()-start,wait=c.barrier;
+    const uint64_t saved=c.avoided;
+    rusage a{},b{};
+    getrusage(RUSAGE_SELF,&a);
+    int decoded=0, rounds=0,full=0;
+    std::vector<int> active;
+    std::vector<double> latency;
+    active.reserve(lanes);
+    latency.reserve(steps);
+    const double begin=now();
+    for (int i=0;i<steps;i++) {
+        double mark=now();
+        llama_batch_ext_clear(batch);
+        active.clear();
+        for (int s=0;s<lanes;s++) {
+            auto tok=out[s].back();
+            if (!llama_vocab_is_eog(vocab,tok)) {
+                active.push_back(s);
+                add(s,tok);
+            }
+        }
+        if (active.empty()) break;
+        process(int(active.size()));
+        for (int r=0;r<int(active.size());r++)
+            out[active[r]].push_back(select_token(ctx,r,n));
+        decoded+=int(active.size());
+        ++rounds;
+        full+=int(active.size())==lanes;
+        latency.push_back(now()-mark);
+    }
+    double elapsed=now()-begin;
+    getrusage(RUSAGE_SELF,&b);
+    check(decoded>0 && full>0,"empty decode");
+    std::sort(latency.begin(),latency.end());
+    auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
+        1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
+    printf("MEASURE id=%d prompt=%d prefill_s=%.6f decode_n=%d rounds=%d full=%d decode_s=%.6f "
+           "p50_s=%.6f p95_s=%.6f moe_s=%.6f cpu_s=%.6f major=%ld rss_kib=%ld avoided=%llu calls=",
+           id,prefix,prefill,decoded,rounds,full,elapsed,latency[(rounds-1)/2],
+           latency[(95*rounds-1)/100],c.barrier-wait,cpu(b)-cpu(a),b.ru_majflt-a.ru_majflt,
+           b.ru_maxrss,(unsigned long long)(c.avoided-saved));
+    for (auto v:c.calls) printf("%u,",v);
+    puts("");
+    for (int s=0;s<lanes;s++) {
+        printf("LANE id=%d prompt_id=%d input=%zu eog=%d ids=",id,first+s,input[s].size(),
+               int(llama_vocab_is_eog(vocab,out[s].back())));
+        for (int tok:out[s]) printf("%d,",tok);
+        puts("");
+        std::string file="text-"+std::to_string(id)+"-"+std::to_string(first+s)+".txt";
+        auto *f=fopen(file.c_str(),"wb");
+        check(f,"text file");
+        for (int tok:out[s]) {
+            char piece[512];
+            int len=llama_token_to_piece(vocab,tok,piece,sizeof piece,0,false);
+            check(len>=0 && fwrite(piece,1,len,f)==size_t(len),"token text");
+        }
+        check(!fclose(f),"flush text");
+    }
+    llama_batch_ext_free(batch);
+    llama_free(ctx);
+}
+void run_suite(llama_model *model,Cluster &c) {
+    const char *cases=std::getenv("BMLX_CASES");
+    std::istringstream in(cases ? cases :
+        "0 1 8 1 0 2;0 1 64 1 0 2;0 1 64 1 1 2;0 1 64 8 1 2;"
+        "1 1 256 8 1 2;1 2 256 8 1 2;1 4 128 8 1 2");
+    std::string line;
+    int id=0;
+    while (std::getline(in,line,';')) {
+        std::istringstream row(line);
+        int first,lanes,steps,chunk,reuse,threads;
+        std::string extra;
+        check(id<32 && (row>>first>>lanes>>steps>>chunk>>reuse>>threads) &&
+              !(row>>extra),"bad BMLX_CASES");
+        trial(model,c,id++,first,lanes,steps,chunk,reuse,threads);
+    }
+    check(id>0,"no cases");
+}
+} // namespace

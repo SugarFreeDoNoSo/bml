@@ -12,11 +12,16 @@ static void dispatch(ggml_tensor *dst,int ith,int,void *arg) {
     const int layer=int(reinterpret_cast<uintptr_t>(arg))-1;
     const auto *x=dst->src[0], *ids=dst->src[1];
     check(x->type==GGML_TYPE_F32 && x->ne[0]==width && x->ne[1]==1 &&
-          x->ne[2]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
-          ids->ne[1]==1 && ids->nb[0]==4 && x->nb[0]==4 &&
-          ggml_is_contiguous(dst),"single token graph required");
-    remote->compute(layer,static_cast<const float *>(x->data),
-                    static_cast<const int32_t *>(ids->data),static_cast<float *>(dst->data));
+          x->ne[2]>0 && x->ne[3]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
+          ids->ne[1]==x->ne[2] && ids->nb[0]==4 && x->nb[0]==4 &&
+          ggml_is_contiguous(dst) && dst->ne[2]==x->ne[2],"batch layout");
+    for (int64_t i=0;i<x->ne[2];++i) {
+        auto row=static_cast<const unsigned char *>(x->data)+i*x->nb[2];
+        auto router=static_cast<const unsigned char *>(ids->data)+i*ids->nb[1];
+        remote->compute(layer,reinterpret_cast<const float *>(row),
+                        reinterpret_cast<const int32_t *>(router),
+                        static_cast<float *>(dst->data)+i*top*width);
+    }
 }
 
 ggml_tensor *bmlx_dispatch(ggml_context *ctx,ggml_tensor *x,ggml_tensor *ids,int layer) {
@@ -131,10 +136,13 @@ struct Run {
     }
 };
 
+#include "suite.hpp"
+
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
-    check(argc>=3,"usage: bmlx-q4 reference|distributed ordered-gguf-shards...");
-    const bool dist=std::string(argv[1])=="distributed";
+    check(argc>=3,"usage: bmlx-q4 reference|distributed|suite ordered-gguf-shards...");
+    const bool suite=std::string(argv[1])=="suite";
+    const bool dist=suite || std::string(argv[1])=="distributed";
     check(dist || std::string(argv[1])=="reference","mode");
     llama_backend_init();
     Cluster cluster;
@@ -147,20 +155,32 @@ int main(int argc,char **argv) try {
     check(model,"load model");
     printf("MODEL seconds=%.3f\n",now()-t);
     Run run(model);
-    FILE *f=fopen("reference.f32",dist?"rb":"wb");
-    check(f,"reference.f32");
+    FILE *f=suite ? nullptr : fopen("reference.f32",dist?"rb":"wb");
+    check(suite || f,"reference.f32");
     if (!dist) {
         run.generate(-1,8,f);
         check(!fclose(f),"flush oracle");
     } else {
         remote=&cluster;
         cluster.connect_workers();
+        if (suite && std::getenv("BMLX_SAMPLE")) {
+            cluster.sample=fopen("frames.bin","wb");
+            check(cluster.sample,"sample file");
+        }
         cluster.distribute(argc-2,argv+2);
+        if (cluster.sample) {
+            check(!fclose(cluster.sample),"flush frames");
+            cluster.sample=nullptr;
+        }
+        if (suite) {
+            run_suite(model,cluster);
+        } else {
         run.generate(0,8,f);
         check(fgetc(f)==EOF && !ferror(f),"extra reference data");
         fclose(f);
         const int steps=std::getenv("BMLX_LONG") ? 64 : 8;
         for (int i=1;i<=3;i++) run.generate(i,steps,nullptr);
+        }
         cluster.stop();
     }
     llama_model_free(model);

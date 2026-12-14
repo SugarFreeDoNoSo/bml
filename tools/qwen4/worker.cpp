@@ -49,23 +49,24 @@ int main(int argc,char **argv) try {
     hello.count=bank.size();
     hello.row=usage.ru_maxrss;
     write_all(fd,&hello,sizeof hello);
+    Activation activation;
     uint32_t last=0;
     for (;;) {
         Header h=receive(fd);
         if (h.kind==Stop) break;
-        check(h.kind==Eval && h.key<layers*experts && owner(h.key)==hello.key &&
-              h.size==sizeof(Vector) && h.row>last,"bad dispatch");
+        check(h.key<layers*experts && owner(h.key)==hello.key && h.row>last,"bad dispatch");
         last=h.row;
         const auto &e=bank[h.key/nodes];
-        Vector x,y;
-        read_all(fd,x.data(),sizeof x);
-        finite(x);
+        activation.read(fd,h);
+        const auto &x=activation.x;
+        Vector y;
         float gate[hidden],up[hidden],act[hidden];
         e[Gate].multiply(width,x.data(),gate);
         e[Up].multiply(width,x.data(),up);
         ggml_vec_swiglu_f32(hidden,act,gate,up);
         e[Down].multiply(hidden,act,y.data());
         finite(y);
+        h.size=sizeof y;
         write_all(fd,&h,sizeof h);
         write_all(fd,y.data(),sizeof y);
     }

@@ -13,6 +13,9 @@ struct Cluster {
     std::array<uint64_t,nodes> bytes{};
     uint32_t sequence=0;
     double barrier=0;
+    bool reuse=false;
+    uint64_t avoided=0;
+    FILE *sample=nullptr;
 
     Cluster() { fd.fill(-1); }
     ~Cluster() { for (int s:fd) if (s>=0) close(s); }
@@ -58,6 +61,11 @@ struct Cluster {
             h.count=std::min(step,nrows(kind)-row);
             h.size=stride*h.count;
             const auto *p=reinterpret_cast<const unsigned char *>(&h);
+            // Sample two experts per layer and projection, before transport.
+            if (sample && row==0 && (key%experts==0 || key%experts==127)) {
+                check(fwrite(p,1,sizeof h,sample)==sizeof h &&
+                      fwrite(src,1,h.size,sample)==h.size,"sample write");
+            }
             out.insert(out.end(),p,p+sizeof h);
             out.insert(out.end(),src+stride*row,src+stride*row+h.size);
         }
@@ -130,6 +138,7 @@ struct Cluster {
     void compute(int layer,const float *x,const int32_t *ids,float *out) {
         const auto t=now();
         std::array<Header,top> req;
+        std::array<unsigned,nodes> first{};
         for (int j=0;j<top;j++) {
             check(ids[j]>=0 && ids[j]<experts,"expert id");
             Header &h=req[j];
@@ -137,9 +146,19 @@ struct Cluster {
             h.key=layer*experts+ids[j];
             h.row=++sequence;
             h.size=sizeof(Vector);
-            const int s=fd[owner(h.key)];
-            write_all(s,&h,sizeof h);
-            write_all(s,x,sizeof(Vector));
+            const auto i=owner(h.key);
+            if (reuse && first[i]) {
+                h.kind=Reuse;
+                h.size=0;
+                h.count=first[i];
+                write_all(fd[i],&h,sizeof h);
+                h.size=sizeof(Vector); // response always carries the projection
+                ++avoided;
+            } else {
+                first[i]=h.row;
+                write_all(fd[i],&h,sizeof h);
+                write_all(fd[i],x,sizeof(Vector));
+            }
         }
         for (int j=0;j<top;j++) {
             const auto i=owner(req[j].key);
