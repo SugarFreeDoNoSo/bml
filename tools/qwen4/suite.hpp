@@ -37,11 +37,18 @@ int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool 
         }
         return choice;
     };
-#ifdef BMLX_DAG
-    return bmlx_dag::selected(n,local);
-#else
-    return local();
+#ifndef BMLX_SUITE_FIXTURE
+    const auto start=observation.selection_begin();
 #endif
+#ifdef BMLX_DAG
+    const int token=bmlx_dag::selected(n,local);
+#else
+    const int token=local();
+#endif
+#ifndef BMLX_SUITE_FIXTURE
+    observation.selection_end(start,lane,step);
+#endif
+    return token;
 }
 void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads,int grouped) {
     check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&

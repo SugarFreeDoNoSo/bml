@@ -52,3 +52,29 @@ python3 tools/qwen4/decision.py budget openspec/changes/optimize-qwen4-bmlx/evid
 ```
 
 `logical.py model model16` lee las dos publicaciones locales completas. Verifica cada SHA-256 y compara matrices ordenadas por identidad, núcleo sin los 64 bytes de enlace y programa sin su referencia al banco físico. `BMLX_AUDIT_SPANS=spans ./bmlx-dag model/core.bmlx 20` exporta rangos sin modificar el programa. `geometry.py model spans` comprueba los seis diseños en disco. `io_matrix.py` requiere una publicación ya verificada, `release.json` y `BUCKET`. `holdout.py model/experts "$bank"` reproduce la muestra EML. Ninguna herramienta de análisis crea infraestructura por sí sola.
+
+## Aislar el algoritmo de multiplicación
+
+Para el sondeo de diagnóstico, añadir `sgemm_probe.cpp`, `-I llama/ggml/src` y `-Wl,--wrap=llamafile_sgemm` al enlace de `coord` del backend fijado con GGML_LLAMAFILE activo. Usar el mismo ejecutable y el mismo historial en los ocho procesos. `on` permite la selección habitual y `off` fuerza la continuación por la implementación de GGML cuando la interfaz ofrece el trabajo a llamafile. Las cuentas son llamadas de hilos, no matrices. La intervención afecta también al prefill. No se utiliza para medir rendimiento. Con la fuente ya verificada, `work` nuevo y `BIN`, `MODEL_DIR`, `src` e `input.h1` como en [REPLAY.md](REPLAY.md), ejecutar
+
+```sh
+(
+  set -eu
+  export BMLX_LOCAL=1 BMLX_MMAP_REFERENCE=1 BMLX_FIXED=1 BMLX_REPLAY="$work/input.h1"
+  cd "$work"
+  unset BMLX_REFERENCE_MATMUL
+  for mode in on off; do
+    if [ "$mode" = off ]; then export BMLX_REFERENCE_MATMUL=1; fi
+    for spec in 1-1 2-1 1-2 1-4; do
+      tag="$mode-$spec"
+      BMLX_CASES="${spec%-*} ${spec#*-} 8 8 1 2 1" BMLX_REPLAY_DUMP="$work/$tag.rp" \
+        "$BIN" suite "$MODEL_DIR"/Qwen4-35B-A3B-Q4_K_M-*.gguf >"$tag.log" 2>"$tag.err"
+    done
+  done
+  python3 "$src/matmul_report.py" "$work"
+)
+```
+
+`yield_patch.py llama` cambia la barrera de CPU exclusivamente en un árbol descartable de la revisión fijada. Se aplicó a los binarios de la EC2 de dos vCPU para los casos que solicitan cuatro hilos. Recompilar la biblioteca ggml-cpu y volver a enlazar los binarios de grafo y fuente. Los workers siguen usando el binario anterior. El manifiesto de la campaña distingue los ejecutables.
+
+`profile_report.py ops.1 ops.2` valida ambos procesos de `stages.py` en el mismo host. La captura extendida registra después de cada lote el intervalo de elección y envío en la segunda etapa y el de espera del ID en la primera. La intersección de lotes incluye esperas bloqueantes. La unión de sus intervalos excluye los huecos entre lotes y la selección, que se informa por separado. Estos eventos adicionales son posteriores a las mediciones de rendimiento de Ohio. No sumar intervalos de hosts distintos ni interpretar la intersección como ganancia de un pipeline.

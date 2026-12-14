@@ -102,6 +102,11 @@ public:
                     after.ru_minflt-before.ru_minflt,after.ru_majflt-before.ru_majflt,after.ru_maxrss);
         }
     }
+    double selection_begin() const {return events ? now() : 0;}
+    void selection_end(double start,int lane,int position) {
+        if (events) fprintf(events.get(),"SELECT %d %d %d %.9f %.9f %d %d\n",
+                stage,trial,process_id,start,now(),lane,position);
+    }
     void close() {
         for (File *f:{&layers_out,&events}) if (*f)
             check(fputs("COMPLETE\n",f->get())>=0 && !ferror(f->get()) &&

@@ -252,3 +252,35 @@ class OhioPair(unittest.TestCase):
         self.assertNotEqual(a["manifest"],b["manifest"])
         for key in ("matrix_root","core_root","dag_root"):
             self.assertEqual(a[key],b[key])
+
+
+class Scaling(unittest.TestCase):
+    def test_use_time_not_the_number_of_layers(self):
+        from qwen4.scaling import cuts
+        rows=[dict(rows=2,step=step,total=10,stage1={"16":2,"20":4,"24":5}) for step in (0,1)]
+        report=cuts({"groups":rows})
+        self.assertEqual(report["decode"]["24"]["ideal_ceiling"],2)
+        self.assertAlmostEqual(report["prefill"]["20"]["first_fraction"],.4)
+        rows[0]["stage1"]["16"]=7
+        with self.assertRaises(ValueError):
+            cuts({"groups":rows})
+
+    def test_short_controls_have_full_coverage(self):
+        from qwen4.placement import cases
+        log=(PLAN.parent/"source.txt").read_text()
+        self.assertEqual(len(cases(log)),6)
+        with self.assertRaises(ValueError):
+            cases(log.replace("BEGIN id=5","BEGIN id=6"))
+
+    def test_paired_process_intervals(self):
+        a=profile_report.summarize(["OP 1 0 1 1 2 A x","BATCH 1 0 1 1 4 0 1 320 1 2 3 4",
+                                    "SELECT 1 0 1 4 6 0 0","COMPLETE"])
+        b=profile_report.summarize(["OP 2 0 1 3 4 B y","BATCH 2 0 1 2 5 0 1 320 1 2 3 4",
+                                    "SELECT 2 0 1 5 5.5 0 0","COMPLETE"])
+        report=profile_report.pair(a,b)
+        self.assertEqual(report["union_s"],4)
+        self.assertEqual(report["overlap_s"],2)
+        self.assertEqual(report["id_bytes"],4)
+        b["selections"][0]["lane"]=1
+        with self.assertRaises(ValueError):
+            profile_report.pair(a,b)
