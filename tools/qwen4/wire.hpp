@@ -62,7 +62,7 @@ inline void write_all(int fd, const void *buf, size_t n) {
 inline void read_all(int fd, void *buf, size_t n) {
     char *p=static_cast<char *>(buf);
     while (n) {
-        auto got=recv(fd,p,n,0);
+        auto got=::read(fd,p,n);
         if (got<0 && errno==EINTR) continue;
         check(got>0,"recv");
         p+=got;
@@ -79,15 +79,15 @@ inline Header receive(int fd) {
 // An outer record is a bounded stream of normal projection records.
 // Check both dimensions before each read. Never allocate from the outer size.
 template<class Consume>
-void read_bundle(int fd,const Header &outer,unsigned node,Consume consume) {
-    check(outer.kind==Bundle && outer.key==node && !outer.type && !outer.row &&
+void read_bundle(int fd,const Header &outer,unsigned node,Consume consume,unsigned partitions=nodes) {
+    check((partitions==4 || partitions==16) && node<partitions && outer.kind==Bundle && outer.key==node && !outer.type && !outer.row &&
           outer.size<=bundle_limit-sizeof(Header) && outer.count &&
           outer.count<=outer.size/(sizeof(Header)+1),"bundle header");
     size_t remaining=outer.size;
     for (unsigned j=0;j<outer.count;++j) {
         check(remaining>sizeof(Header),"short bundle");
         const auto h=receive(fd);
-        check(h.kind<=Down && h.key<layers*experts && h.key%nodes==node &&
+        check(h.kind<=Down && h.key<layers*experts && h.key%partitions==node &&
               h.size && h.size<=remaining-sizeof(Header),"bundle member");
         remaining-=sizeof(Header)+h.size;
         consume(h);

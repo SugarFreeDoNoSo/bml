@@ -54,6 +54,13 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     cp.n_ctx=lanes*((steps+128+511)/512*512);
     cp.n_batch=cp.n_ubatch=std::max(chunk,lanes);
     cp.n_threads=cp.n_threads_batch=threads;
+#ifndef BMLX_SUITE_FIXTURE
+#ifdef BMLX_DAG
+    observation.configure(cp,id,first,lanes,bmlx_dag::program.stage,bmlx_dag::program.cut);
+#else
+    observation.configure(cp,id,first,lanes,3,0);
+#endif
+#endif
     auto *ctx=llama_init_from_model(model,cp);
     check(ctx,"suite context");
     auto *batch=llama_batch_ext_init(ctx);
@@ -92,9 +99,15 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
               llama_batch_ext_set_output_logits(batch,i,true),"token batch");
         ++pos[s];
     };
-    auto process=[&](int rows) {
+    auto process=[&](int rows,[[maybe_unused]] int prompt,[[maybe_unused]] int step) {
+#ifndef BMLX_SUITE_FIXTURE
+        observation.start(prompt,step,rows,first);
+#endif
         auto before=c.sequence;
         check(!llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch),"suite decode");
+#ifndef BMLX_SUITE_FIXTURE
+        observation.finish(c.sequence,rows);
+#endif
         check(c.sequence-before==unsigned(rows*layers*top),"incomplete batch");
     };
     double start=now();
@@ -104,7 +117,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
             llama_batch_ext_clear(batch);
             int count=std::min(chunk,len-i);
             for (int j=0;j<count;j++) add(s,input[s][i+j]);
-            process(count);
+            process(count,first+s,i+count==len?0:-1);
             if (i+count==len)
                 out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s],replay,s,0));
         }
@@ -133,7 +146,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
             }
         }
         if (active.empty()) break;
-        process(int(active.size()));
+        process(int(active.size()),-1,i+1);
         for (int r=0;r<int(active.size());r++) {
             int s=active[r];
             out[s].push_back(select_token(ctx,r,n,vocab,fixed,masked[s],replay,s,i+1));
@@ -214,5 +227,8 @@ void run_suite(llama_model *model,Cluster &c) {
         trial(model,c,id++,first,lanes,steps,chunk,reuse,threads,grouped);
     }
     check(id>0,"no cases");
+#ifndef BMLX_SUITE_FIXTURE
+    observation.close();
+#endif
 }
 } // namespace

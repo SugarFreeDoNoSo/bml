@@ -1,8 +1,10 @@
+#include "resident.hpp"
 // The scheduler passes connected sockets. This process owns the entire data plane.
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);
     bool probe=argc==3 && std::string(argv[2])=="--check";
-    check(probe || argc==nodes+2,"usage: bmlx-graph core.bmlx fd... | --check");
+    bool local=argc==3 && std::string(argv[2])=="--resident";
+    check(probe || local || argc==nodes+2,"usage: bmlx-graph core.bmlx fd... | --resident | --check");
     llama_backend_init();
     Cluster cluster;
     remote=&cluster;
@@ -13,7 +15,13 @@ int main(int argc,char **argv) try {
     bmlx_dag::configure(cluster.manifest);
     first=bmlx_dag::program.stage!=2;
 #endif
-    if (!probe) {
+    if (local) {
+        check(first,"resident mode requires one graph process");
+#ifdef BMLX_DAG
+        check(bmlx_dag::program.stage==3,"resident split graph");
+#endif
+        cluster.local=true;
+    } else if (!probe) {
         for (int i=0;i<nodes;i++) cluster.fd[i]=tune(std::stoi(argv[i+2]));
     }
     auto t=now();
@@ -29,7 +37,8 @@ int main(int argc,char **argv) try {
 #ifdef BMLX_DAG
         bmlx_dag::ready();
 #endif
-        if (first) cluster.load_s3();
+        if (local) load_resident(cluster,STDIN_FILENO);
+        else if (first) cluster.load_s3();
 #ifdef BMLX_DAG
         bmlx_dag::ready();
 #endif
@@ -37,7 +46,7 @@ int main(int argc,char **argv) try {
 #ifdef BMLX_DAG
         bmlx_dag::report();
 #endif
-        if (first) cluster.stop();
+        if (first && !local) cluster.stop();
     }
     llama_model_free(model);
     llama_backend_free();

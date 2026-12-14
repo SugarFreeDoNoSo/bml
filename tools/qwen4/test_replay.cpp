@@ -74,6 +74,7 @@ static float *llama_get_logits_ith(llama_context*,int row) {
     return scores;
 }
 
+#define BMLX_SUITE_FIXTURE
 #include "suite.hpp"
 int main() try {
     run_suite(nullptr,cluster);
