@@ -159,3 +159,29 @@ python3 "$src/macro_archive.py" pack macros.bin macros.eml
 python3 "$src/macro_archive.py" unpack macros.eml restored.bin
 cmp macros.bin restored.bin
 ```
+
+### Comprobación de logits en una sola máquina
+
+En Linux con GNU ld, compilar con `BMLX_WORKERS=4 BMLX_BUILD_PROBE=1`. El binario opcional `probe` envuelve las lecturas de logits del coordinador. Guarda cada vector FP32 completo del vocabulario en orden de lectura cuando se especifica `BMLX_LOGIT_DUMP`. La escritura es síncrona y se reserva para diagnóstico. Los archivos se sobrescriben al iniciar la captura. Usar un directorio temporal nuevo y dejar al menos 320 MiB libres para estos dos volcados, además del modelo.
+
+```bash
+set -euo pipefail
+unset BMLX_MACROS BMLX_SAMPLE
+export BMLX_FIXED=1 BMLX_WEIGHT_KIB=1024
+export BMLX_CASES='1 2 8 8 1 2 1;1 2 8 8 1 4 1;1 2 64 8 1 2 1'
+workers=()
+for i in 1 2 3 4; do
+    timeout 480 ../worker 127.0.0.1 &
+    workers+=("$!")
+done
+BMLX_LOCAL=0 BMLX_LOGIT_DUMP=tcp.f32 timeout 420 ../probe suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >loopback.txt
+for pid in "${workers[@]}"; do wait "$pid"; done
+BMLX_LOCAL=1 BMLX_LOGIT_DUMP=shared.f32 timeout 420 ../probe suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >resident.txt
+python3 "$src/suite_report.py" loopback.txt
+python3 "$src/suite_report.py" resident.txt
+test "$(stat -c %s tcp.f32)" -eq $((166*248320*4))
+sha256sum tcp.f32 shared.f32
+cmp tcp.f32 shared.f32
+```
+
+Cada ejecución procesa dos textos. Los casos de ocho pasos con dos y cuatro hilos producen 18 vectores cada uno, y el de 64 pasos con dos hilos produce 130. Se incluye la primera predicción de cada texto. Si las secuencias divergen, comparar los logits hasta la primera divergencia, porque tras ella las historias pueden ser distintas.

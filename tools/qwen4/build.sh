@@ -21,3 +21,9 @@ g++ "${flags[@]}" "$src/main.cpp" -o coord build/src/libllama.a "${libs[@]}"
 g++ "${flags[@]}" "$src/test_wire.cpp" -o test_wire "${libs[@]}"
 ./test_wire
 sha256sum worker coord
+if [[ ${BMLX_BUILD_PROBE:-0} == 1 ]]; then
+    g++ "${flags[@]}" "$src/main.cpp" "$src/logit_probe.cpp" -o probe \
+        -static-libstdc++ -static-libgcc -Wl,--wrap=llama_get_logits_ith \
+        build/src/libllama.a "${libs[@]}"
+    sha256sum probe
+fi
