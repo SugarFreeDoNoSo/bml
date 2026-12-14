@@ -77,8 +77,16 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     const auto *vocab=llama_model_get_vocab(model);
     int n=llama_vocab_n_tokens(vocab);
     auto cp=llama_context_default_params();
-    cp.n_seq_max=lanes;
-    cp.n_ctx=lanes*((steps+128+511)/512*512);
+    int capacity=lanes;
+    if (const auto *value=std::getenv("BMLX_CONTEXT_LANES")) {
+        check(getenv("BMLX_REPLAY") && getenv("BMLX_REPLAY_DUMP") && c.local &&
+              value[0]>='1' && value[0]<='4' && !value[1],"context capacity diagnostic only");
+        capacity=value[0]-'0';
+        check(capacity>=lanes,"context capacity below workload");
+        printf("CONTEXT capacity=%d active=%d\n",capacity,lanes);
+    }
+    cp.n_seq_max=capacity;
+    cp.n_ctx=capacity*((steps+128+511)/512*512);
     cp.n_batch=cp.n_ubatch=std::max(chunk,lanes);
     cp.n_threads=cp.n_threads_batch=threads;
 #ifndef BMLX_SUITE_FIXTURE

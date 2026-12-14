@@ -87,6 +87,33 @@ def run(s3, bucket, tag, release):
             summary["cases"][name]["timings"] = suite_report.summarize_suite(log.read_text())
         save()
 
+    if tag=="isolation":
+        import matmul_report
+        store.require("BMLX_REFERENCE_MATMUL" not in os.environ,"conflicting kernel")
+        targets=[root/str(t) for t in (2,4)]
+        for target in targets:
+            target.mkdir()
+        for mode in ("on","off"):
+            plan=root/f"{mode}.plan"
+            plan.write_text("".join(
+                f"{first} {width} 8 {folder.name} -1 {folder}/{mode}-{first}-{width}\n"
+                for folder in targets for first,width in ((1,1),(2,1),(1,2),(1,4))))
+            options=dict(BMLX_REPLAY_SERIES=str(plan), BMLX_REPLAY=str(root/"input.h1"),
+                         BMLX_FIXED="1", BMLX_CONTEXT_LANES="4")
+            if mode=="off":
+                options["BMLX_REFERENCE_MATMUL"]="1"
+            execute(mode,"",**options)
+            calls = [line for line in (root/(mode+".err")).read_text().splitlines()
+                     if line.startswith("SGEMM ")]
+            store.require(calls and all(line.endswith("fallback="+str(int(mode=="off")))
+                                        for line in calls),"missing kernel audit")
+            summary["cases"][mode]["sgemm"]=calls
+            save()
+        for folder in targets:
+            report=matmul_report.analyze(folder)
+            upload(folder.name+".json",json.dumps(report,allow_nan=False).encode())
+        return
+
     if tag.startswith("matrix"):
         import fork_matrix
         env, jobs, arrivals = fork_matrix.prepare(root, tag.endswith('-long'))

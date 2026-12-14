@@ -284,3 +284,15 @@ class Scaling(unittest.TestCase):
         b["selections"][0]["lane"]=1
         with self.assertRaises(ValueError):
             profile_report.pair(a,b)
+
+
+class MatmulRegression(unittest.TestCase):
+    def test_kernel_switch_is_not_an_exact_solution_by_itself(self):
+        rows=json.loads((PLAN.parent/"matmul.json").read_text())["results"]
+        for width in (2,4):
+            self.assertEqual(rows[f"on-p1-b{width}"]["first"]["selected"],7)
+            self.assertEqual(rows[f"on-p2-b{width}"]["first"]["selected"],3)
+            self.assertFalse(rows[f"off-p1-b{width}"]["within_contract"])
+            r=rows[f"off-p2-b{width}"]
+            self.assertEqual(r["max_error"],0)
+            self.assertEqual(r["logits"][0],r["logits"][1])

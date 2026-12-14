@@ -17,7 +17,11 @@ python3 "$src/native_patch.py" llama
 python3 "$src/dag_patch.py" llama
 cmake --build build --target llama -j"${JOBS:-2}"
 cp build/src/libllama.a libdag.a
-g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O3 -std=c++17 -I llama/ggml/include -I llama/include \
+extra=()
+if [[ "${BMLX_KERNEL_DIAGNOSTIC:-0}" = 1 ]]; then
+    extra=(-I llama/ggml/src "$src/sgemm_probe.cpp" -Wl,--wrap=llamafile_sgemm)
+fi
+g++ "${extra[@]}" -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O3 -std=c++17 -I llama/ggml/include -I llama/include \
     -DBMLX_GRAPH_ONLY -DBMLX_DAG -ffunction-sections -fdata-sections \
     "$src/main.cpp" "$src/core_runtime.cpp" -o bmlx-stage -static-libstdc++ -static-libgcc \
     -Wl,--gc-sections libdag.a -Wl,--start-group libgraph-base.a build/ggml/src/libggml{,-cpu}.a \

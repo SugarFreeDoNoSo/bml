@@ -17,7 +17,8 @@
     "distributed-4",
     "distributed-16",
     "matrix",
-    "four-vcpu-retry"
+    "four-vcpu-retry",
+    "isolation"
   ],
   "hourly": {
     "compute": "0.39992",
