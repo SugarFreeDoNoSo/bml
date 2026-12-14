@@ -190,6 +190,16 @@ fn run() -> Result<()> {
         .map_or(0, |op| op.layer);
     let mut parts = vec![0; size.div_ceil(CHUNK) as usize];
     mark(&mut parts, 0, data, 3)?;
+    if let Some(path) = env::var_os("BMLX_AUDIT_SPANS") {
+        let mut audit = io::BufWriter::new(File::create_new(path)?);
+        writeln!(audit, "3 0 {data} index")?;
+        for &(name, start, end) in &spans {
+            let mask = owner(name, cut, ple)?;
+            let limit = end.next_multiple_of(PAGE);
+            writeln!(audit, "{mask} {start} {limit} {name}")?;
+        }
+        audit.flush()?;
+    }
     for (name, start, end) in spans {
         mark(&mut parts, start, end, owner(name, cut, ple)?)?;
     }

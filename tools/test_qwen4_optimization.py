@@ -118,3 +118,45 @@ class Resident(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     resident.stream_bank(path,doc,digest,512,failed)
                 self.assertFalse(failed.getvalue().endswith(digest.encode()))
+
+
+class ServiceAndLayout(unittest.TestCase):
+    def test_queue_delay_is_in_first_token_and_rejections_are_counted(self):
+        from qwen4 import service_report
+        log = """SERVICE trial=0 slots=1 chunk=4 threads=2 budget=0 requests=3 seconds=10 hits=0 cache_bytes=0 evictions=0
+RESPONSE id=0 prompt=1 slot=0 generation=1 result=limit limit=3 arrival=0 admit=1 ids=1,2,3, times=2,3,5,
+RESPONSE id=1 prompt=0 slot=0 generation=2 result=cancelled limit=3 arrival=1 admit=5 ids=1, times=8,
+RESPONSE id=2 prompt=1 slot=-1 generation=0 result=rejected limit=3 arrival=2 admit=-1 ids= times=
+COMPLETE"""
+        result, = service_report.parse(log)
+        self.assertEqual(result["rows"][0]["ttft_s"], 2)
+        self.assertEqual(result["rows"][0]["p95_s"], 2)
+        self.assertEqual(result["rows"][1]["queue_s"], 4)
+        self.assertEqual(result["completed_tokens_per_s"], .3)
+        for a, b in [("generation=2","generation=1"),("3,5,","3,2,"),("requests=3","requests=4"),
+                     ("times=8,","times=nan,"),("ids=1,2","ids=-1,2"),("COMPLETE","")]:
+            with self.assertRaises(ValueError):
+                service_report.parse(log.replace(a,b))
+
+    def test_geometry_roundtrip_and_invalid_release(self):
+        from qwen4 import geometry
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/"q"
+            data = bytes(range(217))
+            src.write_bytes(data)
+            key = s3_artifacts.sha(data)
+            spans = [(3,0,20),(1,20,101),(2,101,190),(1,190,217)]
+            for cap in (64,128,256):
+                for mode in (True,False):
+                    result = geometry.evaluate(src,key,spans,cap,mode)
+                    self.assertEqual(result["restored"], key)
+                    if mode:
+                        self.assertEqual(sum(result["stage_bytes"]), len(data)+20)
+            for bad in ([(3,0,220)],[(1,1,217)],[(0,0,217)]):
+                with self.assertRaises(ValueError):
+                    geometry.layout(bad,len(data),64,True)
+            with self.assertRaises(ValueError):
+                geometry.evaluate(src,"0"*64,spans,64,True)
+            self.assertEqual(src.read_bytes(),data)
+            with self.assertRaises(ValueError):
+                geometry.rebuild(b"{}",s3_artifacts.sha(b"-"),Path(tmp),key,len(data))

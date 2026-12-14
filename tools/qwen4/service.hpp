@@ -6,7 +6,7 @@
 // This file is included after suite.hpp to use the same prompts and selector.
 // One experiment is scoped to one loaded model, tokenizer and output policy.
 namespace {
-void serve(llama_model *model,Cluster &c,const char *path) {
+void serve_one(llama_model *model,Cluster &c,const char *path,int index) {
     check(!std::getenv("BMLX_REPLAY") && !std::getenv("BMLX_REPLAY_DUMP") &&
           !std::getenv("BMLX_LAYER_DUMP") && !std::getenv("BMLX_PROFILE") &&
           output_policy()==Output::Full,"incompatible service mode");
@@ -145,11 +145,11 @@ void serve(llama_model *model,Cluster &c,const char *path) {
         }
     }
     const auto wall=now()-start;
-    printf("SERVICE slots=%d chunk=%d seconds=%.9f hits=%zu cache_bytes=%zu evictions=%zu\n",
-           lanes,chunk,wall,hits,used,evictions);
+    printf("SERVICE trial=%d slots=%d chunk=%d threads=%d budget=%d requests=%zu seconds=%.9f hits=%zu cache_bytes=%zu evictions=%zu\n",
+           index,lanes,chunk,threads,cache_mib,a.jobs.size(),wall,hits,used,evictions);
     for (const auto &q:a.jobs) {
-        printf("RESPONSE id=%d prompt=%d slot=%d generation=%d result=%s arrival=%.9f admit=%.9f ids=",
-               q.id,q.prompt,q.lane,q.generation,q.terminal.c_str(),q.arrived,q.admitted);
+        printf("RESPONSE id=%d prompt=%d slot=%d generation=%d result=%s limit=%d arrival=%.9f admit=%.9f ids=",
+               q.id,q.prompt,q.lane,q.generation,q.terminal.c_str(),q.limit,q.arrived,q.admitted);
         for (auto id:q.output) printf("%d,",id);
         printf(" times=");
         for (auto instant:q.times) printf("%.9f,",instant);
@@ -157,5 +157,20 @@ void serve(llama_model *model,Cluster &c,const char *path) {
     }
     llama_batch_ext_free(batch);
     llama_free(ctx);
+}
+
+void serve(llama_model *model,Cluster &c,const char *path) {
+    if (*path!='@') {
+        serve_one(model,c,path,0);
+        return;
+    }
+    std::ifstream files(path+1);
+    std::string job;
+    int index=0;
+    while (files>>job) {
+        check(index<64 && job[0]=='/',"service series path");
+        serve_one(model,c,job.c_str(),index++);
+    }
+    check(!files.bad() && files.eof() && index,"service series");
 }
 }

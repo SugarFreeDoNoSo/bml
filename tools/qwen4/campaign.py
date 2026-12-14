@@ -79,9 +79,23 @@ def run(s3, bucket, tag, release):
             print(err.read_text(errors="replace")[-1800:], flush=True)
             p.check_returncode()
         summary["cases"][name] = dict(seconds=time.monotonic()-begin, cases=cases)
-        if "BMLX_REPLAY" not in options:
+        if "BMLX_SERVICE" in options:
+            import service_report
+            report = service_report.parse(log.read_text())
+            upload(name+".json", json.dumps(report, allow_nan=False).encode())
+        elif "BMLX_REPLAY" not in options:
             summary["cases"][name]["timings"] = suite_report.summarize_suite(log.read_text())
         save()
+
+    if Path("service_matrix.py").exists() and tag.startswith("service"):
+        import service_matrix
+        index, cases = service_matrix.prepare(root)
+        summary["arrivals"] = cases
+        save()
+        execute("continuous", "", BMLX_FIXED="1", BMLX_SERVICE=index)
+        execute("cohorts", ";".join(f"1 {lanes} 8 8 1 {threads} 1"
+                                   for threads in (2,4) for lanes in (1,2,4)), BMLX_FIXED="1")
+        return
 
     probes = []
     def probe(prompt, lanes, capture=True, threads=2):

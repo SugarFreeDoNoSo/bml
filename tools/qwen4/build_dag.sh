@@ -36,3 +36,5 @@ timeout 30 ./test-optimized
 g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
     "$src/test_responses.cpp" -o test-responses -pthread
 timeout 20 ./test-responses
+g++ -O2 -std=c++17 "$src/test_admission.cpp" -o test-admission
+timeout 20 ./test-admission
