@@ -331,3 +331,22 @@ class ServingEvidence(unittest.TestCase):
                 self.assertIn("repetition",answer["failed_or_unreviewed"])
                 self.assertEqual(answer["natural"],natural)
                 self.assertEqual(answer["remaining_batch_tokens"],0)
+
+
+class ContextRegression(unittest.TestCase):
+    def test_pinned_capacity_and_kernel_match_source_vectors(self):
+        ref=json.loads((PLAN.parent/"context.json").read_text())["results"]
+        self.assertEqual(len(ref),14)
+        for threads in (2,4):
+            actual=json.loads((PLAN.parent/f"isolation-{threads}.json").read_text())
+            self.assertEqual(actual,ref)
+            for p in (1,2):
+                for w in (2,4):
+                    row=actual[f"off-p{p}-b{w}"]
+                    self.assertTrue(row["within_contract"])
+                    self.assertEqual(row["max_error"],0)
+                    self.assertEqual(len(row["logits"][0]),9)
+                    self.assertEqual(row["logits"][0],row["logits"][1])
+                    self.assertFalse(actual[f"on-p{p}-b{w}"]["within_contract"])
+        self.assertIsNotNone(ref["switch-p1-b2"]["first"]["selected"])
+        self.assertIsNotNone(ref["switch-p2-b1"]["first"]["selected"])

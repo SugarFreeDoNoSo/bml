@@ -1,6 +1,6 @@
 # Tareas de optimización de Qwen4 en BMLX
 
-Los identificadores entre corchetes enlazan con la [matriz de requisitos](README.md). Cada casilla requiere evidencia revisable. Mantener la [tarea 4.5 original](../qwen4-bmlx-16/tasks.md) abierta hasta demostrar su resolución. El protocolo y los criterios de comparación están en [benchmarks.md](benchmarks.md).
+Los identificadores entre corchetes enlazan con la [matriz de requisitos](README.md). Cada casilla requiere evidencia revisable. El [diagnóstico de la tarea 4.5 original](../qwen4-bmlx-16/tasks.md) se cerró con [dos intervenciones controladas](evidence/implementation.md). La promoción exacta sigue bloqueada. El protocolo y los criterios de comparación están en [benchmarks.md](benchmarks.md).
 
 [Evidencia de implementación en CPU y Ohio](evidence/implementation.md) · [Regresión con pesos reales](evidence/parity-ohio.json)
 
