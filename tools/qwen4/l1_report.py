@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 from statistics import median
 
@@ -97,6 +98,23 @@ def confirm(rows):
     return result
 
 
+def incremental_pairs(rows):
+    """Estimate the reuse opportunity in rounds 9..64, excluding the common prefill."""
+    short = [r for r in rows if r["lanes"] == 2 and r["steps"] == 8 and r["variant"].endswith("-1")]
+    long = [r for r in rows if r["lanes"] == 2 and r["steps"] == 64 and r["variant"].endswith("-1")]
+    require(len({r["pairs"] for r in short}) == len({r["pairs"] for r in long}) == 1,
+            "inconsistent expert overlap")
+    a, b = short[0], long[0]
+    for (_, _, head), (_, _, seq) in zip(a["outputs"], b["outputs"]):
+        require(seq[:len(head)] == head, "different decode prefix")
+    pairs = b["pairs"]-a["pairs"]
+    evaluations = b["evaluations"]-a["evaluations"]
+    require(evaluations == 56*2*320 and 0 <= 2*pairs <= evaluations, "incremental pair count")
+    return dict(rounds=56, evaluations=evaluations, pairs=pairs,
+                paired_evaluations_pct=200*pairs/evaluations,
+                potentially_repeated_weights_pct=100*pairs/evaluations)
+
+
 def report(meta, trials):
     pin = json.loads(CONTROL.read_text())["invariants"]
     for item, key in (("bank", "expert_bank"), ("core", "tokenizer_container_sha256"),
@@ -118,11 +136,36 @@ def report(meta, trials):
     return dict(trials=len(rows), decode_tokens=sum(x["steps"]*x["lanes"] for x in rows),
                 checked_ids=sum((x["steps"]+1)*x["lanes"] for x in rows),
                 same_ids_as_historical_control=current == previous, confirmation=confirm(rows),
+                incremental_overlap=incremental_pairs(rows),
                 screen=[dict(lanes=x["lanes"], variant=x["variant"], tps=x["tps"])
                         for x in rows if x["steps"] == 8])
 
 
+def parse_panel(lines):
+    """Extract the same observations from the shell log or exported task messages."""
+    paths = {"model/experts/manifest.json": "bank", "model/graph.dag": "dag",
+             "model/core.bmlx": "core", "bmlx-stage": "binary", "bmlx-dag": "generator"}
+    native, trials, meta = [], [], {}
+    for line in lines:
+        digest = re.fullmatch(r"([0-9a-f]{64})  (\S+)", line)
+        if digest and digest[2] in paths:
+            key = paths[digest[2]]
+            require(key not in meta, "duplicate digest")
+            meta[key] = digest[1]
+        elif line.startswith("L1_TEST "):
+            native.append(line)
+        elif line.startswith("PARENT "):
+            require("parent" not in meta, "duplicate parent")
+            meta["parent"] = json.loads(line[7:])
+        elif line.startswith("TRIAL "):
+            trials.append(json.loads(line[6:]))
+    require(set(paths.values()) <= meta.keys() and "parent" in meta, "missing build records")
+    return dict(meta, native="\n".join(native)), trials
+
+
 def load_report(root):
+    if root.is_file():
+        return report(*parse_panel(root.read_text().splitlines()))
     meta = json.loads((root/"meta.json").read_text())
     trials = [json.loads(x) for x in (root/"trials.jsonl").read_text().splitlines()]
     return report(meta, trials)
@@ -130,5 +173,5 @@ def load_report(root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    print(json.dumps(load_report(parser.parse_args().directory), indent=2, allow_nan=False))
+    parser.add_argument("source", type=Path, help="run_l1.sh log or evidence directory")
+    print(json.dumps(load_report(parser.parse_args().source), indent=2, allow_nan=False))

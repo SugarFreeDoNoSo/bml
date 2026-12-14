@@ -6,11 +6,13 @@
 
 ## 2. Medición
 
-- [ ] 2.1 Generar el DAG y banco verificados y ejecutar las variantes en AWS.
-- [ ] 2.2 Recalcular tasas, p95, paridad de IDs y diferencias frente al control. Documentar limitaciones.
+- [x] 2.1 Generar el DAG y banco verificados y ejecutar las variantes en AWS.
+- [x] 2.2 Recalcular tasas, p95, paridad de IDs y diferencias frente al control. Documentar limitaciones.
 
 ## 3. Cierre
 
-- [ ] 3.1 Verificar la retirada de recursos temporales y el costo estimado.
-- [ ] 3.2 Validar OpenSpec y las pruebas de código.
-- [ ] 3.3 Publicar código, evidencia y decisión en GitHub.
+- [x] 3.1 Verificar la retirada de recursos temporales y el costo estimado.
+- [x] 3.2 Validar OpenSpec y las pruebas de código.
+- [x] 3.3 Publicar código, evidencia y decisión en GitHub.
+
+Evidencia de ejecución y decisión en [RESULTS.md](RESULTS.md).
