@@ -16,11 +16,12 @@ count=${BMLX_WORKERS:-4}
 case "$count" in 4|16) ;; *) echo "BMLX_WORKERS must be 4 or 16" >&2; exit 2;; esac
 flags=(-DBMLX_WORKERS="$count" -O3 -std=c++17 -I llama/ggml/include -I llama/include)
 libs=(-Wl,--start-group build/ggml/src/*.a -Wl,--end-group -ldl -lpthread)
+g++ "${flags[@]}" "$src/compile.cpp" -o bmlx-compile "${libs[@]}"
 g++ "${flags[@]}" "$src/worker.cpp" -o worker -static-libstdc++ -static-libgcc "${libs[@]}"
 g++ "${flags[@]}" "$src/main.cpp" -o coord build/src/libllama.a "${libs[@]}"
 g++ "${flags[@]}" "$src/test_wire.cpp" -o test_wire "${libs[@]}"
 ./test_wire
-sha256sum worker coord
+sha256sum worker coord bmlx-compile
 if [[ ${BMLX_BUILD_PROBE:-0} == 1 ]]; then
     g++ "${flags[@]}" "$src/main.cpp" "$src/logit_probe.cpp" -o probe \
         -static-libstdc++ -static-libgcc -Wl,--wrap=llama_get_logits_ith \

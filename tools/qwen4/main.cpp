@@ -206,7 +206,8 @@ int main(int argc,char **argv) try {
         }
         cluster.configure();
         if (!cluster.local) cluster.connect_workers();
-        cluster.distribute(argc-2,argv+2);
+        if (cluster.manifest.empty()) cluster.distribute(argc-2,argv+2);
+        else cluster.load_s3();
         if (cluster.macros) {
             check(!fclose(cluster.macros),"flush macros");
             cluster.macros=nullptr;

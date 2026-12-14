@@ -12,6 +12,7 @@ struct WeightBundle {
     std::vector<unsigned char> data;
     unsigned count=0, emitted=0;
     size_t largest=0;
+    std::string directory;
 
     void flush(int fd,unsigned node) {
         if (!count) return;
@@ -21,7 +22,14 @@ struct WeightBundle {
         h.count=count;
         h.size=data.size()-sizeof h;
         memcpy(data.data(),&h,sizeof h);
-        write_all(fd,data.data(),data.size());
+        if (directory.empty()) write_all(fd,data.data(),data.size());
+        else {
+            const auto path=directory+"/w"+std::to_string(node)+"-"+std::to_string(emitted)+".bmlx";
+            auto *file=fopen(path.c_str(),"wbx");
+            check(file,"new artifact file");
+            const auto written=fwrite(data.data(),1,data.size(),file);
+            check(fclose(file)==0 && written==data.size(),"artifact write");
+        }
         largest=std::max(largest,data.size());
         ++emitted;
         data.clear();
@@ -55,6 +63,7 @@ struct Cluster {
     uint64_t frames_sent=0;
     std::vector<Expert> bank;
     bool local=false, bundled=false;
+    std::string output, manifest;
 
     void configure() {
         const auto *value=std::getenv("BMLX_WEIGHT_KIB");
@@ -67,6 +76,12 @@ struct Cluster {
             check(std::string(bulk)=="256" && !local && !sample && !macros &&
                   cap==weight_limit,"256 MiB bundles require TCP and 1024 KiB records");
             bundled=true;
+        }
+        if (auto *id=std::getenv("BMLX_S3_MANIFEST_SHA256")) {
+            manifest=id;
+            check(!local && !sample && !macros && !bundled && cap==weight_limit &&
+                  manifest.size()==64 && manifest.find_first_not_of("0123456789abcdef")==std::string::npos,
+                  "invalid S3 manifest or incompatible mode");
         }
         if (local) {
             check(!sample && !macros,"sampling requires TCP");
@@ -97,6 +112,7 @@ struct Cluster {
             hello.kind=Ready;
             hello.key=i;
             hello.count=nodes;
+            hello.type=!manifest.empty();
             write_all(fd[i],&hello,sizeof hello);
             printf("JOIN %u\n",i);
         }
@@ -143,6 +159,7 @@ struct Cluster {
         auto begin=now();
         std::array<std::array<bool,3>,layers> seen{};
         std::array<WeightBundle,nodes> bundles;
+        for (auto &b:bundles) b.directory=output;
         unsigned tensors=0;
         for (int s=0;s<nfiles;s++) {
             std::unique_ptr<FILE,decltype(&fclose)> file(fopen(paths[s],"rb"),fclose);
@@ -237,6 +254,12 @@ struct Cluster {
         }
         uint64_t total=0;
         for (auto size:bytes) total+=size;
+        if (!output.empty()) {
+            check(bundled && envelopes,"empty compile");
+            printf("COMPILED nodes=%u records=%llu bytes=%llu seconds=%.6f\n",nodes,
+                   (unsigned long long)frames_sent,(unsigned long long)total,now()-begin);
+            return;
+        }
         printf("TRANSFER mode=%s cap=%u frames=%llu payload=%llu\n",
                local?"shared":"tcp",local?0:cap,(unsigned long long)frames_sent,
                (unsigned long long)(total-(frames_sent+envelopes)*sizeof(Header)));
@@ -246,16 +269,52 @@ struct Cluster {
             printf("RESIDENT nodes=1 bytes=%llu seconds=%.4f\n",(unsigned long long)total,now()-begin);
             return;
         }
+        await_workers(begin,false);
+    }
+
+    void load_s3() {
+        // Start all downloads together, after the last worker joined.
+        check(!manifest.empty(),"missing manifest digest");
+        const auto begin=now();
+        for (int s:fd) write_all(s,manifest.data(),manifest.size());
+        await_workers(begin,true);
+    }
+
+    void await_workers(double begin,bool direct) {
         unsigned peak=0;
+        uint64_t total=0,items=0,records=0;
         for (unsigned i=0;i<nodes;i++) {
-            Header h;
-            h.kind=Ready;
-            write_all(fd[i],&h,sizeof h);
+            if (!direct) {
+                Header h;
+                h.kind=Ready;
+                write_all(fd[i],&h,sizeof h);
+            }
             auto ack=receive(fd[i]);
-            check(ack.kind==Ready && ack.key==i && ack.count==layers*experts/nodes,"ack");
+            check(ack.kind==Ready && ack.key==i && ack.count==layers*experts/nodes &&
+                  ack.size==(direct?sizeof(LoadStats):0),"ack");
             check(ack.type==1,"worker thread count");
+            if (direct) {
+                LoadStats stats{};
+                read_all(fd[i],&stats,sizeof stats);
+                check(stats.objects && stats.records>=ack.count*3 && stats.bytes &&
+                      stats.bytes<=uint64_t(stats.objects)*bundle_limit &&
+                      stats.elapsed_us && stats.get_us<=stats.elapsed_us,"invalid load statistics");
+                bytes[i]=stats.bytes;
+                total+=stats.bytes;
+                items+=stats.objects;
+                records+=stats.records;
+                printf("FETCH id=%u objects=%u bytes=%llu records=%u seconds=%.6f get_s=%.6f\n",
+                       i,stats.objects,(unsigned long long)stats.bytes,stats.records,
+                       stats.elapsed_us/1e6,stats.get_us/1e6);
+            }
             printf("WORKER id=%u threads=%u experts=%u rss_kib=%u\n",i,ack.type,ack.count,ack.row);
             peak=std::max(peak,ack.row);
+        }
+        if (direct) {
+            printf("S3 manifest=%s objects=%llu bytes=%llu coordinator_weight_bytes=0\n",
+                   manifest.c_str(),(unsigned long long)items,(unsigned long long)total);
+            printf("TRANSFER mode=s3 cap=%u frames=%llu payload=%llu\n",weight_limit,
+                   (unsigned long long)records,(unsigned long long)(total-(items+records)*sizeof(Header)));
         }
         printf("RESIDENT nodes=%d max_bytes=%llu max_rss_kib=%u seconds=%.4f\n",
                nodes,(unsigned long long)*std::max_element(bytes.begin(),bytes.end()),peak,now()-begin);

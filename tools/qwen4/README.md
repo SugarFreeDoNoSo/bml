@@ -201,3 +201,52 @@ cmp tcp.f32 shared.f32
 ```
 
 Cada ejecución procesa dos textos. Los casos de ocho pasos con dos y cuatro hilos producen 18 vectores cada uno, y el de 64 pasos con dos hilos produce 130. Se incluye la primera predicción de cada texto. Si las secuencias divergen, comparar los logits hasta la primera divergencia, porque tras ella las historias pueden ser distintas.
+
+## Compilación de expertos y carga desde S3
+
+Esta ruta separa la preparación de los 10.240 expertos del arranque de los procesos de inferencia. El compilador produce bloques de datos BMLX v2 listos para los kernels cuantizados. El operador de cálculo se compila en el binario del worker. El coordinador aún necesita los GGUF de la misma revisión para las partes restantes del grafo. No se genera un ELF por objeto.
+
+### 1. Crear el banco sin conexión
+
+Compilar como se indica al comienzo de la guía. Desde el directorio de los ejecutables, con los tres archivos descargados, ejecutar lo siguiente. Reservar otros 17 GiB para los objetos y el manifiesto. La carpeta de salida debe ser nueva.
+
+```sh
+export BMLX_WORKERS=4
+bash "$src/compile_bank.sh" . bank-v1
+```
+
+El envoltorio verifica las tres sumas de `weights.sha256`, llama a `bmlx-compile` y ejecuta `s3_artifacts.py seal`. El compilador independiente enlaza GGML y usa las mismas reglas de filas y reparto que el modo TCP. La etapa de sellado calcula los hashes, comprueba los encabezados exteriores y escribe el manifiesto local. Si falta memoria para almacenar todos los pesos, el productor solo mantiene un bloque parcial por destino. El piloto usa cuatro destinos. Cambiar el número de workers exige volver a compilar el banco.
+
+### 2. Publicar una vez
+
+El publicador y el cargador usan Python 3.9 o posterior con boto3 (versión ensayada 1.37.38). Usar un bucket privado en la región de las tareas. El publicador usa `s3:PutObject` en el prefijo `q4/`. Los procesos de inferencia solo precisan `s3:GetObject` para los objetos de la revisión. Se usan las credenciales del rol de la tarea. No incluir claves en las imágenes ni en los manifiestos.
+
+```sh
+python3 "$src/s3_artifacts.py" publish bank-v1 --workers 4 --region us-east-2 --bucket "$BUCKET"
+sha256sum bank-v1/manifest.json
+```
+
+Cada conjunto usa el prefijo `q4/<sha256 del manifiesto>/`. El publicador envía un checksum con cada PUT y publica el manifiesto al final. Una nueva publicación de los mismos datos produce el mismo identificador. El hash esperado se entrega al coordinador por configuración de confianza. El manifiesto no requiere listar el bucket.
+
+### 3. Ejecutar sin volver a compilar
+
+En el coordinador configurar el hash de 64 caracteres obtenido en el paso anterior. El modo se activa de forma explícita y excluye la captura de muestras, el banco compartido y la agrupación TCP de pesos.
+
+```sh
+unset BMLX_LOCAL BMLX_BUNDLE_MIB BMLX_SAMPLE BMLX_MACROS BMLX_WEIGHT_KIB
+export BMLX_S3_MANIFEST_SHA256="$MANIFEST_SHA256"
+export BMLX_FIXED=1
+export BMLX_CASES='1 2 8 8 1 2 1;1 2 64 8 1 2 1;1 2 64 8 1 2 1;1 2 64 8 1 2 1'
+timeout 870 ./coord suite Qwen4-35B-A3B-Q4_K_M-*.gguf >suite.txt 2>suite.err
+python3 "$src/suite_report.py" suite.txt >summary.json
+```
+
+Una vez que aparezca LISTEN, lanzar en cada tarea el comando siguiente. El paquete del worker incluye el ejecutable, `s3_artifacts.py`, `weights.sha256` junto al script y sus dependencias de Python. No contiene bloques ni GGUF.
+
+```sh
+timeout 1000 python3 "$src/s3_artifacts.py" run ./worker "$COORDINATOR_IP" --bucket "$BUCKET" --region us-east-2
+```
+
+Tras el último JOIN, el coordinador entrega a cada proceso el hash. El cargador de cada tarea obtiene el manifiesto y pide únicamente los objetos de su índice, en orden. Los cuatro cargadores operan en paralelo. Cada uno calcula SHA-256 mientras transmite los bytes en tramos de 2 MiB al proceso C++ mediante un socket local. El worker comprueba las matrices, su destino y la cobertura de las filas. La confirmación requiere todos los hashes correctos y el banco completo. Si una comprobación falla, la tarea termina y se debe relanzar el grupo. No se descargan objetos completos a disco ni se usa una ruta de respaldo por TCP.
+
+El proceso Python espera durante el decode. Hay un único hilo de cálculo de expertos por tarea. La conexión de coordinación permanece en la red privada del ensayo. Las solicitudes de inferencia y sus respuestas siguen usando TCP. El registro FETCH informa del tiempo local hasta tener el banco completo. El campo get_s suma las llamadas de apertura y lectura del SDK, incluido el manifiesto. Se solapa con el trabajo del receptor y está incluido en el tiempo local. RESIDENT mide la barrera de los cuatro workers desde la señal de inicio, sin compilación, publicación, aprovisionamiento ni prefill.

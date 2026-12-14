@@ -15,7 +15,8 @@ static unsigned thread_count() {
 }
 
 int main(int argc,char **argv) try {
-    check(argc==2,"usage: bmlx-worker coordinator-ip");
+    check(argc==2 || argc==3,"usage: bmlx-worker coordinator-ip [local-loader-fd]");
+    const bool direct=argc==3;
     ggml_cpu_init();
     sockaddr_in addr{};
     addr.sin_family=AF_INET;
@@ -32,16 +33,42 @@ int main(int argc,char **argv) try {
     check(fd>=0,"connection timeout");
     auto hello=receive(fd);
     check(hello.kind==Ready && hello.key<nodes && hello.count==nodes,"worker id");
+    check(hello.type==unsigned(direct),"worker loading mode");
+    const int source=direct?std::stoi(argv[2]):fd;
+    LoadStats stats;
+    double start=0;
+    if (direct) {
+        char digest[64];
+        read_all(fd,digest,sizeof digest);
+        start=now();
+        write_all(source,&hello,sizeof hello);
+        write_all(source,digest,sizeof digest);
+    }
     std::vector<Expert> bank(layers*experts/nodes);
     auto load=[&](Header h) {
         check(h.key<layers*experts && owner(h.key)==hello.key && h.kind<=Down,"wrong shard");
-        bank[h.key/nodes][h.kind].append(h,fd);
+        bank[h.key/nodes][h.kind].append(h,source);
     };
     for (;;) {
-        auto h=receive(fd);
-        if (h.kind==Ready) break;
-        if (h.kind==Bundle) read_bundle(fd,h,hello.key,load);
-        else load(h);
+        auto h=receive(source);
+        if (h.kind==Ready) {
+            if (direct) {
+                check(h.key==hello.key && h.count==stats.objects && h.size==sizeof(uint64_t) &&
+                      !h.row && !h.type,"load receipt");
+                read_all(source,&stats.get_us,sizeof stats.get_us);
+                close(source);
+            }
+            break;
+        }
+        if (h.kind==Bundle) {
+            read_bundle(source,h,hello.key,load);
+            stats.bytes+=sizeof h+h.size;
+            stats.records+=h.count;
+            ++stats.objects;
+        } else {
+            check(!direct,"expected S3 bundle");
+            load(h);
+        }
     }
     for (const auto &e:bank)
         for (unsigned k=0;k<3;k++) check(e[k].rows==nrows(k),"incomplete shard");
@@ -51,7 +78,12 @@ int main(int argc,char **argv) try {
     check(hello.type==1,"worker must use one thread");
     hello.count=bank.size();
     hello.row=usage.ru_maxrss;
+    if (direct) {
+        stats.elapsed_us=uint64_t((now()-start)*1e6);
+        hello.size=sizeof stats;
+    }
     write_all(fd,&hello,sizeof hello);
+    if (direct) write_all(fd,&stats,sizeof stats);
     auto eval=[&](Header h,const Vector &x) {
         Vector y;
         evaluate(bank[h.key/nodes],x.data(),y.data());

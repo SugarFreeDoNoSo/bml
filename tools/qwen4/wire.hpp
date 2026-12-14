@@ -27,6 +27,11 @@ constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
 constexpr unsigned weight_limit=1024*1024, bundle_limit=256*weight_limit;
 constexpr int port=19482;
 enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse, Group, Bundle};
+struct LoadStats {
+    uint64_t bytes=0,elapsed_us=0,get_us=0;
+    uint32_t records=0,objects=0;
+};
+static_assert(sizeof(LoadStats)==32);
 struct Header {
     uint32_t tag=magic, ver=version, kind=0, key=0, type=0, row=0, count=0, size=0;
 };

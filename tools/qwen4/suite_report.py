@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 if __package__:
@@ -23,13 +24,36 @@ def summarize_suite(log):
         maximum, envelopes, largest = (int(bundle[k]) for k in ("cap", "count", "largest"))
         require(not shared and transfers and maximum == 256*1024*1024 and
                 64 < largest <= maximum and envelopes >= count, "bundle bounds")
-    if transfers or shared:
+    direct = bool(records(log, "S3") or records(log, "FETCH"))
+    if direct:
+        source = single(log, "S3")
+        fetches = records(log, "FETCH")
+        envelopes = int(source["objects"])
+        require(not shared and not records(log, "BUNDLES") and
+                source["coordinator_weight_bytes"] == "0" and
+                re.fullmatch("[0-9a-f]{64}", source["manifest"]) and
+                [int(r["id"]) for r in fetches] == list(range(count)), "S3 inventory")
+        for item in fetches:
+            require(0 < float(item["get_s"]) <= float(item["seconds"]) <=
+                    float(resident["seconds"])+0.0001 < math.inf and
+                    int(item["records"]) >= 30720//count and
+                    0 < int(item["bytes"]) <= int(item["objects"])*268435456,
+                    "S3 worker metrics")
+        require(sum(int(f["objects"]) for f in fetches) == envelopes and
+                sum(int(f["bytes"]) for f in fetches) == int(source["bytes"]) and
+                max(int(f["bytes"]) for f in fetches) == int(resident["max_bytes"]),
+                "S3 totals")
+    if transfers or shared or direct:
         transfer = single(log, "TRANSFER")
         cap, frames, size = (int(transfer[k]) for k in ("cap", "frames", "payload"))
-        require(size > 0 and transfer["mode"] == ("shared" if shared else "tcp"), "transport")
+        mode = "s3" if direct else "shared" if shared else "tcp"
+        require(size > 0 and transfer["mode"] == mode, "transport")
         if shared:
             require(cap == frames == 0 and int(resident["bytes"]) == size and
                     not workers and not records(log, "JOIN"), "shared inventory")
+        elif direct:
+            require(cap == 1048576 and frames == sum(int(r["records"]) for r in fetches)
+                    and size+32*(frames+envelopes) == int(source["bytes"]), "S3 bytes")
         else:
             require(cap in (24576, 262144, 1048576) and frames >= 30720 and
                     frames*(cap-32) >= size and
@@ -119,7 +143,9 @@ def summarize_suite(log):
                             moe_fraction=None if shared else wait/dt, cpu_cores=cpu/dt,
                             major_faults=int(m["major"]), peak_rss_kib=int(m["rss_kib"]),
                             avoided_bytes=saved*8192, comparisons=matches))
-        if transfers:
+        if direct:
+            results[-1].update(transport="tcp", weight_source="s3")
+        elif transfers:
             results[-1]["transport"] = transfer["mode"]
         if shared or "grouped" in cfg or "requests" in m or case["windows"]:
             grouped, fixed = cfg["grouped"], cfg["fixed"]

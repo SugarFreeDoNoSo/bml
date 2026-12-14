@@ -84,3 +84,18 @@ The TCP coordinator SHALL optionally bundle validated weight records for a singl
 #### Scenario: Oversized, malformed or incomplete bundle
 - **WHEN** a record exceeds the remaining payload, targets the wrong worker, contains a nested envelope, or leaves unconsumed bytes
 - **THEN** reject the transfer before acknowledging the bank.
+
+### Requirement: Offline artifact compilation and direct S3 loading
+The Qwen4 adapter SHALL support an offline expert compiler, independent publication and inference from a pinned immutable manifest. The coordinator SHALL send only the manifest digest and routing assignment for weight initialization. It SHALL keep using the GGUF for the other model components.
+
+#### Scenario: Publish a complete bank
+- **WHEN** compiling the verified Q4_K_M shards for four workers
+- **THEN** emit 17 BMLX bundles per worker of at most 256 MiB per object, preserve quantized rows, include lengths and SHA-256 digests and publish the manifest after the objects.
+
+#### Scenario: Reuse the same artifacts
+- **WHEN** a new group of workers connects with a pinned manifest
+- **THEN** each worker shall GET the manifest and only its assigned bundles from S3 and stream them into its own expert bank. The coordinator shall wait for all acknowledgements and report elapsed time, bytes, object counts and per-worker metrics.
+
+#### Scenario: Reject a bad artifact
+- **WHEN** the topology, assignment, manifest, body length, hash or row coverage is invalid
+- **THEN** the worker shall exit without acknowledging readiness. The coordinator shall not silently rebuild or transfer weights over TCP.

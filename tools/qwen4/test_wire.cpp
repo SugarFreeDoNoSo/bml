@@ -70,6 +70,31 @@ static void group_test() {
     close(pair[1]);
 }
 
+static void offline_test() {
+    char path[]="/tmp/bmlx-test-XXXXXX";
+    check(mkdtemp(path),"temp directory");
+    WeightBundle b;
+    b.directory=path;
+    Header h;
+    h.kind=Gate;
+    h.count=1;
+    h.type=GGML_TYPE_Q4_K;
+    h.size=ggml_row_size(GGML_TYPE_Q4_K,width);
+    std::vector<unsigned char> row(sizeof h+h.size,17);
+    memcpy(row.data(),&h,sizeof h);
+    b.append(-1,0,row.data(),row.size(),4096);
+    b.flush(-1,0);
+    const auto file=b.directory+"/w0-0.bmlx";
+    FILE *f=fopen(file.c_str(),"rb");
+    Header outer;
+    std::vector<unsigned char> restored(row.size());
+    check(f && fread(&outer,sizeof outer,1,f)==1 && outer.kind==Bundle &&
+          outer.size==row.size() && outer.count==1 && outer.key==0 &&
+          fread(restored.data(),1,restored.size(),f)==restored.size() && restored==row &&
+          fgetc(f)==EOF && !fclose(f),"offline artifact");
+    check(!unlink(file.c_str()) && !rmdir(path),"remove test files");
+}
+
 static void bundle_test() {
     int pair[2];
     check(!socketpair(AF_UNIX,SOCK_STREAM,0,pair),"bundle socket");
@@ -120,6 +145,7 @@ static void bundle_test() {
 }
 
 int main() {
+    offline_test();
     bundle_test();
     group_test();
     int32_t ids[top]={0,2,2,1,1,2,1,1};
