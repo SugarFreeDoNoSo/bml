@@ -9,6 +9,9 @@ int main(int argc,char **argv) try {
     check(probe || local || argc==nodes+2,"usage: bmlx-graph core.bmlx fd... | --resident | --check");
     const bool tiles=getenv("BMLX_L1_KIB") || getenv("BMLX_L1_DOT") || getenv("BMLX_L1_PAIR");
     if (tiles) check(local && !getenv("BMLX_FORK_TEST") && l1::current().bytes,"local L1 required");
+    if (getenv("BMLX_FUSE") || getenv("BMLX_FUSE_SERIAL"))
+        check(local && !tiles && getenv("BMLX_PROGRAM") && !getenv("BMLX_FORK_TEST") && !getenv("BMLX_SERVICE") &&
+              !getenv("BMLX_REPLAY_SERIES") && fused::current().cap,"fusion requires resident suite");
     llama_backend_init();
     Cluster cluster;
 #ifdef BMLX_DAG

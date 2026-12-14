@@ -1,0 +1,37 @@
+{
+  "unit": "expert evaluations per second",
+  "groups": {
+    "2": {
+      "ggml_evals_s": 14796.151798345096,
+      "avx2_evals_s": 17783.585847516726,
+      "improvement_pct": 20.190615032117787
+    },
+    "4": {
+      "ggml_evals_s": 15666.866123416043,
+      "avx2_evals_s": 20227.781411798795,
+      "improvement_pct": 29.111854613769307
+    },
+    "8": {
+      "ggml_evals_s": 15822.26601363972,
+      "avx2_evals_s": 21607.7946405326,
+      "improvement_pct": 36.56573983717259
+    }
+  },
+  "pmu": [
+    {
+      "event": "read_l1d",
+      "available": "0",
+      "error": "2"
+    },
+    {
+      "event": "read_l2",
+      "available": "0",
+      "error": "95"
+    },
+    {
+      "event": "read_llc",
+      "available": "0",
+      "error": "2"
+    }
+  ]
+}

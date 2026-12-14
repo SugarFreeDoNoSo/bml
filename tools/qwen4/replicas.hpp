@@ -1,4 +1,5 @@
 #pragma once
+#include "fused_perf.hpp"
 #include <sys/wait.h>
 #include <fcntl.h>
 #include <cerrno>
@@ -8,7 +9,37 @@
 // creating any context. The inherited bank stays read-only, while each
 // process owns its graph, scheduler, slots, recurrent state and KV.
 static void child_job(llama_model *model,Cluster &cluster,const std::string &job) {
-    if (job.rfind("l1-",0)==0) {
+    if (job.rfind("fuse-",0)==0) {
+#ifdef BMLX_DAG
+        auto line=job.substr(5);
+        std::replace(line.begin(),line.end(),'-',' ');
+        std::istringstream cfg(line);
+        std::string cap,mode,extra;
+        int lanes,steps;
+        check((cfg>>cap>>mode>>lanes>>steps) && !(cfg>>extra) &&
+              (lanes==2 || lanes==4 || lanes==8) && steps>0 && steps<=2048,"fusion job");
+        if (cap=="0") {
+            check(mode=="base","fusion reference");
+            unsetenv("BMLX_SHARE_INPUT");
+        } else {
+            check(mode=="serial" || mode=="avx2","fusion mode");
+            setenv("BMLX_FUSE",cap.c_str(),1);
+            if (mode=="serial") setenv("BMLX_FUSE_SERIAL","1",1);
+            setenv("BMLX_SHARE_INPUT","1",1);
+        }
+        check(fused::current().cap<=unsigned(lanes),"fusion width above lane count");
+        auto cases="1 "+std::to_string(lanes)+" "+std::to_string(steps)+" 8 1 4 1";
+        setenv("BMLX_CASES",cases.c_str(),1);
+        setenv("BMLX_FUSION_PANEL","1",1);
+        setenv("BMLX_FIXED","1",1);
+        fused::CacheCounters counters;
+        counters.start();
+        run_suite(model,cluster);
+        counters.finish();
+#else
+        check(false,"fusion benchmark requires DAG");
+#endif
+    } else if (job.rfind("l1-",0)==0) {
         auto line=job.substr(3);
         std::replace(line.begin(),line.end(),'-',' ');
         std::istringstream cfg(line);

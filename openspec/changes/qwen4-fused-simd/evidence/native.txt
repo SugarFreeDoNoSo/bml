@@ -1,0 +1,54 @@
+FUSED_TEST mixed=0 sizes=8 equal=1
+FUSED_DISPATCH threads=4 rows=11 equal=1
+BENCH group=2 rep=0 serial=0 evals=256 seconds=0.014696891 checksum=0x1.d25348p-8
+BENCH group=2 rep=0 serial=1 evals=256 seconds=0.017327765 checksum=0x1.d25348p-8
+BENCH group=2 rep=1 serial=1 evals=256 seconds=0.016911778 checksum=0x1.d25348p-8
+BENCH group=2 rep=1 serial=0 evals=256 seconds=0.014326904 checksum=0x1.d25348p-8
+BENCH group=2 rep=2 serial=0 evals=256 seconds=0.014428828 checksum=0x1.d25348p-8
+BENCH group=2 rep=2 serial=1 evals=256 seconds=0.017621148 checksum=0x1.d25348p-8
+BENCH group=2 rep=3 serial=1 evals=256 seconds=0.017590100 checksum=0x1.d25348p-8
+BENCH group=2 rep=3 serial=0 evals=256 seconds=0.014395297 checksum=0x1.d25348p-8
+BENCH group=2 rep=4 serial=0 evals=256 seconds=0.014024068 checksum=0x1.d25348p-8
+BENCH group=2 rep=4 serial=1 evals=256 seconds=0.016970416 checksum=0x1.d25348p-8
+BENCH group=2 rep=5 serial=1 evals=256 seconds=0.017301796 checksum=0x1.d25348p-8
+BENCH group=2 rep=5 serial=0 evals=256 seconds=0.015016213 checksum=0x1.d25348p-8
+BENCH group=2 rep=6 serial=0 evals=256 seconds=0.014043277 checksum=0x1.d25348p-8
+BENCH group=2 rep=6 serial=1 evals=256 seconds=0.018296194 checksum=0x1.d25348p-8
+BENCH group=2 rep=7 serial=1 evals=256 seconds=0.016827782 checksum=0x1.d25348p-8
+BENCH group=2 rep=7 serial=0 evals=256 seconds=0.014514367 checksum=0x1.d25348p-8
+BENCH group=4 rep=0 serial=0 evals=512 seconds=0.026445082 checksum=-0x1.467a9p-5
+BENCH group=4 rep=0 serial=1 evals=512 seconds=0.034121476 checksum=-0x1.467a9p-5
+BENCH group=4 rep=1 serial=1 evals=512 seconds=0.032584630 checksum=-0x1.467a9p-5
+BENCH group=4 rep=1 serial=0 evals=512 seconds=0.029491510 checksum=-0x1.467a9p-5
+BENCH group=4 rep=2 serial=0 evals=512 seconds=0.025592447 checksum=-0x1.467a9p-5
+BENCH group=4 rep=2 serial=1 evals=512 seconds=0.033283944 checksum=-0x1.467a9p-5
+BENCH group=4 rep=3 serial=1 evals=512 seconds=0.032650510 checksum=-0x1.467a9p-5
+BENCH group=4 rep=3 serial=0 evals=512 seconds=0.025277842 checksum=-0x1.467a9p-5
+BENCH group=4 rep=4 serial=0 evals=512 seconds=0.025670364 checksum=-0x1.467a9p-5
+BENCH group=4 rep=4 serial=1 evals=512 seconds=0.032618471 checksum=-0x1.467a9p-5
+BENCH group=4 rep=5 serial=1 evals=512 seconds=0.032680435 checksum=-0x1.467a9p-5
+BENCH group=4 rep=5 serial=0 evals=512 seconds=0.025226155 checksum=-0x1.467a9p-5
+BENCH group=4 rep=6 serial=0 evals=512 seconds=0.025311723 checksum=-0x1.467a9p-5
+BENCH group=4 rep=6 serial=1 evals=512 seconds=0.032877221 checksum=-0x1.467a9p-5
+BENCH group=4 rep=7 serial=1 evals=512 seconds=0.032787967 checksum=-0x1.467a9p-5
+BENCH group=4 rep=7 serial=0 evals=512 seconds=0.025205082 checksum=-0x1.467a9p-5
+BENCH group=8 rep=0 serial=0 evals=1024 seconds=0.046961100 checksum=-0x1.66e63p-8
+BENCH group=8 rep=0 serial=1 evals=1024 seconds=0.064410918 checksum=-0x1.66e63p-8
+BENCH group=8 rep=1 serial=1 evals=1024 seconds=0.064489137 checksum=-0x1.66e63p-8
+BENCH group=8 rep=1 serial=0 evals=1024 seconds=0.046521226 checksum=-0x1.66e63p-8
+BENCH group=8 rep=2 serial=0 evals=1024 seconds=0.046443580 checksum=-0x1.66e63p-8
+BENCH group=8 rep=2 serial=1 evals=1024 seconds=0.064592051 checksum=-0x1.66e63p-8
+BENCH group=8 rep=3 serial=1 evals=1024 seconds=0.064718922 checksum=-0x1.66e63p-8
+BENCH group=8 rep=3 serial=0 evals=1024 seconds=0.046829651 checksum=-0x1.66e63p-8
+BENCH group=8 rep=4 serial=0 evals=1024 seconds=0.048814992 checksum=-0x1.66e63p-8
+BENCH group=8 rep=4 serial=1 evals=1024 seconds=0.065980684 checksum=-0x1.66e63p-8
+BENCH group=8 rep=5 serial=1 evals=1024 seconds=0.064867595 checksum=-0x1.66e63p-8
+BENCH group=8 rep=5 serial=0 evals=1024 seconds=0.052226512 checksum=-0x1.66e63p-8
+BENCH group=8 rep=6 serial=0 evals=1024 seconds=0.047434132 checksum=-0x1.66e63p-8
+BENCH group=8 rep=6 serial=1 evals=1024 seconds=0.065486357 checksum=-0x1.66e63p-8
+BENCH group=8 rep=7 serial=1 evals=1024 seconds=0.064655818 checksum=-0x1.66e63p-8
+BENCH group=8 rep=7 serial=0 evals=1024 seconds=0.047390306 checksum=-0x1.66e63p-8
+PMU event=read_l1d available=0 error=2
+PMU event=read_l2 available=0 error=95
+PMU event=read_llc available=0 error=2
+FUSED_TEST mixed=1 sizes=8 equal=1
