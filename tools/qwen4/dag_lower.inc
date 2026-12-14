@@ -64,8 +64,8 @@
                     out.x=build_cvec(out.x,il);
                     cb(out.x,"l_last",il);
                     if (plan.stage==1 && il+1==plan.cut) {
-                        res->t_logits=bmlx_dag::exchange(ctx0,out.x,model.output->ne[1],n_outputs);
-                        cb(res->t_logits,"result_output",-1);
+                        // This stage ends at a transport operation, without a vocabulary head.
+                        ggml_build_forward_expand(gf,bmlx_dag::exchange(ctx0,out.x));
                         return;
                     }
                 }

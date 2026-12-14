@@ -168,6 +168,9 @@ struct Run {
     }
 };
 
+#ifdef BMLX_DAG
+#include "dag_runtime.hpp"
+#endif
 #include "suite.hpp"
 
 #ifdef BMLX_GRAPH_ONLY

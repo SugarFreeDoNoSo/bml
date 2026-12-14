@@ -1,6 +1,3 @@
-#ifdef BMLX_DAG
-#include "dag_runtime.hpp"
-#endif
 // The scheduler passes connected sockets. This process owns the entire data plane.
 int main(int argc,char **argv) try {
     setvbuf(stdout,nullptr,_IOLBF,0);

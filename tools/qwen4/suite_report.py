@@ -180,6 +180,21 @@ def summarize_suite(log):
                                request_bytes=0 if shared else (
                                    32*requests + 8*grouped*evaluations + 8192*activations),
                                windows=windows)
+    if records(log, "DAG"):
+        dag = single(log, "DAG")
+        peer = single(log, "PEER")
+        if dag.get("protocol") == "2":
+            pair = dag["stage"] in ("1", "2")
+            require(pair or dag["stage"] == "3", "DAG stage")
+            expected = sum(1+k for case in results for k in case["steps_per_lane"]) if pair else 0
+            # One ACK per physical graph plus fixed-length EOG diagnostics once per trial.
+            rounds = int(peer["rounds"])
+            stats = sum(c["lanes"]*4 for c in results if c["fixed"]) if pair else 0
+            require((rounds > 0 if pair else rounds == 0) and
+                    peer.get("logits") == "0" and peer.get("ids") == str(expected) and
+                    peer.get("id_bytes") == str(4*expected) and
+                    peer.get("ack_stats_bytes") == str(rounds*(48+4*count)+stats),
+                    "peer token accounting")
     return results
 
 

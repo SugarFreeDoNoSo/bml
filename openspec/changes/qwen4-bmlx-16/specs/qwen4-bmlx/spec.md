@@ -122,7 +122,12 @@ The Rust compiler SHALL derive layer operations, explicit residual dependencies 
 
 #### Scenario: Two graph processes
 - **WHEN** splitting after layer 19
-- **THEN** each process loads only its assigned parts, checks their hashes and executes its portion. Residuals and logits travel directly between the processes, without scheduler intervention.
+- **THEN** each process loads only its assigned parts, checks their hashes and executes its portion. Residuals and selected token IDs travel directly between the processes, without scheduler intervention.
+
+#### Scenario: Greedy output in two stages
+- **WHEN** a prompt finishes or an active sequence takes a decode step
+- **THEN** the final stage selects locally and returns one 32-bit token ID per requested output in logical order. Intermediate prompt rows return no ID. No logits cross the channel. Account for control traffic separately.
+- **AND** preserve first-index tie breaking and natural or fixed-length EOG behavior. Reject invalid or incomplete IDs.
 
 #### Scenario: Corrupted deployment
 - **WHEN** a digest, length, assignment, dependency or bank identity fails validation

@@ -80,6 +80,25 @@ class DistributedGraph(unittest.TestCase):
 
 
 class OhioGraph(unittest.TestCase):
+    def test_id_only_accounting(self):
+        from qwen4.suite_report import summarize_suite
+
+        root = Path(__file__).resolve().parents[1]/"openspec/changes/qwen4-bmlx-16/dag"
+        # Reuse historical lane lengths with synthetic protocol-v2 counters.
+        trace = (root/"parked.txt").read_text().replace("DAG stage=1", "DAG stage=1 protocol=2")
+        with self.assertRaisesRegex(ValueError, "peer token accounting"):
+            summarize_suite(trace)
+        # 2 lanes x (8 + 3*64 decode steps + 4 first tokens), including warm-up.
+        trace = trace.replace("logits=619806720", "logits=0 ids=408 id_bytes=1632 ack_stats_bytes=14880")
+        self.assertEqual(len(summarize_suite(trace)), 4)
+        for old, new in (("logits=0", "logits=4"), ("ids=408", "ids=390"),
+                         ("id_bytes=1632", "id_bytes=1636"), ("ack_stats_bytes=14880", "")):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, "peer token accounting"):
+                summarize_suite(trace.replace(old, new))
+        single = (root/"single.txt").read_text().replace("DAG stage=3", "DAG stage=3 protocol=2")
+        single = single.replace("PEER rounds=0", "PEER rounds=0 ids=0 id_bytes=0 ack_stats_bytes=0")
+        self.assertEqual(len(summarize_suite(single)), 4)
+
     def test_emitted_program_and_trace_parity(self):
         from qwen4.compare_full import compare
         from qwen4.validate import single

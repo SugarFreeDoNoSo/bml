@@ -1,4 +1,5 @@
 #pragma once
+#include "greedy.hpp"
 #include <sys/resource.h>
 #include <sstream>
 
@@ -14,21 +15,15 @@ const std::array<std::string,5> prompts={
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
 int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool fixed,int &masked) {
-    const float *p=llama_get_logits_ith(ctx,row);
-    check(p,"logits");
-    int best=0;
-    for (int i=0;i<n;++i) {
-        check(std::isfinite(p[i]),"nonfinite logit");
-        if (p[i]>p[best]) best=i;
-    }
-    if (fixed && llama_vocab_is_eog(vocab,best)) {
-        ++masked;
-        best=-1;
-        for (int i=0;i<n;++i) if ((best<0 || p[i]>p[best]) && !llama_vocab_is_eog(vocab,i))
-            best=i;
-        check(best>=0,"no non-EOG token");
-    }
-    return best;
+    auto local=[&] {
+        return greedy_token(llama_get_logits_ith(ctx,row),n,fixed,masked,
+                            [&](int id){return llama_vocab_is_eog(vocab,id);});
+    };
+#ifdef BMLX_DAG
+    return bmlx_dag::selected(n,local);
+#else
+    return local();
+#endif
 }
 void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads,int grouped) {
     check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
@@ -130,6 +125,9 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     double elapsed=now()-begin;
     getrusage(RUSAGE_SELF,&b);
     check(decoded>0 && full>0,"empty decode");
+#ifdef BMLX_DAG
+    if (fixed) bmlx_dag::sync_masked(masked,steps);
+#endif
     std::sort(latency.begin(),latency.end());
     auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
         1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
