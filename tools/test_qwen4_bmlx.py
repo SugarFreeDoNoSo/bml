@@ -1,9 +1,26 @@
+import json
 import unittest
+from pathlib import Path
 
 from qwen4.validate import summarize
 
 
 class QwenTrace(unittest.TestCase):
+    def test_recorded_worker_counts_replay_the_same_continuation(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16"
+        results = []
+        for folder, workers, steps in [("traces64", 16, 64), ("traces4", 4, 192)]:
+            path = root / folder
+            data = summarize((path / "reference.txt").read_text(),
+                             (path / "distributed.txt").read_text())
+            self.assertEqual(data, json.loads((path / "summary.json").read_text()))
+            self.assertEqual(int(data["resident"]["nodes"]), workers)
+            self.assertEqual(data["measured_decode_tokens"], steps)
+            self.assertEqual(data["max_abs"], 0)
+            results.append(data)
+        for key in ["prompt_ids", "generated_ids", "logits_per_position"]:
+            self.assertEqual(results[0][key], results[1][key])
+
     def setUp(self):
         header = "PROMPT n=2 vocab=20 ids=1,2,\n"
         ids = ",".join(map(str, range(9)))

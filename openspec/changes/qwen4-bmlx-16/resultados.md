@@ -1,5 +1,7 @@
 # Qwen4-35B-A3B en 16 workers BMLX
 
+Ver también la [comparación con cuatro workers monohilo](comparacion.md) con la misma capacidad total de CPU y memoria.
+
 **Ohio, 14 de diciembre de 2026 UTC.** En una secuencia de 64 pasos se midieron **3,4513 tokens/s** con el GGUF real Q4_K_M. Se hicieron dos despliegues sucesivos de 16 tareas, con un coordinador EC2 común. El piloto mide generación de texto greedy en contexto corto.
 
 ## Medición

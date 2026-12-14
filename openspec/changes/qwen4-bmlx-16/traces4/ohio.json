@@ -1,0 +1,84 @@
+{
+  "region": "us-east-2",
+  "startUTC": "2026-12-14T03:41:41+00:00",
+  "terminateUTC": "2026-12-14T03:50:47Z",
+  "coordinator": "m7i-flex.large",
+  "concurrent_workers": 4,
+  "fargate": {
+    "tasks": 4,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "cpu_ram": [
+      [
+        "1024",
+        "8192"
+      ]
+    ],
+    "image": [
+      "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    ],
+    "created": "2026-12-14T03:47:33.840000+00:00",
+    "stopped": "2026-12-14T03:50:42.062000+00:00",
+    "times": [
+      [
+        "2026-12-14T03:47:33.840000+00:00",
+        "2026-12-14T03:50:42.007000+00:00"
+      ],
+      [
+        "2026-12-14T03:47:33.840000+00:00",
+        "2026-12-14T03:50:42.062000+00:00"
+      ],
+      [
+        "2026-12-14T03:47:33.840000+00:00",
+        "2026-12-14T03:50:39.616000+00:00"
+      ],
+      [
+        "2026-12-14T03:47:33.840000+00:00",
+        "2026-12-14T03:50:41.830000+00:00"
+      ]
+    ],
+    "td": "INACTIVE",
+    "delete": [
+      "DELETE_IN_PROGRESS"
+    ],
+    "failures": [],
+    "seconds": 750.155
+  },
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9"
+  },
+  "sha256": {
+    "worker": "2834c1250a459e4cea70b713b105da9d8a553fb39a7b7ce915f0cbfff9a53739",
+    "coord": "7f21be034ce9ad244bd3eaab8a03e916d827fe850555d2af4f5643a596582f69",
+    "reference.f32": "580092e7a25eb824a4db842e59f9a9eb7796d791ae4a79101d0c1ad409724d54",
+    "main.cpp": "ae638baa1a5e331c5942167d41120f0741490087aa1983e2ab4aad0137b90c1a",
+    "worker.cpp": "ffe24b7d11f6cde860e599bd123bf5b1ab84f4a244934538d38365539088db26",
+    "wire.hpp": "8f0b804457ade34a3e8afa3e882a80b8384184bb3b55dfca747eb352dbd84d73",
+    "cluster.hpp": "e8a578b7f01fe83cb87b35a95f5194e161933e86946708db2275073424f0e3ed"
+  },
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.027123287671232878
+  },
+  "estimated_usd_before_credits_and_taxes": {
+    "ec2": 0.01939563196347032,
+    "tasks": 0.016886822555555556
+  }
+}

@@ -7,3 +7,8 @@
 - [x] 2.1 Verify all weights and save local reference logits.
 - [x] 2.2 Load 16 workers and check nine produced positions.
 - [x] 2.3 Time decode and verify teardown.
+
+## 3. One worker per vCPU
+- [x] 3.1 Enforce single-threaded computation and record worker inventory.
+- [x] 3.2 Time three warmed 64-step runs on four 1-vCPU Fargate tasks.
+- [x] 3.3 Compare output IDs and cost with the 16-worker run, then verify teardown.

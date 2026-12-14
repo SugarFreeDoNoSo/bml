@@ -16,7 +16,7 @@ The benchmark SHALL compare local and distributed greedy output and measure actu
 
 #### Scenario: Publish throughput
 - **WHEN** all nine warm-up positions match reference IDs and logits within tolerance
-- **THEN** publish three eight-step samples, tokens, prefill time, wall time for decode and participation per worker, with aggregate tokens divided by aggregate seconds.
+- **THEN** publish three samples of the selected length (8 or 64 steps), tokens, prefill time, wall time for decode and participation per worker, with aggregate tokens divided by aggregate seconds.
 
 ### Requirement: One computation thread per worker
 The four-worker deployment SHALL allocate one vCPU per worker and check the thread count after loading and before exit.

@@ -1,0 +1,42 @@
+MODEL seconds=13.905
+PROMPT n=23 vocab=248320 ids=28629,176270,208385,67075,8593,428,4292,220,17,11,220,18,11,220,20,11,220,22,11,220,16,16,11,
+LISTEN 19482
+JOIN 0
+JOIN 1
+JOIN 2
+JOIN 3
+PACK 1 blk.0.ffn_gate_exps.weight q4_K 0.503
+PACK 11 blk.3.ffn_gate_exps.weight q4_K 5.177
+PACK 21 blk.6.ffn_up_exps.weight q4_K 9.880
+PACK 31 blk.9.ffn_down_exps.weight q4_K 14.500
+PACK 41 blk.13.ffn_gate_exps.weight q4_K 19.146
+PACK 51 blk.16.ffn_up_exps.weight q4_K 23.708
+PACK 61 blk.20.ffn_down_exps.weight q4_K 28.303
+PACK 71 blk.23.ffn_gate_exps.weight q4_K 32.864
+PACK 81 blk.26.ffn_up_exps.weight q4_K 37.435
+PACK 91 blk.30.ffn_down_exps.weight q4_K 42.001
+PACK 101 blk.33.ffn_gate_exps.weight q4_K 46.612
+PACK 111 blk.36.ffn_up_exps.weight q4_K 51.187
+WORKER id=0 threads=1 experts=2560 rss_kib=4457124
+WORKER id=1 threads=1 experts=2560 rss_kib=4457096
+WORKER id=2 threads=1 experts=2560 rss_kib=4457140
+WORKER id=3 threads=1 experts=2560 rss_kib=4457500
+RESIDENT nodes=4 max_bytes=4535992320 max_rss_kib=4457500 seconds=54.4349
+CHECK 0 got=220 ref=220 max_abs=0 bad=0
+CHECK 1 got=16 ref=16 max_abs=0 bad=0
+CHECK 2 got=18 ref=18 max_abs=0 bad=0
+CHECK 3 got=11 ref=11 max_abs=0 bad=0
+CHECK 4 got=220 ref=220 max_abs=0 bad=0
+CHECK 5 got=16 ref=16 max_abs=0 bad=0
+CHECK 6 got=22 ref=22 max_abs=0 bad=0
+CHECK 7 got=11 ref=11 max_abs=0 bad=0
+CHECK 8 got=220 ref=220 max_abs=0 bad=0
+RUN rep=0 prefill_s=9.632045 decode_n=8 decode_s=2.373505 tps=3.370543 wait_s=0.431018 ids=220,16,18,11,220,16,22,11,220, calls=2711,2620,2279,2310,
+OUTPUT  13, 17,
+RUN rep=1 prefill_s=6.869943 decode_n=64 decode_s=19.237029 tps=3.326917 wait_s=3.489954 ids=220,16,18,11,220,16,22,11,220,16,24,11,220,17,18,11,220,17,24,11,220,18,16,11,220,18,22,11,220,19,16,11,220,19,18,11,220,19,22,11,220,20,18,11,220,20,24,11,220,21,16,11,220,21,22,11,220,22,16,11,220,22,18,11,220, calls=7144,7277,6507,6912,
+OUTPUT  13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73,
+RUN rep=2 prefill_s=6.846965 decode_n=64 decode_s=19.260015 tps=3.322947 wait_s=3.489431 ids=220,16,18,11,220,16,22,11,220,16,24,11,220,17,18,11,220,17,24,11,220,18,16,11,220,18,22,11,220,19,16,11,220,19,18,11,220,19,22,11,220,20,18,11,220,20,24,11,220,21,16,11,220,21,22,11,220,22,16,11,220,22,18,11,220, calls=7144,7277,6507,6912,
+OUTPUT  13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73,
+RUN rep=3 prefill_s=6.853171 decode_n=64 decode_s=19.140577 tps=3.343682 wait_s=3.459081 ids=220,16,18,11,220,16,22,11,220,16,24,11,220,17,18,11,220,17,24,11,220,18,16,11,220,18,22,11,220,19,16,11,220,19,18,11,220,19,22,11,220,20,18,11,220,20,24,11,220,21,16,11,220,21,22,11,220,22,16,11,220,22,18,11,220, calls=7144,7277,6507,6912,
+OUTPUT  13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73,
+COMPLETE

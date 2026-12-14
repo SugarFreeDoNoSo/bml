@@ -10,6 +10,8 @@ Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker
 
 ## Un worker por hilo de cálculo
 
+Los [resultados de Ohio](../../openspec/changes/qwen4-bmlx-16/comparacion.md) comparan las dos configuraciones con los mismos tokens.
+
 | Configuración de compilación | vCPU por tarea | GiB por tarea | Expertos por proceso | Tareas |
 |---|---:|---:|---:|---:|
 | `BMLX_WORKERS=4` (predeterminada) | 1 | 8 | 2.560 | 4 |
