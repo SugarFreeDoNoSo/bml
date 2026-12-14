@@ -1,0 +1,42 @@
+{
+  "4295f2cad089437c64c85e04e4e142cbda2bdb34df757da4fce30761dce1d840": {
+    "language": false,
+    "relevance": true,
+    "coherence": false,
+    "ending": false,
+    "parity": null,
+    "text_sha256": "e01cb0ccdb3b6f031a223e4d4c5b82d9f53428ecdd3f573f538523e321999ce8"
+  },
+  "490a8ac8080912a586a61a2928281de0b3ab3bc3dd7549993ca5cf5ffdf6bc34": {
+    "language": true,
+    "relevance": true,
+    "coherence": false,
+    "ending": false,
+    "parity": null,
+    "text_sha256": "e2ec912b99221bda937ad972b4a907880759f1b592600bf58b9f8d6ea9809e52"
+  },
+  "17ded360be983815e6ca76c332a7d1674a525fd7bada771da940eff4f6f63578": {
+    "language": false,
+    "relevance": true,
+    "coherence": false,
+    "ending": false,
+    "parity": null,
+    "text_sha256": "b21b71dd399dd8ab905f198f8166cfc3ce43eaaa60f499aa89603fd922637002"
+  },
+  "1e5fe1728f31356612ec33d8959b76fefd56f7f9f1a622916f8a9000cfe9e38f": {
+    "language": true,
+    "relevance": true,
+    "coherence": false,
+    "ending": false,
+    "parity": null,
+    "text_sha256": "88ce5b77fccae9a011a1cbbafaeb6372c80e0070917a13ac2bb3a888f2f94524"
+  },
+  "e096377f8d12d31f82c350108f3b61e44c49e750eb08f586762f128837a06edb": {
+    "language": false,
+    "relevance": true,
+    "coherence": false,
+    "ending": true,
+    "parity": null,
+    "text_sha256": "66b91dfba715db6ccfd7fe1e84f76eca81064fb7aa8cabba7bdfd82099e88161"
+  }
+}

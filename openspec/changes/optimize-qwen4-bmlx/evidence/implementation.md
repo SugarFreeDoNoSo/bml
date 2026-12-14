@@ -117,3 +117,49 @@ Se canceló la segunda continuación mientras la primera seguía activa. El mism
 Comparar [una réplica](fork-7-0.log) con [dos](fork-8-0.log) [concurrentes](fork-8-1.log). Dos solicitudes, 24 IDs cada una, cuatro hilos en total y afinidad por prompt. Los pesos se comparten como páginas de solo lectura. El cronómetro del padre mide desde antes de crear los procesos hasta recoger el último. Una réplica tardó 15,621 s y dos tardaron 15,453 s. Coinciden los 48 IDs y ambas configuraciones terminaron las dos solicitudes. El tiempo al primer ID en el reloj interno de cada hijo fue 4,103 y 11,024 s con una réplica, 7,829 y 5,155 s con dos. La reducción de pared de 1,08 % es insuficiente para cambiar el valor predeterminado. La medición no demuestra disponibilidad frente a la pérdida del host.
 
 El costo marginal a USD 0,305265/h durante las ventanas de 15,621 y 15,453 s es USD 0,001325 y 0,001310 respectivamente. El costo del aprovisionamiento, pesos y espera se paga una sola vez para toda la matriz. Se informa por separado y no se acredita ahorro por ignorar ese tiempo.
+
+## Qué cambia al variar el lote
+
+Se cruzaron dos factores en el adaptador de fuente de EC2, primero con [capacidad igual al lote](matmul.json) y luego con [capacidad de cuatro secuencias](context.json). Cada familia comprende ocho procesos con dos hilos y dos rutas de multiplicación. El caso de una solicitud se repite de manera independiente para cada prompt. Se compararon nueve posiciones por texto con los mismos ocho IDs de entrada. Cada vector tiene 248.320 logits FP32. Se conserva el SHA-256 de cada vector, identidad de la entrada, historial y conteo de elementos fuera de tolerancia. Las llamadas al kernel se contabilizan por hilo.
+
+| Capacidad | Multiplicación | Valparaíso, 1 frente a 2 y 4 | Estrellas, 1 frente a 2 y 4 |
+|---|---|---|---|
+| Variable | Selección normal | Cambia el ID 8 | Cambia el ID 4 |
+| Variable | Sin llamafile | Cambia el ID 2 | Vectores idénticos |
+| Cuatro | Selección normal | Cambia el ID 8 | IDs iguales, difieren logits desde el paso 1 |
+| Cuatro | Sin llamafile | Vectores idénticos | Vectores idénticos |
+
+El selector de multiplicación de la revisión fijada rechaza una fila en esta CPU. El sondeo confirma cero llamadas atendidas con una fila y 8.550 llamadas atendidas entre las 17.100 de dos filas en el caso de dos textos con capacidad variable. Forzar el retorno a GGML afecta también al prefill. Fijar la capacidad modifica conjuntamente `n_seq_max` y el tamaño total de contexto, conservando el presupuesto por secuencia. En las dos familias, los vectores de las pruebas de dos y cuatro solicitudes no cambiaron al fijar capacidad. Los de una sí cambiaron en tres de las cuatro combinaciones texto/kernel. La evidencia acota los dos factores pero no separa todas las operaciones internas de atención y recurrencia. Esta prueba de aislamiento tampoco acredita equivalencia con el control original. En las dos políticas de capacidad, sustituir el algoritmo cambia logits de una misma entrada.
+
+## Salidas, slots y balance de capas
+
+Se completaron los 19 grupos de la [matriz](matrix.txt). El [índice](matrix.json) conserva el procesador y la publicación. [Políticas y aislamiento](policies.json) incluye las siete comparaciones forzadas. El primer número indica el grupo y el segundo, el prompt. Los grupos 1 y 2 corresponden a auxiliar y selectiva. En ambos se preservaron los 18 vectores de la ruta completa bit a bit, con los mismos ganadores y bytes. El modo selectivo requiere la corrección de la entrada de índices del backend aplicada en el árbol de compilación. La [traza previa](selective-failed.txt) documenta el fallo antes de corregirla. La prueba comprueba continuidad observable a través de los bloques sin proyección. No acredita equivalencia para otros modelos.
+
+Cambiar únicamente el prefijo vecino (grupo 4) mantuvo los nueve vectores de Valparaíso. Permutar las asignaciones físicas (grupo 3) alteró logits de ambos textos desde el paso 1 y el octavo ID de Valparaíso cambió de 34704 a 885. Este fallo impide la promoción exacta. No demuestra por sí solo lectura de datos de otro usuario. El control con caché apagada ante cancelación y reciclaje de cupos se conserva en el apartado de servicio.
+
+### Cortes
+
+Se midieron las fronteras `l_last` en [16 lotes](cuts.json), ocho de prefill y ocho de decode, usando dos hilos de grafo y un banco local. Cada intervalo llega al final de la capa anterior al corte. El segundo tramo incluye el resto de la ejecución del lote. Son intervalos observados en un proceso con perfil activo. No incluyen transferencia entre etapas y no miden dos procesos en paralelo.
+
+| Corte | Prefill inicial y final (s) | Decode inicial y final (s) | Fracción de decode al inicio |
+|---|---:|---:|---:|
+| 16/24 | 3,335 y 5,708 | 1,383 y 2,427 | 36,3 % |
+| 20/20 | 4,146 y 4,896 | 1,723 y 2,086 | 45,2 % |
+| 24/16 | 4,951 y 4,092 | 2,063 y 1,747 | 54,1 % |
+
+Los dos últimos cortes son cercanos en balance. El cociente entre la suma y el tramo más largo de `scaling.py` es una cota idealizada con recursos independientes. No predice la tasa aquí. La perturbación supera el 3 %, los lotes no mantienen la invariancia de cupo y el protocolo de etapas conserva un cursor por flujo. Se descarta abrir dos lotes en vuelo en esta campaña. Para reabrir se necesitan un perfil ligero bajo el límite, aislamiento al permutar cupos y evidencia de capacidad de cómputo ociosa frente a dos réplicas a igual presupuesto. Se requerirán identidad de sesión, lote, paso y generación, tope de pendientes y pruebas de pérdida y llegada tardía antes de permitir dos flujos.
+
+## Generación sostenida
+
+Dos textos reservados, 49 tokens de entrada en total. [Longitud fija](fixed.txt) suprime EOG y [fin natural](natural.txt) lo respeta. En las cuatro filas, las tasas son agregadas y excluyen la preparación del modelo. Las tasas con prefill cuentan los dos primeros IDs. El p95 es por ronda. El [histórico](../../qwen4-bmlx-16/long/README.md) usó otros textos y otra colocación, con 4,742 y 4,617 t/s. No es un par de comparación.
+
+| Política y tope | Pasos por texto | Decode (s) | Decode (t/s) | Con prefill (t/s) | p95 (ms) |
+|---|---|---:|---:|---:|---:|
+| Fija 1.024 | 1.024 y 1.024 | 303,971 | 6,737 | 6,616 | 305,4 |
+| Fija 2.048 | 2.048 y 2.048 | 686,223 | 5,969 | 5,923 | 366,2 |
+| Natural 1.024 | 540 y 1.024 | 277,046 | 5,645 | 5,518 | 334,9 |
+| Natural 2.048 | 540 y 2.048 | 490,924 | 5,272 | 5,206 | 340,1 |
+
+La primera y última ventana de 256 rondas del caso fijo de 2.048 pasos dieron 6,88 y 5,64 t/s. En fin natural la tercera ventana incluye 28 pasos del primer texto y 256 del segundo. Las posteriores son de un solo texto. Todas las rondas están cubiertas por ventanas. Se suprimió una elección de EOG en el primer texto de cada caso fijo. En las corridas naturales el segundo texto no eligió EOG.
+
+La [revisión individual](reviews.json) indexa por hash de IDs las cinco respuestas distintas entre las ocho generadas. El relato intercala explicaciones en inglés y repite en dos idiomas el hallazgo de la carta. Repite el 40,49 % de ventanas de 16 IDs con fin natural y el 66,04 % y 83,14 % con longitud fija. La respuesta sobre Chile identifica el continente y luego lo repite, con 98,71 % y 99,36 % de ventanas repetidas. El contrato exigía una oración. Ninguna respuesta cumple el umbral de 5 %. Tampoco hay una referencia de logits validada para el corpus largo. Con cero aceptadas, el costo por respuesta aceptada queda indefinido. Se descarta promover al único candidato integral ensayado. No se hicieron cinco pares independientes porque ya falló el criterio obligatorio de calidad.

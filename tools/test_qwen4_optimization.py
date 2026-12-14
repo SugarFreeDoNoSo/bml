@@ -296,3 +296,38 @@ class MatmulRegression(unittest.TestCase):
             r=rows[f"off-p2-b{width}"]
             self.assertEqual(r["max_error"],0)
             self.assertEqual(r["logits"][0],r["logits"][1])
+
+
+class ServingEvidence(unittest.TestCase):
+    def test_checked_slots_and_cropped_rows(self):
+        from qwen4.scaling import analyze
+        diffs=json.loads((PLAN.parent/"policies.json").read_text())
+        for index,prompts in ((1,(1,2)),(2,(1,2)),(4,(1,))):
+            for p in prompts:
+                data=diffs[f"parity-{index}-{p}.json"]
+                self.assertTrue(data["output_parity"])
+                self.assertIsNone(data["first_difference"]["logits"])
+                self.assertEqual(len(data["rows"]),9)
+        self.assertFalse(diffs["parity-3-1.json"]["output_parity"])
+        result=analyze(PLAN.parent)
+        self.assertTrue(result["replicas"][1]["same_ids"])
+        self.assertTrue(all(trial["same_responses"] for trial in result["cache"]))
+        self.assertEqual([t["hits"] for t in result["cache"]],[0,2,2,0,0,0,1])
+        self.assertEqual(result["cache"][5]["evicted"],2)
+        self.assertTrue(all(len(series)==4 for series in result["arrivals"].values()))
+
+    def test_repetition_excludes_all_held_out_answers(self):
+        from qwen4.quality_gate import assess
+        reviews=json.loads((PLAN.parent/"reviews.json").read_text())
+        for natural in (True,False):
+            key="natural" if natural else "fixed"
+            result=assess((PLAN.parent/(key+".txt")).read_text(),1,reviews)
+            self.assertEqual(result["accepted"],0)
+            self.assertIsNone(result["usd_per_accepted"])
+            self.assertEqual([a["tokens"] for a in result["answers"]],
+                             [541 if natural else 1025,1025,541 if natural else 2049,2049])
+            for answer in result["answers"]:
+                self.assertIn(answer["sha256"],reviews)
+                self.assertIn("repetition",answer["failed_or_unreviewed"])
+                self.assertEqual(answer["natural"],natural)
+                self.assertEqual(answer["remaining_batch_tokens"],0)
