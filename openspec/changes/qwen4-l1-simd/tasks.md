@@ -1,8 +1,8 @@
 ## 1. Implementación
 
-- [ ] 1.1 Construir y validar bloques, reutilización por experto y selección segura de instrucciones.
-- [ ] 1.2 Verificar residuos, cobertura, distribución y equivalencia de productos frente a GGML.
-- [ ] 1.3 Implementar una comparación reproducible con presupuesto, control y candidatos.
+- [x] 1.1 Construir y validar bloques, reutilización por experto y selección segura de instrucciones.
+- [x] 1.2 Verificar residuos, cobertura, distribución y equivalencia de productos frente a GGML.
+- [x] 1.3 Implementar una comparación reproducible con presupuesto, control y candidatos.
 
 ## 2. Medición
 
