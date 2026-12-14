@@ -1,0 +1,6 @@
+SERVICE trial=0 slots=2 chunk=8 threads=4 budget=512 requests=4 seconds=10.024960241 hits=2 cache_bytes=134063592 evictions=0
+RESPONSE id=0 prompt=1 slot=0 generation=1 result=limit limit=4 arrival=0.000000164 admit=0.000000164 ids=637,12371,401,885, times=7.753194727,7.934578920,8.558381023,8.846748069,
+RESPONSE id=1 prompt=1 slot=1 generation=1 result=limit limit=4 arrival=0.000000164 admit=0.000000164 ids=637,12371,1649,501, times=8.267642491,8.559248064,8.847631230,9.034006466,
+RESPONSE id=2 prompt=1 slot=0 generation=2 result=limit limit=4 arrival=0.000000164 admit=8.847632091 ids=637,12371,401,885, times=9.047498709,9.227810307,9.546635954,9.843002897,
+RESPONSE id=3 prompt=1 slot=1 generation=2 result=limit limit=4 arrival=0.000000164 admit=9.047500220 ids=637,12371,1649,501, times=9.241291205,9.547511971,9.843897765,10.024940675,
+COMPLETE

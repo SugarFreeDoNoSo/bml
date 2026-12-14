@@ -62,7 +62,7 @@ inline void write_all(int fd, const void *buf, size_t n) {
 inline void read_all(int fd, void *buf, size_t n) {
     char *p=static_cast<char *>(buf);
     while (n) {
-        auto got=recv(fd,p,n,0);
+        auto got=::read(fd,p,n);
         if (got<0 && errno==EINTR) continue;
         check(got>0,"recv");
         p+=got;
@@ -79,15 +79,15 @@ inline Header receive(int fd) {
 // An outer record is a bounded stream of normal projection records.
 // Check both dimensions before each read. Never allocate from the outer size.
 template<class Consume>
-void read_bundle(int fd,const Header &outer,unsigned node,Consume consume) {
-    check(outer.kind==Bundle && outer.key==node && !outer.type && !outer.row &&
+void read_bundle(int fd,const Header &outer,unsigned node,Consume consume,unsigned partitions=nodes) {
+    check((partitions==4 || partitions==16) && node<partitions && outer.kind==Bundle && outer.key==node && !outer.type && !outer.row &&
           outer.size<=bundle_limit-sizeof(Header) && outer.count &&
           outer.count<=outer.size/(sizeof(Header)+1),"bundle header");
     size_t remaining=outer.size;
     for (unsigned j=0;j<outer.count;++j) {
         check(remaining>sizeof(Header),"short bundle");
         const auto h=receive(fd);
-        check(h.kind<=Down && h.key<layers*experts && h.key%nodes==node &&
+        check(h.kind<=Down && h.key<layers*experts && h.key%partitions==node &&
               h.size && h.size<=remaining-sizeof(Header),"bundle member");
         remaining-=sizeof(Header)+h.size;
         consume(h);
@@ -111,13 +111,41 @@ inline void finite(const Vector &x) {
 struct Slot { uint32_t index, expert; };
 constexpr unsigned group_rows=2, slots=group_rows*top;
 static_assert(sizeof(Slot)==8 && sizeof(Header)+slots*sizeof(Slot)+group_rows*sizeof(Vector)<=limit);
+// Lifetime is one immutable activation. A different input always gets a fresh object.
+struct Prepared {
+    alignas(64) unsigned char bytes[width*sizeof(float)];
+    ggml_type format=GGML_TYPE_COUNT;
+    int cols=0;
+    unsigned conversions=0;
+    void ensure(ggml_type t,int n,const float *input) {
+        if (format==t && cols==n) return;
+        auto quantize=ggml_get_type_traits_cpu(t)->from_float;
+        check(quantize && ggml_row_size(t,n)<=sizeof bytes,"conversion kernel");
+        quantize(input,bytes,n);
+        format=t;
+        cols=n;
+        ++conversions;
+    }
+};
+constexpr unsigned packed_flag=256;
+constexpr unsigned packed_bytes=2336; // eight 256-element Q8_K blocks
+inline void read_packed(int fd,Prepared &row) {
+    check(ggml_row_size(GGML_TYPE_Q8_K,width)==packed_bytes,"Q8_K ABI");
+    read_all(fd,row.bytes,packed_bytes);
+    check(ggml_validate_row_data(GGML_TYPE_Q8_K,row.bytes,packed_bytes),"bad encoded row");
+    row.format=GGML_TYPE_Q8_K;
+    row.cols=width;
+}
 struct GroupBody {
     std::array<Slot,slots> jobs;
     std::array<Vector,group_rows> rows;
-    void read(int fd,const Header &h,unsigned node,uint32_t last) {
+    std::array<Prepared,group_rows> encoded;
+    void read(int fd,const Header &h,unsigned node,uint32_t last,bool packed=false) {
+        check(bool(h.type&packed_flag)==packed,"activation protocol mismatch");
+        unsigned count=h.type&~packed_flag;
         check(h.kind==Group && h.key<layers && h.row>last && h.row<=UINT32_MAX-slots &&
-              h.count && h.count<=slots && h.type && h.type<=group_rows &&
-              h.size==h.count*sizeof(Slot)+h.type*sizeof(Vector),"group header");
+              h.count && h.count<=slots && count && count<=group_rows &&
+              h.size==h.count*sizeof(Slot)+count*(packed?packed_bytes:sizeof(Vector)),"group header");
         read_all(fd,jobs.data(),h.count*sizeof(Slot));
         unsigned used=0;
         for (unsigned j=0;j<h.count;++j) {
@@ -126,8 +154,9 @@ struct GroupBody {
                   job.expert<experts && owner(h.key*experts+job.expert)==node,"group route");
             used|=1u<<(job.index/top);
         }
-        check(h.type==((used&1)+((used>>1)&1)),"group row count");
+        check(count==((used&1)+((used>>1)&1)),"group row count");
         for (unsigned r=0;r<group_rows;++r) if (used&(1u<<r)) {
+            if (packed) {read_packed(fd,encoded[r]);continue;}
             read_all(fd,rows[r].data(),sizeof(Vector));
             finite(rows[r]);
         }
@@ -152,6 +181,7 @@ struct Activation {
 struct Matrix {
     ggml_type type=GGML_TYPE_COUNT;
     unsigned rows=0;
+    const unsigned char *mapped=nullptr;
     std::vector<unsigned char> data;
     void append(Header h, int fd) {
         check(h.kind<=Down && supported(h.type),"type");
@@ -165,24 +195,47 @@ struct Matrix {
         read_all(fd,data.data()+stride*rows,h.size);
         rows+=h.count;
     }
-    void multiply(int cols, const float *x, float *out) const {
+    void apply(int cols,const float *x,float *out,Prepared &scratch) const {
         const auto *trait=ggml_get_type_traits_cpu(type);
         auto dot=trait->vec_dot;
-        auto quantize=ggml_get_type_traits_cpu(trait->vec_dot_type)->from_float;
-        alignas(64) unsigned char scratch[width*sizeof(float)];
-        check(dot && quantize && ggml_row_size(trait->vec_dot_type,cols)<=sizeof scratch,"kernel");
-        quantize(x,scratch,cols);
+        check(dot,"dot kernel");
+        scratch.ensure(trait->vec_dot_type,cols,x);
         const size_t stride=ggml_row_size(type,cols);
-        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch,0,1);
+        const auto *base=mapped?mapped:data.data();
+        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,base+stride*r,0,scratch.bytes,0,1);
+    }
+    void multiply(int cols,const float *x,float *out) const {
+        Prepared scratch;
+        apply(cols,x,out,scratch);
     }
 };
 using Expert=std::array<Matrix,3>;
-inline void evaluate(const Expert &e,const float *x,float *y) {
+inline bool supports_packed(const Expert &e) {
+    for (auto k:{Gate,Up}) if (ggml_get_type_traits_cpu(e[k].type)->vec_dot_type!=GGML_TYPE_Q8_K)
+        return false;
+    return true;
+}
+inline void evaluate_packed(const Expert &e,Prepared &row,float *y) {
+    check(row.format==GGML_TYPE_Q8_K && row.cols==width && supports_packed(e),"incompatible packed row");
     float gate[hidden],up[hidden],act[hidden];
-    e[Gate].multiply(width,x,gate);
-    e[Up].multiply(width,x,up);
+    e[Gate].apply(width,nullptr,gate,row);
+    e[Up].apply(width,nullptr,up,row);
     ggml_vec_swiglu_f32(hidden,act,gate,up);
     e[Down].multiply(hidden,act,y);
     for (int j=0;j<width;++j) check(std::isfinite(y[j]),"non-finite projection");
+}
+inline void evaluate_mode(const Expert &e,const float *x,float *y,bool reuse) {
+    float gate[hidden],up[hidden],act[hidden];
+    Prepared scratch;
+    e[Gate].apply(width,x,gate,scratch);
+    if (!reuse) scratch.format=GGML_TYPE_COUNT;
+    e[Up].apply(width,x,up,scratch);
+    ggml_vec_swiglu_f32(hidden,act,gate,up);
+    e[Down].multiply(hidden,act,y);
+    for (int j=0;j<width;++j) check(std::isfinite(y[j]),"non-finite projection");
+}
+inline void evaluate(const Expert &e,const float *x,float *y) {
+    static const bool reuse=std::getenv("BMLX_SHARE_INPUT")!=nullptr;
+    evaluate_mode(e,x,y,reuse);
 }
 } // namespace bmlx

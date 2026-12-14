@@ -18,7 +18,8 @@
 - [x] 4.2 Benchmark repeated activation references and prefill chunks against a 64-step control.
 - [x] 4.3 Run 1, 2 and 4 sequences in a shared batch and compare continuations.
 - [x] 4.4 Compare lossless One/Magma root IDs, rANS and zlib on sampled GGUF frames.
-- [ ] 4.5 Isolate the numerical divergence of greedy text between batch sizes with fixed token histories and logits.
+- [x] 4.5 Isolate the numerical divergence of greedy text between batch sizes with fixed token histories and logits.
+  - [Forced-history regression at layers 0 and 16](../optimize-qwen4-bmlx/evidence/parity-ohio.json) and [executable assertions](../../../tools/test_qwen4_optimization.py). The [controlled kernel and capacity experiments](../optimize-qwen4-bmlx/evidence/implementation.md) isolate the two factors for the reported prompts. With four reserved slots and the GGML fallback, all nine forced positions agree across batch sizes 1, 2 and 4 in both the original backend and the integral DAG. This closes the diagnosis only. Default execution and slot permutations still fail the exact promotion gate.
 
 ## 5. Grouped requests and long generation
 - [x] 5.1 Validate the combined dispatch and scatter with strided two-row inputs.

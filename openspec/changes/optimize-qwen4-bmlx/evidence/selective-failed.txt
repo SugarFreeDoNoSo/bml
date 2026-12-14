@@ -1,0 +1,9 @@
+DAG stage=3 ops=243 cut=20 protocol=2
+MODEL seconds=0.385
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+BANK manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f partitions=4 bundles=68 records=30720 rpc=0
+TRANSFER mode=shared cap=0 frames=0 payload=18119393280
+RESIDENT nodes=1 bytes=18119393280 seconds=107.794717
+KERNEL select=portable share_input=0
+BEGIN id=0 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+stage returned -6. Excluded. ggml-backend.cpp:346 GGML_ASSERT(buffer) failed

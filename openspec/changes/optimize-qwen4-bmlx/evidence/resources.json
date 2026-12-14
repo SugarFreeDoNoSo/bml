@@ -1,0 +1,243 @@
+{
+  "region": "us-east-2",
+  "currency": "USD",
+  "day": "2026-12-14",
+  "hourly_ceiling": 5,
+  "hourly_planned_max": 0.563099,
+  "extended_plan_max": 2.302396,
+  "estimated_not_invoice": true,
+  "notes": "Fargate from creation through stop rounded up by task. EC2 through user-initiated shutdown. Host includes IPv4 and gp3. Deployment slices with_host overlap the host allocation and are excluded from total. Allowance covers four hours of storage, requests, other auxiliary use and a one-time reserve.",
+  "ledger": {
+    "host": 0.13774630136986302,
+    "task": 0.30526500000000006,
+    "list": [
+      {
+        "name": "builder",
+        "start": "2026-12-14T15:15:58+00:00",
+        "stop": "2026-12-14T17:56:28Z",
+        "rate": 0.13774630136986302,
+        "seconds": 9630,
+        "usd": 0.36847135616438353
+      },
+      {
+        "name": "first-attempt",
+        "start": "2026-12-14T15:38:13.937Z",
+        "stop": "2026-12-14T15:45:56.694Z",
+        "rate": 0.30526500000000006,
+        "seconds": 463,
+        "usd": 0.03926047083333334
+      },
+      {
+        "name": "local2",
+        "start": "2026-12-14T15:46:40.292000+00:00",
+        "stop": "2026-12-14T16:30:11.709000+00:00",
+        "rate": 0.30526500000000006,
+        "seconds": 2612,
+        "usd": 0.22148671666666672
+      },
+      {
+        "name": "matrix",
+        "start": "2026-12-14T16:30:36.019000+00:00",
+        "stop": "2026-12-14T17:20:12.837000+00:00",
+        "rate": 0.30526500000000006,
+        "seconds": 2977,
+        "usd": 0.2524371958333334
+      },
+      {
+        "name": "isolation",
+        "start": "2026-12-14T17:21:30.986000+00:00",
+        "stop": "2026-12-14T17:35:59.642000+00:00",
+        "rate": 0.30526500000000006,
+        "seconds": 869,
+        "usd": 0.07368757916666668
+      },
+      {
+        "name": "dist4",
+        "start": "2026-12-14T17:36:51.106000+00:00",
+        "stop": "2026-12-14T17:43:00.861000+00:00",
+        "rate": 0.324604,
+        "workers": 4,
+        "wall": 370,
+        "task_seconds": 1477,
+        "usd": 0.03329445194444444,
+        "with_host": 0.04752823641933029
+      },
+      {
+        "name": "dist16",
+        "start": "2026-12-14T17:44:20.797000+00:00",
+        "stop": "2026-12-14T17:50:47.368000+00:00",
+        "rate": 0.385936,
+        "workers": 16,
+        "wall": 387,
+        "task_seconds": 6151,
+        "usd": 0.041213408611111106,
+        "with_host": 0.05602113600837138
+      }
+    ],
+    "total": 1.0298511792199392,
+    "allowance": 0.202,
+    "with_allowance": 1.2318511792199391
+  },
+  "deleted_bucket": {
+    "count": 392,
+    "bytes": 65826463190,
+    "empty": true
+  },
+  "task_count": 24,
+  "worker_exit_codes": {
+    "4": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "termination_requested_at": "2026-12-14T17:56:28Z",
+  "initial_verification": {
+    "ec2": "terminated",
+    "disk_count": 0,
+    "groups": 0,
+    "running": 0,
+    "definitions": {
+      "ACTIVE": 0,
+      "INACTIVE": 0,
+      "DELETE_IN_PROGRESS": 1
+    },
+    "bucket_missing": true,
+    "builder_absent": true,
+    "task_role_absent": true,
+    "profile_absent": true
+  },
+  "final_task_definition_states": [],
+  "receipts": [
+    {
+      "id": "builder",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "builder-disk",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "builder-profile",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "builder-role",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "task-role",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "sg",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "artifacts",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "definition",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "four-vcpu-task",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "distributed-4",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "distributed-16",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "matrix",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "four-vcpu-retry",
+      "state": "removed",
+      "verified": true
+    },
+    {
+      "id": "isolation",
+      "state": "removed",
+      "verified": true
+    }
+  ],
+  "final_verification": {
+    "ec2": "terminated",
+    "disk_count": 0,
+    "groups": 0,
+    "running": 0,
+    "definitions": {
+      "ACTIVE": 0,
+      "INACTIVE": 0,
+      "DELETE_IN_PROGRESS": 0
+    },
+    "bucket_missing": true,
+    "builder_absent": true,
+    "task_role_absent": true,
+    "profile_absent": true
+  },
+  "ssm_windows": {
+    "source_incomplete": [
+      "Failed",
+      "2026-12-14T16:20:07.897Z",
+      "2026-12-14T16:28:56.897Z",
+      "PT8M49.597S"
+    ],
+    "source": [
+      "Success",
+      "2026-12-14T16:29:22.672Z",
+      "2026-12-14T16:34:54.672Z",
+      "PT5M32.114S"
+    ],
+    "matmul": [
+      "Success",
+      "2026-12-14T16:40:11.389Z",
+      "2026-12-14T16:56:18.389Z",
+      "PT16M7.271S"
+    ],
+    "context": [
+      "Success",
+      "2026-12-14T16:58:57.442Z",
+      "2026-12-14T17:15:33.442Z",
+      "PT16M36.464S"
+    ]
+  }
+}

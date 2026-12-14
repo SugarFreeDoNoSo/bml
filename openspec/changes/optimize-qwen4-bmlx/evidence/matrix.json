@@ -1,0 +1,294 @@
+{
+  "cpu": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "release": {
+    "core": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "bank": "1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f",
+    "graph": "93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1",
+    "workers": 4
+  },
+  "cases": {
+    "0": {
+      "wall": 11.77602048,
+      "ok": true,
+      "name": [
+        "probe-full"
+      ]
+    },
+    "1": {
+      "wall": 10.857614526,
+      "ok": true,
+      "name": [
+        "probe-auxiliary"
+      ],
+      "parity": [
+        {
+          "logits": null,
+          "tolerance": null,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        },
+        {
+          "logits": null,
+          "tolerance": null,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        }
+      ]
+    },
+    "2": {
+      "wall": 10.745474289,
+      "ok": true,
+      "name": [
+        "probe-selective"
+      ],
+      "parity": [
+        {
+          "logits": null,
+          "tolerance": null,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        },
+        {
+          "logits": null,
+          "tolerance": null,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        }
+      ]
+    },
+    "3": {
+      "wall": 12.400035757,
+      "ok": true,
+      "name": [
+        "probe-slot"
+      ],
+      "parity": [
+        {
+          "logits": 1,
+          "tolerance": 1,
+          "natural": 7,
+          "masked": 7,
+          "selected": 7,
+          "piece": 7
+        },
+        {
+          "logits": 1,
+          "tolerance": 1,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        }
+      ]
+    },
+    "4": {
+      "wall": 12.538795998,
+      "ok": true,
+      "name": [
+        "probe-neighbor"
+      ],
+      "parity": [
+        {
+          "logits": null,
+          "tolerance": null,
+          "natural": null,
+          "masked": null,
+          "selected": null,
+          "piece": null
+        }
+      ]
+    },
+    "5": {
+      "wall": 13.354682337,
+      "ok": true,
+      "name": [
+        "profile"
+      ]
+    },
+    "6": {
+      "wall": 69.946508281,
+      "ok": true,
+      "name": [
+        "closed"
+      ]
+    },
+    "7": {
+      "wall": 15.621103062,
+      "ok": true,
+      "name": [
+        "serial"
+      ]
+    },
+    "8": {
+      "wall": 15.453078739,
+      "ok": true,
+      "name": [
+        "one",
+        "two"
+      ]
+    },
+    "9": {
+      "wall": 230.079527001,
+      "ok": true,
+      "name": [
+        "arrivals"
+      ]
+    },
+    "10": {
+      "wall": 18.214002185,
+      "ok": true,
+      "name": [
+        "service-12.txt"
+      ]
+    },
+    "11": {
+      "wall": 10.464540321,
+      "ok": true,
+      "name": [
+        "service-13.txt"
+      ]
+    },
+    "12": {
+      "wall": 10.517601114,
+      "ok": true,
+      "name": [
+        "service-14.txt"
+      ]
+    },
+    "13": {
+      "wall": 22.387106132,
+      "ok": true,
+      "name": [
+        "private-0"
+      ]
+    },
+    "14": {
+      "wall": 22.177859748,
+      "ok": true,
+      "name": [
+        "private-32"
+      ]
+    },
+    "15": {
+      "wall": 22.639663904,
+      "ok": true,
+      "name": [
+        "private-128"
+      ]
+    },
+    "16": {
+      "wall": 18.486523619,
+      "ok": true,
+      "name": [
+        "private-512"
+      ]
+    },
+    "17": {
+      "wall": 1002.432615661,
+      "ok": true,
+      "name": [
+        "fixed"
+      ]
+    },
+    "18": {
+      "wall": 782.099620783,
+      "ok": true,
+      "name": [
+        "natural"
+      ]
+    }
+  },
+  "comparisons": {},
+  "restore": {
+    "wall_s": 212.280019384,
+    "bundles": 68,
+    "bank_get_sum_s": 632.624678253
+  },
+  "arrivals": [
+    [
+      "simultaneous",
+      4,
+      0
+    ],
+    [
+      "staggered",
+      4,
+      0
+    ],
+    [
+      "burst",
+      4,
+      0
+    ],
+    [
+      "simultaneous",
+      8,
+      0
+    ],
+    [
+      "staggered",
+      8,
+      0
+    ],
+    [
+      "burst",
+      8,
+      0
+    ],
+    [
+      "simultaneous",
+      16,
+      0
+    ],
+    [
+      "staggered",
+      16,
+      0
+    ],
+    [
+      "burst",
+      16,
+      0
+    ],
+    [
+      "simultaneous",
+      32,
+      0
+    ],
+    [
+      "staggered",
+      32,
+      0
+    ],
+    [
+      "burst",
+      32,
+      0
+    ],
+    [
+      "prefix",
+      8,
+      0
+    ],
+    [
+      "prefix",
+      8,
+      128
+    ],
+    [
+      "prefix",
+      8,
+      512
+    ]
+  ],
+  "loopback_status": 0
+}

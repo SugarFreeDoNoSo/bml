@@ -1,5 +1,6 @@
 #include "cluster.hpp"
 #include <llama.h>
+#include "observe.hpp"
 #include <numeric>
 using namespace bmlx;
 
@@ -15,6 +16,10 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
           x->ne[2]>0 && x->ne[3]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
           ids->ne[1]==x->ne[2] && ids->nb[0]==4 && x->nb[0]==4 &&
           ggml_is_contiguous(dst) && dst->ne[2]==x->ne[2],"batch layout");
+    if (!ith) {
+        if (remote->cover) remote->coverage.consume(layer,int(x->ne[2]));
+        observation.route(layer,ids,int(x->ne[2]));
+    }
     if (remote->local) {
         // GGML owns the thread pool and synchronizes this node. Each thread
         // writes disjoint slots, even if two rows select the same expert.
@@ -55,8 +60,15 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
     }
 }
 
+#ifdef BMLX_DAG
+#include "async_ffn.hpp"
+#endif
+
 ggml_tensor *bmlx_dispatch(ggml_context *ctx,ggml_tensor *x,ggml_tensor *ids,int layer) {
     check(layer>=0 && layer<layers,"layer");
+#ifdef BMLX_DAG
+    if (bmlx_overlap()) return async_dispatch(ctx,x,ids,layer);
+#endif
     ggml_tensor *args[]={x,ids};
     return ggml_custom_4d(ctx,GGML_TYPE_F32,width,top,x->ne[2],1,args,2,dispatch,
                           remote->local ? GGML_N_TASKS_MAX : 1,
@@ -172,6 +184,7 @@ struct Run {
 #include "dag_runtime.hpp"
 #endif
 #include "suite.hpp"
+#include "service.hpp"
 
 #ifdef BMLX_GRAPH_ONLY
 #include "graph_entry.hpp"
@@ -223,7 +236,8 @@ int main(int argc,char **argv) try {
             cluster.sample=nullptr;
         }
         if (suite) {
-            run_suite(model,cluster);
+            if (auto *path=getenv("BMLX_SERVICE")) serve(model,cluster,path);
+            else run_suite(model,cluster);
         } else {
             run.generate(0,8,f);
             check(fgetc(f)==EOF && !ferror(f),"extra reference data");

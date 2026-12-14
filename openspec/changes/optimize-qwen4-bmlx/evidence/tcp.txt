@@ -1,0 +1,48 @@
+LISTEN 19482
+JOIN 0
+JOIN 1
+JOIN 2
+JOIN 3
+DAG stage=3 ops=243 cut=20 protocol=2
+MODEL seconds=0.501
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+FETCH id=0 objects=17 bytes=4530094624 records=7680 seconds=65.321927 get_s=47.370703
+WORKER id=0 threads=1 experts=2560 rss_kib=4457260
+FETCH id=1 objects=17 bytes=4530094624 records=7680 seconds=23.682245 get_s=0.842989
+WORKER id=1 threads=1 experts=2560 rss_kib=4457304
+FETCH id=2 objects=17 bytes=4530094624 records=7680 seconds=23.316792 get_s=0.820208
+WORKER id=2 threads=1 experts=2560 rss_kib=4457392
+FETCH id=3 objects=17 bytes=4530094624 records=7680 seconds=23.147855 get_s=0.826066
+WORKER id=3 threads=1 experts=2560 rss_kib=4457296
+S3 manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 bytes=18120378496 coordinator_weight_bytes=0
+TRANSFER mode=s3 cap=1048576 frames=30720 payload=18119393280
+RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457392 seconds=65.3359
+KERNEL select=portable share_input=0
+BEGIN id=0 first=1 lanes=1 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=0 prompt=34 prefill_s=27.724748 decode_n=8 rounds=8 full=8 decode_s=2.295728 p50_s=0.286473 p95_s=0.299220 moe_s=0.439195 cpu_s=4.166801 major=51 rss_kib=2860456 avoided=1398 requests=1162 calls=3198,3862,3148,3232,
+LANE id=0 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,885,15560,
+BEGIN id=1 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=1 prompt=56 prefill_s=9.558632 decode_n=16 rounds=8 full=8 decode_s=3.523932 p50_s=0.439639 p95_s=0.452680 moe_s=0.795557 cpu_s=6.274322 major=31 rss_kib=2942644 avoided=2821 requests=1253 calls=5867,6349,5419,5405,
+LANE id=1 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=1 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+BEGIN id=2 first=1 lanes=4 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=2 prompt=110 prefill_s=19.033546 decode_n=32 rounds=8 full=8 decode_s=6.208712 p50_s=0.781468 p95_s=0.792412 moe_s=1.597411 cpu_s=10.870911 major=17 rss_kib=3109448 avoided=5644 requests=2502 calls=11605,12197,10854,10784,
+LANE id=2 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=2 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+LANE id=2 prompt_id=3 input=29 masked=0 eog=0 ids=30925,3053,401,43110,10253,13,2831,637,5647,
+LANE id=2 prompt_id=4 input=25 masked=0 eog=0 ids=637,39719,401,2398,73407,179013,25,27368,19586,
+BEGIN id=3 first=1 lanes=1 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+MEASURE id=3 prompt=34 prefill_s=5.795278 decode_n=8 rounds=8 full=8 decode_s=2.079526 p50_s=0.246450 p95_s=0.318976 moe_s=0.782869 cpu_s=7.023411 major=0 rss_kib=3109572 avoided=1398 requests=1162 calls=3198,3862,3148,3232,
+LANE id=3 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,885,15560,
+BEGIN id=4 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+MEASURE id=4 prompt=56 prefill_s=9.928028 decode_n=16 rounds=8 full=8 decode_s=3.443206 p50_s=0.419336 p95_s=0.473251 moe_s=1.523645 cpu_s=11.762505 major=0 rss_kib=3109572 avoided=2821 requests=1253 calls=5867,6349,5419,5405,
+LANE id=4 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=4 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+BEGIN id=5 first=1 lanes=4 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+MEASURE id=5 prompt=110 prefill_s=20.077818 decode_n=32 rounds=8 full=8 decode_s=6.075572 p50_s=0.754837 p95_s=0.811912 moe_s=2.863806 cpu_s=20.099186 major=0 rss_kib=3109592 avoided=5644 requests=2502 calls=11605,12197,10854,10784,
+LANE id=5 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=5 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+LANE id=5 prompt_id=3 input=29 masked=0 eog=0 ids=30925,3053,401,43110,10253,13,2831,637,5647,
+LANE id=5 prompt_id=4 input=25 masked=0 eog=0 ids=637,39719,401,2398,73407,179013,25,27368,19586,
+PEER rounds=0 residual=0 logits=0 ids=0 id_bytes=0 ack_stats_bytes=0
+COMPLETE

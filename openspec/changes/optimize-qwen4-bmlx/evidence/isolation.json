@@ -1,0 +1,42 @@
+{
+  "cpu": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "release": {
+    "core": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "bank": "1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f",
+    "graph": "93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1",
+    "workers": 4
+  },
+  "cases": {
+    "on": {
+      "seconds": 294.572910956,
+      "cases": "",
+      "sgemm": [
+        "SGEMM n=1 calls=96900 served=0 fallback=0",
+        "SGEMM n=2 calls=62700 served=31350 fallback=0",
+        "SGEMM n=4 calls=45600 served=22800 fallback=0",
+        "SGEMM n=5 calls=5700 served=2850 fallback=0",
+        "SGEMM n=6 calls=17100 served=8550 fallback=0",
+        "SGEMM n=8 calls=136800 served=68400 fallback=0"
+      ]
+    },
+    "off": {
+      "seconds": 300.265333221,
+      "cases": "",
+      "sgemm": [
+        "SGEMM n=1 calls=96900 served=0 fallback=1",
+        "SGEMM n=2 calls=62700 served=0 fallback=1",
+        "SGEMM n=4 calls=45600 served=0 fallback=1",
+        "SGEMM n=5 calls=5700 served=0 fallback=1",
+        "SGEMM n=6 calls=17100 served=0 fallback=1",
+        "SGEMM n=8 calls=136800 served=0 fallback=1"
+      ]
+    }
+  },
+  "comparisons": {},
+  "restore": {
+    "wall_s": 211.425297162,
+    "bundles": 68,
+    "bank_get_sum_s": 635.1369286790003
+  }
+}

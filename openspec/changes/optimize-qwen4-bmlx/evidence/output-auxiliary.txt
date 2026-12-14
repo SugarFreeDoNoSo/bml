@@ -1,0 +1,14 @@
+DAG stage=3 ops=243 cut=20 protocol=2
+MODEL seconds=0.331
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+BANK manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f partitions=4 bundles=68 records=30720 rpc=0
+TRANSFER mode=shared cap=0 frames=0 payload=18119393280
+RESIDENT nodes=1 bytes=18119393280 seconds=109.695742
+KERNEL select=portable share_input=0
+BEGIN id=0 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+COVER id=0 output=auxiliary projected=8 rows=72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,72,24,
+MEASURE id=0 prompt=56 prefill_s=26.987639 decode_n=16 rounds=8 full=8 decode_s=3.201332 p50_s=0.399134 p95_s=0.404398 moe_s=0.000000 cpu_s=6.360608 major=26 rss_kib=20650248 avoided=0 requests=0 calls=11328,11328,
+LANE id=0 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=0 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+PEER rounds=0 residual=0 logits=0 ids=0 id_bytes=0 ack_stats_bytes=0
+COMPLETE

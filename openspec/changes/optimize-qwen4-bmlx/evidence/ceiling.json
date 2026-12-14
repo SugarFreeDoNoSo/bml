@@ -1,0 +1,8 @@
+{
+  "region":"us-east-2", "prices_as_of":"2026-12-14",
+  "eligible":true, "quota_verified":true, "deadline_s":9000,
+  "inventory":["builder","builder-disk","builder-profile","builder-role","task-role","sg","artifacts","definition","four-vcpu-task"],
+  "hourly":{"compute":"0.39103","ip":"0.010","disk":"0.040179","storage":"0.008",
+            "requests":"0.02","transfer":"0","auxiliary":"0.005"},
+  "one_time":"0.05", "remaining":"5"
+}

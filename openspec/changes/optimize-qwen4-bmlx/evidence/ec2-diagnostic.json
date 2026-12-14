@@ -1,0 +1,116 @@
+{
+  "first": {
+    "logits": 1,
+    "tolerance": 1,
+    "natural": 7,
+    "masked": 7,
+    "selected": 7,
+    "piece": 7
+  },
+  "winner": {
+    "step": 7,
+    "position": 40,
+    "forced_id": 637,
+    "control": {
+      "row": 0,
+      "slot": 0,
+      "natural": 885,
+      "masked": 885,
+      "selected": 885,
+      "top_two": [
+        [
+          885,
+          17.485538482666016
+        ],
+        [
+          401,
+          17.275676727294922
+        ]
+      ],
+      "margin": 0.20986175537109375,
+      "logits_sha256": "d770e5a20891b8a3ba48ebbf239abef958a4180023c34eebf960fcf150d5cbd1",
+      "piece_sha256": "205affe096e79fa86060a418b646597e65484d5fbf69db3fc972fd93dd3aec4c"
+    },
+    "candidate": {
+      "row": 0,
+      "slot": 0,
+      "natural": 34704,
+      "masked": 34704,
+      "selected": 34704,
+      "top_two": [
+        [
+          34704,
+          17.385894775390625
+        ],
+        [
+          885,
+          17.361228942871094
+        ]
+      ],
+      "margin": 0.02466583251953125,
+      "logits_sha256": "a14ffd6f443b01cadeadd8fac44e88665a1f316f2d187ac198702518e821abf6",
+      "piece_sha256": "0000d39c64708c9ca434e9769514df325ed15bbfa22a49a37946781aea309062"
+    },
+    "max_abs_error": 1.4056415557861328,
+    "max_error_id": 11365,
+    "outside_tolerance": 224988
+  },
+  "layers": [
+    {
+      "step": 0,
+      "first_residual": null,
+      "first_route": null,
+      "outside_tolerance": null,
+      "changed_routes": 0,
+      "changed_residuals": 0
+    },
+    {
+      "step": 1,
+      "first_residual": {
+        "layer": 0,
+        "rows": [
+          0,
+          0
+        ],
+        "maximum": 0.0009698867797851562,
+        "index": 6289,
+        "sha256": [
+          "f9908b973c5f6a3f733e22865420bbd88792da17b6917384c0a3e060b513c6fd",
+          "b25388d713536f55d611195ec10b8f283a746b50807945c5b68d3fe298d6044a"
+        ]
+      },
+      "first_route": {
+        "layer": 12,
+        "rows": [
+          0,
+          0
+        ],
+        "ids": [
+          [
+            206,
+            83,
+            225,
+            92,
+            43,
+            50,
+            203,
+            214
+          ],
+          [
+            206,
+            83,
+            225,
+            43,
+            92,
+            50,
+            203,
+            214
+          ]
+        ]
+      },
+      "outside_tolerance": 4,
+      "changed_routes": 5,
+      "changed_residuals": 40
+    }
+  ]
+}

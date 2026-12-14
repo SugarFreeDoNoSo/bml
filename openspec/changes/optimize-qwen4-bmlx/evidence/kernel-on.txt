@@ -1,0 +1,32 @@
+DAG stage=3 ops=243 cut=20 protocol=2
+MODEL seconds=0.413
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+BANK manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f partitions=4 bundles=68 records=30720 rpc=0
+TRANSFER mode=shared cap=0 frames=0 payload=18119393280
+RESIDENT nodes=1 bytes=18119393280 seconds=133.847771
+BEGIN id=0 first=1 lanes=1 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+CONTEXT capacity=4 active=1
+REPLAY diagnostic=1
+BEGIN id=1 first=2 lanes=1 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+CONTEXT capacity=4 active=1
+REPLAY diagnostic=1
+BEGIN id=2 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+CONTEXT capacity=4 active=2
+REPLAY diagnostic=1
+BEGIN id=3 first=1 lanes=4 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+CONTEXT capacity=4 active=4
+REPLAY diagnostic=1
+BEGIN id=4 first=1 lanes=1 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+CONTEXT capacity=4 active=1
+REPLAY diagnostic=1
+BEGIN id=5 first=2 lanes=1 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+CONTEXT capacity=4 active=1
+REPLAY diagnostic=1
+BEGIN id=6 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+CONTEXT capacity=4 active=2
+REPLAY diagnostic=1
+BEGIN id=7 first=1 lanes=4 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+CONTEXT capacity=4 active=4
+REPLAY diagnostic=1
+PEER rounds=0 residual=0 logits=0 ids=0 id_bytes=0 ack_stats_bytes=0
+COMPLETE

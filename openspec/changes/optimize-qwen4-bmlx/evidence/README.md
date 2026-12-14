@@ -31,7 +31,7 @@ Las tasas reproducen el [resultado previo](../../qwen4-bmlx-16/ids/comparison.js
 
 La [guía de reproducción](../../../../tools/qwen4/REPLAY.md) contiene los comandos. Las [pruebas](../../../../tools/test_qwen4_replay.py) usan las trazas originales para preparar entradas y un backend sintético para ejecutar la suite en lotes de 1, 2 y 4. Al perturbar el segundo máximo de un empate de 2,00 a 2,01 cambia el ganador pese a respetar la tolerancia. El comparador rechaza la paridad y sigue comprobando los mismos IDs de entrada. También detecta una diferencia de bytes con igual ID y un error numérico excesivo con igual ganador.
 
-## Próximo ensayo de 1.4
+## Historial de referencia de 1.4
 
 La [serie anterior](../../qwen4-bmlx-16/concurrency/suite.txt) permite identificar las primeras elecciones distintas en generación libre. El paso 0 es la primera salida tras el prefill.
 
@@ -40,4 +40,4 @@ La [serie anterior](../../qwen4-bmlx-16/concurrency/suite.txt) permite identific
 | Valparaíso | 8 | 9 y 10 | 7 | 885 | 34704 |
 | Estrellas | 5 | 9 y 10 | 3 | 188208 | 198848 |
 
-Estos registros no contienen los vectores intermedios. Falta repetir la prueba con pesos reales, aislar la primera diferencia en las rutas o capas y verificar su causa. Las tareas 1.4 de este cambio y 4.5 del piloto siguen abiertas.
+La [reproducción con pesos reales](implementation.md) localiza el primer desvío de cada texto. La atribución causal y la tarea 4.5 del piloto siguen abiertas.

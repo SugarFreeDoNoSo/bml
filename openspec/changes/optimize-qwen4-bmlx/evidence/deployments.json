@@ -1,0 +1,74 @@
+{
+  "region": "us-east-2",
+  "sources": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9"
+  },
+  "graph_releases": {
+    "4": "93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1",
+    "16": "3737cc9b06a8e326a0a30f4e3c02cf8425b91a093fe855aa8a651380b54a6f63"
+  },
+  "compilation": {
+    "host": "m7i-flex.large",
+    "gp3_GiB": 150,
+    "throughput_MiB_s": 500,
+    "versions": [
+      {
+        "partitions": 4,
+        "objects": 68,
+        "bytes": 18120378496,
+        "compile_s": 69.546308,
+        "seal_s": 64.964711,
+        "core_s": 56.342234,
+        "bank_publish_s": 67.172923,
+        "graph_publish_s": 291.609408
+      },
+      {
+        "partitions": 16,
+        "objects": 80,
+        "bytes": 18120378880,
+        "compile_s": 118.277345,
+        "seal_s": 94.225249,
+        "core_s": 103.600595,
+        "bank_publish_s": 60.194725,
+        "graph_publish_s": 209.868464
+      }
+    ],
+    "concurrent_io": true
+  },
+  "binaries": {
+    "local2": {
+      "archive_sha256": "5f21f7a97eadb5869dd1b3c628dfc73118f6b162bee453136197a52d0f2a5270"
+    },
+    "distributed": {
+      "commit": "972906bfb8c95ca757f8c1a52795b785660027d1",
+      "sha256": {
+        "v5/d4/stage": "4ea2e1243fe59417c41e0e33140cb877e9f1ea2835ee6a23aad60c54a26e340e",
+        "v5/d4/worker": "2d9f1614b61aabf307a2ab0bdd4f8395f273aff1ed155926b3cd078fa8bad4db",
+        "v5/d16/stage": "e6997f5cdcbe2ea640168515113205eec0f86f7463de5a224bfcd0d01b3ada64",
+        "v5/d16/worker": "ed01eeed4704e2899d323f0d1646ed9009db30096df2a5a0362401c1977942b3"
+      }
+    },
+    "matrix": {
+      "commit": "53558a7df30b6562732b7fe78a9254f8dd2eebe8",
+      "worker_commit": "972906bfb8c95ca757f8c1a52795b785660027d1",
+      "archive_sha256": "d669fdfb8794850e88049ebd08bb16debea1b877ce3aff6baf47d4e99f535a09",
+      "stage_sha256": "44c99f864a60c5b6056cc204babd5bec54bc6eb57dee587142e01f6abe545223"
+    },
+    "ec2_yield": {
+      "patch": "tools/qwen4/yield_patch.py",
+      "sha256": {
+        "yield/coord": "123ef9a507e3291ff7a72bc551d2daa8e268bb10f3d9009c4c69342dfda7598a",
+        "yield/stage16": "81f6bc240a933555d7c7e093057f916572ddfaf15d734dff8f81f9ff906c3d9c",
+        "yield/stage4": "f9d95dc9c89b196fc6fc3b0a0e88f4fdafa39439eac0ccc545ad6ddc1eb3b6ec"
+      }
+    },
+    "isolation": {
+      "commit": "c41eedd2c79da807f211ed046805de1c4d4c43a3",
+      "archive_sha256": "cbd483f3642606bb3ca7190627ce93ae7ff08a58ea2a8ddff4e1354e392b9a98",
+      "stage_sha256": "fbda03294fc817f98c3564d7209fe8fe56b2e406cbad09d421818dcaf9c7c4ad",
+      "kernel_diagnostic": true,
+      "yield_patch": true
+    }
+  }
+}

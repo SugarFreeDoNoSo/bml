@@ -1,0 +1,27 @@
+DAG stage=3 ops=243 cut=20 protocol=2
+MODEL seconds=0.322
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+BANK manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f partitions=4 bundles=68 records=30720 rpc=0
+TRANSFER mode=shared cap=0 frames=0 payload=18119393280
+RESIDENT nodes=1 bytes=18119393280 seconds=117.206810
+REPLICAS group=0 n=1 seconds=11.776020480 ok=1
+REPLICAS group=1 n=1 seconds=10.857614526 ok=1
+REPLICAS group=2 n=1 seconds=10.745474289 ok=1
+REPLICAS group=3 n=1 seconds=12.400035757 ok=1
+REPLICAS group=4 n=1 seconds=12.538795998 ok=1
+REPLICAS group=5 n=1 seconds=13.354682337 ok=1
+REPLICAS group=6 n=1 seconds=69.946508281 ok=1
+REPLICAS group=7 n=1 seconds=15.621103062 ok=1
+REPLICAS group=8 n=2 seconds=15.453078739 ok=1
+REPLICAS group=9 n=1 seconds=230.079527001 ok=1
+REPLICAS group=10 n=1 seconds=18.214002185 ok=1
+REPLICAS group=11 n=1 seconds=10.464540321 ok=1
+REPLICAS group=12 n=1 seconds=10.517601114 ok=1
+REPLICAS group=13 n=1 seconds=22.387106132 ok=1
+REPLICAS group=14 n=1 seconds=22.177859748 ok=1
+REPLICAS group=15 n=1 seconds=22.639663904 ok=1
+REPLICAS group=16 n=1 seconds=18.486523619 ok=1
+REPLICAS group=17 n=1 seconds=1002.432615661 ok=1
+REPLICAS group=18 n=1 seconds=782.099620783 ok=1
+PEER rounds=0 residual=0 logits=0 ids=0 id_bytes=0 ack_stats_bytes=0
+COMPLETE

@@ -52,6 +52,12 @@
                 auto *block=values.at(op.b).x;
                 auto *gate=values.at(op.c).gate;
                 GGML_ASSERT(block && gate);
+                if (op.kind=='R' && il==n_layer-1 && plan.stage==3 && n_outputs==0) {
+                    // Commit attention/recurrent state even when the last FFN
+                    // and vocabulary head have no consumers in this block.
+                    ggml_build_forward_expand(gf,block);
+                    return;
+                }
                 if (op.kind=='R' && il==n_layer-1 && crop_before_nextn(inp_out_ids)) {
                     block=ggml_get_rows(ctx0,block,inp_out_ids);
                     gate=ggml_get_rows(ctx0,gate,inp_out_ids);

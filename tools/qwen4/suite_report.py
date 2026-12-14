@@ -69,10 +69,14 @@ def summarize_suite(log):
         require(all(int(w["threads"]) == 1 and int(w["experts"])*count == 10240
                     for w in workers), "worker layout")
     vocab = int(single(log, "PROMPT")["vocab"])
+    activation_bytes = 8192
+    if records(log, "CODEC"):
+        require(direct and single(log,"CODEC") == {"input":"q8_k", "bytes":"2336"}, "input codec")
+        activation_bytes = 2336
     cases = []
     for raw in log.splitlines():
         kind = raw.split(" ", 1)[0]
-        if kind not in ("BEGIN", "MEASURE", "LANE", "WINDOW"):
+        if kind not in ("BEGIN", "MEASURE", "LANE", "WINDOW", "COVER"):
             continue
         row = fields(raw)
         index = int(row["id"])
@@ -82,7 +86,10 @@ def summarize_suite(log):
             continue
         require(cases and index == len(cases)-1, "unexpected record")
         case = cases[-1]
-        if kind == "WINDOW":
+        if kind == "COVER":
+            require("coverage" not in case and "measurement" not in case, "duplicate or late coverage")
+            case["coverage"] = row
+        elif kind == "WINDOW":
             require("measurement" not in case, "late window")
             case["windows"].append(row)
         elif kind == "MEASURE":
@@ -116,9 +123,17 @@ def summarize_suite(log):
         require(int(m["decode_n"]) == n and int(m["prompt"]) == prompt and
                 int(m["rounds"]) == max(lengths) and int(m["full"]) == min(lengths),
                 "step coverage")
+        projected = prompt
+        if "coverage" in case:
+            cov = case["coverage"]
+            require(cov["output"] in ("auxiliary", "selective"), "output policy")
+            projected = width if cov["output"] == "selective" else sum(
+                (int(lane["input"])+cfg["chunk"]-1)//cfg["chunk"] for lane in lanes)
+            require(int(cov["projected"]) == projected and
+                    numbers(cov["rows"]) == [prompt+n]*39+[projected+n], "layer coverage")
         calls = numbers(m["calls"])
         require(len(calls) == (cfg["threads"] if shared else count) and
-                min(calls) > 0 and sum(calls) == 320*(prompt+n),
+                min(calls) > 0 and sum(calls) == 320*(prompt+n)-8*(prompt-projected),
                 "expert coverage")
         saved = int(m["avoided"])
         require(0 <= saved <= cfg["reuse"]*n*40*7, "activation accounting")
@@ -144,6 +159,8 @@ def summarize_suite(log):
                             moe_fraction=None if shared else wait/dt, cpu_cores=cpu/dt,
                             major_faults=int(m["major"]), peak_rss_kib=int(m["rss_kib"]),
                             avoided_bytes=saved*8192, comparisons=matches))
+        if "coverage" in case:
+            results[-1].update(output=case["coverage"]["output"], projected=projected)
         if direct:
             results[-1].update(transport="tcp", weight_source="s3")
         elif transfers:
@@ -155,6 +172,7 @@ def summarize_suite(log):
             masked = [int(l["masked"]) for l in lanes]
             require(all(0 <= x <= fixed*(k+1) for x, k in zip(masked, lengths)),
                     "masked stops")
+            require(grouped or activation_bytes == 8192, "ungrouped codec")
             if fixed:
                 require(min(lengths) == limit and all(l["eog"] == "0" for l in lanes),
                         "fixed decode length")
@@ -179,7 +197,7 @@ def summarize_suite(log):
                     (max(lengths) % 256 or abs(covered-dt) < 0.02), "window time")
             results[-1].update(masked_stops=masked, requests=requests, evaluations=evaluations,
                                request_bytes=0 if shared else (
-                                   32*requests + 8*grouped*evaluations + 8192*activations),
+                                   32*requests + 8*grouped*evaluations + activation_bytes*activations),
                                windows=windows)
     if records(log, "DAG"):
         dag = single(log, "DAG")

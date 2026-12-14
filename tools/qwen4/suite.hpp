@@ -1,5 +1,6 @@
 #pragma once
 #include "greedy.hpp"
+#include "coverage.hpp"
 #include "replay.hpp"
 #include <algorithm>
 #include <array>
@@ -19,6 +20,10 @@ const std::array<std::string,5> prompts={
     "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
+const std::array<std::string,2> held_out={
+    "Escribe en español el relato de una guardaparques que encuentra una carta al pie de un glaciar. La primera línea dice",
+    "Responde con una sola oración en español y luego termina. ¿En qué continente está Chile? Respuesta:"
+};
 int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool fixed,int &masked,
                  Replay &replay,int lane,int step) {
     auto local=[&] {
@@ -32,28 +37,65 @@ int select_token(llama_context *ctx,int row,int n,const llama_vocab *vocab,bool 
         }
         return choice;
     };
-#ifdef BMLX_DAG
-    return bmlx_dag::selected(n,local);
-#else
-    return local();
+#ifndef BMLX_SUITE_FIXTURE
+    const auto start=observation.selection_begin();
 #endif
+#ifdef BMLX_DAG
+    const int token=bmlx_dag::selected(n,local);
+#else
+    const int token=local();
+#endif
+#ifndef BMLX_SUITE_FIXTURE
+    observation.selection_end(start,lane,step);
+#endif
+    return token;
 }
 void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,int chunk,int reuse,int threads,int grouped) {
     check(first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5 &&
           steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
           threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
+    const Output mode=output_policy();
+    int first_layer=0,end_layer=layers;
+#ifdef BMLX_DAG
+    const auto &plan=bmlx_dag::program;
+    if (plan.stage==1) end_layer=plan.cut;
+    if (plan.stage==2) first_layer=plan.cut;
+    check(plan.stage==3 || mode==Output::Full,"cropped output requires single stage");
+#else
+    check(mode==Output::Full,"cropped output requires DAG");
+#endif
+    check(mode==Output::Full || !std::getenv("BMLX_LAYER_DUMP"),"full residuals required");
     const bool fixed=std::getenv("BMLX_FIXED")!=nullptr;
     check(!c.local || threads<=nodes,"local worker limit");
+#ifndef BMLX_SUITE_FIXTURE
+    check(!c.packed || (grouped && !c.local),"Q8_K requires grouped remote evaluation");
+    if (c.packed && id==0) puts("CODEC input=q8_k bytes=2336");
+#endif
     c.grouped=grouped;
     printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d grouped=%d fixed=%d\n",
            id,first,lanes,steps,chunk,reuse,threads,grouped,int(fixed));
     const auto *vocab=llama_model_get_vocab(model);
     int n=llama_vocab_n_tokens(vocab);
     auto cp=llama_context_default_params();
-    cp.n_seq_max=lanes;
-    cp.n_ctx=lanes*((steps+128+511)/512*512);
+    int capacity=lanes;
+    if (const auto *value=std::getenv("BMLX_CONTEXT_LANES")) {
+        check(getenv("BMLX_REPLAY") && getenv("BMLX_REPLAY_DUMP") && c.local &&
+              value[0]>='1' && value[0]<='4' && !value[1],"context capacity diagnostic only");
+        capacity=value[0]-'0';
+        check(capacity>=lanes,"context capacity below workload");
+        printf("CONTEXT capacity=%d active=%d\n",capacity,lanes);
+    }
+    cp.n_seq_max=capacity;
+    cp.n_ctx=capacity*((steps+128+511)/512*512);
     cp.n_batch=cp.n_ubatch=std::max(chunk,lanes);
     cp.n_threads=cp.n_threads_batch=threads;
+#ifndef BMLX_SUITE_FIXTURE
+#ifdef BMLX_DAG
+    observation.configure(cp,id,first,lanes,bmlx_dag::program.stage,bmlx_dag::program.cut);
+#else
+    observation.configure(cp,id,first,lanes,3,0);
+#endif
+#endif
     auto *ctx=llama_init_from_model(model,cp);
     check(ctx,"suite context");
     auto *batch=llama_batch_ext_init(ctx);
@@ -62,12 +104,21 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     c.barrier=0;
     c.avoided=0;
     c.reuse=reuse;
+    if (getenv("BMLX_HOLDOUT")) printf("CORPUS id=%d name=held-out-v1\n",id);
+    const bool rotate=getenv("BMLX_ROTATE"),neighbor=getenv("BMLX_OTHER_PREFIX");
+    if (rotate || neighbor) {
+        check(getenv("BMLX_REPLAY") && lanes==2 && first==1 && c.local && !(rotate && neighbor),
+              "only one isolation variable");
+        printf("ISOLATION rotation=%d neighbor_prefix=%d\n",int(rotate),neighbor?3:2);
+    }
     int prefix=0;
     std::vector<int> masked(lanes);
     std::vector<Tokens> input(lanes),out(lanes);
     std::vector<int> pos(lanes);
     for (int s=0;s<lanes;s++) {
-        auto &p=prompts[first+s];
+        const bool reserved=getenv("BMLX_HOLDOUT")!=nullptr;
+        check(!reserved || (!neighbor && !rotate && first==1 && lanes==2),"held-out shape");
+        const auto &p=reserved ? held_out.at(s) : prompts[neighbor && s==1 ? 3 : first+s];
         input[s].resize(128);
         int k=llama_tokenize(vocab,p.data(),p.size(),input[s].data(),128,false,false);
         check(k>0 && k<=128,"prompt length");
@@ -86,16 +137,33 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         bmlx_dag::check_replay(replay.header());
 #endif
     }
-    auto add=[&](int s,int tok) {
-        int i=llama_batch_ext_add_token(batch,s,tok);
+    int projected=0;
+#ifndef BMLX_SUITE_FIXTURE
+    c.cover=true;
+    c.coverage={};
+#else
+    (void)first_layer; (void)end_layer;
+#endif
+    auto add=[&](int s,int tok,bool emit=true) {
+        int i=llama_batch_ext_add_token(batch,(s+int(rotate))%lanes,tok);
         check(i>=0 && llama_batch_ext_set_pos(batch,i,&pos[s]) &&
-              llama_batch_ext_set_output_logits(batch,i,true),"token batch");
+              llama_batch_ext_set_output_logits(batch,i,emit),"token batch");
         ++pos[s];
     };
-    auto process=[&](int rows) {
+    auto process=[&](int rows,[[maybe_unused]] int prompt,[[maybe_unused]] int step) {
+#ifndef BMLX_SUITE_FIXTURE
+        int final_rows=step>0?rows:projections(mode,rows,step==0);
+        c.coverage.declare(rows,final_rows,first_layer,end_layer);
+        observation.start(prompt,step,rows,first);
+#endif
         auto before=c.sequence;
         check(!llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch),"suite decode");
-        check(c.sequence-before==unsigned(rows*layers*top),"incomplete batch");
+#ifndef BMLX_SUITE_FIXTURE
+        c.coverage.finish();
+        observation.finish(c.sequence,rows);
+#endif
+        int last=step>0?rows:projections(mode,rows,step==0);
+        check(c.sequence-before==unsigned(((layers-1)*rows+last)*top),"incomplete batch");
     };
     double start=now();
     for (int s=0;s<lanes;s++) {
@@ -103,8 +171,10 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         for (int i=0;i<len;i+=chunk) {
             llama_batch_ext_clear(batch);
             int count=std::min(chunk,len-i);
-            for (int j=0;j<count;j++) add(s,input[s][i+j]);
-            process(count);
+            const int outputs=projections(mode,count,i+count==len);
+            projected+=outputs;
+            for (int j=0;j<count;j++) add(s,input[s][i+j],j>=count-outputs);
+            process(count,first+s,i+count==len?0:-1);
             if (i+count==len)
                 out[s].push_back(select_token(ctx,count-1,n,vocab,fixed,masked[s],replay,s,0));
         }
@@ -133,7 +203,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
             }
         }
         if (active.empty()) break;
-        process(int(active.size()));
+        process(int(active.size()),-1,i+1);
         for (int r=0;r<int(active.size());r++) {
             int s=active[r];
             out[s].push_back(select_token(ctx,r,n,vocab,fixed,masked[s],replay,s,i+1));
@@ -163,6 +233,14 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         llama_free(ctx);
         return;
     }
+#ifndef BMLX_SUITE_FIXTURE
+    if (mode!=Output::Full) {
+        printf("COVER id=%d output=%s projected=%d rows=",id,
+               mode==Output::Auxiliary?"auxiliary":"selective",projected);
+        for (int k:c.coverage.observed) printf("%d,",k);
+        puts("");
+    }
+#endif
     std::sort(latency.begin(),latency.end());
     auto cpu=[](rusage u) {return u.ru_utime.tv_sec+u.ru_stime.tv_sec+
         1e-6*(u.ru_utime.tv_usec+u.ru_stime.tv_usec);};
@@ -173,7 +251,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
            b.ru_maxrss,(unsigned long long)(c.avoided-saved),(unsigned long long)(c.requests-requests));
     const int workers=c.local?threads:nodes;
     check(std::accumulate(c.calls.begin(),c.calls.end(),uint64_t{0})==
-          uint64_t(prefix+decoded)*layers*top,"evaluation count");
+          uint64_t((prefix+decoded)*layers-prefix+projected)*top,"evaluation count");
     for (int i=0;i<workers;++i) printf("%u,",c.calls[i]);
     puts("");
     for (int s=0;s<lanes;s++) {
@@ -195,6 +273,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     llama_free(ctx);
 }
 void run_suite(llama_model *model,Cluster &c) {
+    printf("KERNEL select=%s share_input=%d\n",selector().name,int(std::getenv("BMLX_SHARE_INPUT")!=nullptr));
     const char *cases=std::getenv("BMLX_CASES");
     if (std::getenv("BMLX_REPLAY") || std::getenv("BMLX_REPLAY_DUMP"))
         check(cases && !std::strchr(cases,';'),"one explicit case per replay");
@@ -211,8 +290,29 @@ void run_suite(llama_model *model,Cluster &c) {
         check(id<32 && (row>>first>>lanes>>steps>>chunk>>reuse>>threads),"bad BMLX_CASES");
         row>>std::ws;
         if (!row.eof()) check((row>>grouped) && !(row>>extra),"bad group option");
+#ifndef BMLX_SUITE_FIXTURE
+        if (auto *path=getenv("BMLX_DISPATCH_PROFILE")) {
+            check(!id && !c.local && grouped,"profile requires one remote grouped warm-up");
+#ifdef BMLX_DAG
+            check(bmlx_dag::program.stage==3,"dispatch profile needs single stage");
+#endif
+            c.timeline=fopen(path,"wx");
+            check(c.timeline,"dispatch profile");
+            unsetenv("BMLX_DISPATCH_PROFILE");
+        }
+#endif
         trial(model,c,id++,first,lanes,steps,chunk,reuse,threads,grouped);
+#ifndef BMLX_SUITE_FIXTURE
+        c.finish_timeline();
+        if (id==1 && getenv("BMLX_PROFILE_ONCE")) {
+            observation.close();
+            unsetenv("BMLX_PROFILE");
+        }
+#endif
     }
     check(id>0,"no cases");
+#ifndef BMLX_SUITE_FIXTURE
+    observation.close();
+#endif
 }
 } // namespace

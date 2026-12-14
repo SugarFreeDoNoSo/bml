@@ -1,7 +1,11 @@
 #pragma once
 #include "plan.hpp"
+#include "responses.hpp"
+#include "coverage.hpp"
 #ifndef BMLX_GRAPH_ONLY
 #include <gguf.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #endif
 #include <algorithm>
 #include <memory>
@@ -59,15 +63,25 @@ struct Cluster {
     bool reuse=false, grouped=false;
     uint64_t requests=0;
     FILE *macros=nullptr;
+    FILE *timeline=nullptr;
+    void finish_timeline() {
+        if (!timeline) return;
+        check(fputs("COMPLETE\n",timeline)>=0 && !fclose(timeline),"timeline close");
+        timeline=nullptr;
+    }
     uint64_t avoided=0;
     FILE *sample=nullptr;
     unsigned cap=weight_limit;
     uint64_t frames_sent=0;
+    bool cover=false, by_arrival=false, packed=false;
+    Coverage coverage;
     std::vector<Expert> bank;
     bool local=false, bundled=false;
     std::string output, manifest;
 
     void configure() {
+        packed=std::getenv("BMLX_Q8_INPUT")!=nullptr;
+        by_arrival=std::getenv("BMLX_BY_ARRIVAL")!=nullptr;
         const auto *value=std::getenv("BMLX_WEIGHT_KIB");
         const std::string choice=value ? value : "1024";
         check(choice=="24" || choice=="256" || choice=="1024","invalid BMLX_WEIGHT_KIB");
@@ -85,6 +99,7 @@ struct Cluster {
                   manifest.size()==64 && manifest.find_first_not_of("0123456789abcdef")==std::string::npos,
                   "invalid S3 manifest or incompatible mode");
         }
+        check(!packed || !manifest.empty(),"packed activation requires direct workers");
         if (local) {
             check(!sample && !macros,"sampling requires TCP");
             bank.resize(layers*experts);
@@ -158,7 +173,10 @@ struct Cluster {
         }
     }
 
+    std::vector<std::shared_ptr<void>> source_files;
     void distribute(int nfiles, char **paths) {
+        const bool mapped=getenv("BMLX_MMAP_REFERENCE");
+        check(!mapped || local,"only the source adapter may map input weights");
         auto begin=now();
         std::array<std::array<bool,3>,layers> seen{};
         std::array<WeightBundle,nodes> bundles;
@@ -167,6 +185,17 @@ struct Cluster {
         for (int s=0;s<nfiles;s++) {
             std::unique_ptr<FILE,decltype(&fclose)> file(fopen(paths[s],"rb"),fclose);
             check(file!=nullptr,"GGUF open");
+            size_t bound=0;
+            const unsigned char *mapping=nullptr;
+            if (mapped) {
+                struct stat st{};
+                check(!fstat(fileno(file.get()),&st) && st.st_size>0 && S_ISREG(st.st_mode),"reference extent");
+                bound=st.st_size;
+                void *ptr=mmap(nullptr,bound,PROT_READ,MAP_PRIVATE,fileno(file.get()),0);
+                check(ptr!=MAP_FAILED,"reference mmap");
+                source_files.emplace_back(ptr,[bound](void *p){munmap(p,bound);});
+                mapping=static_cast<const unsigned char *>(ptr);
+            }
             std::unique_ptr<gguf_context,decltype(&gguf_free)> meta(
                 gguf_init_from_file(paths[s],{true,nullptr}),gguf_free);
             auto *g=meta.get();
@@ -191,12 +220,15 @@ struct Cluster {
                       shape[2]==experts && shape[3]==1 && supported(type),"expert layout");
                 size_t size=ggml_row_size(type,ncols(k))*shape[1];
                 check(size*experts==gguf_get_tensor_size(g,id),"tensor bytes");
-                check(!fseeko(file.get(),gguf_get_data_offset(g)+gguf_get_tensor_offset(g,id),
-                              SEEK_SET),"seek");
+                auto start=gguf_get_data_offset(g);
+                auto offset=gguf_get_tensor_offset(g,id);
+                if (mapped) check(start<=bound && offset<=bound-start &&
+                                  size*experts<=bound-start-offset,"truncated mapped expert");
+                else check(!fseeko(file.get(),start+offset,SEEK_SET),"seek");
                 std::vector<unsigned char> data(sizeof(Header)+size),frames;
                 auto *src=data.data()+sizeof(Header);
                 for (unsigned e=0;e<experts;e++) {
-                    check(fread(src,1,size,file.get())==size,"short projection");
+                    if (!mapped) check(fread(src,1,size,file.get())==size,"short projection");
                     const unsigned key=layer*experts+e, node=owner(key);
                     if (local) {
                         const auto len=fused ? size/2 : size;
@@ -204,7 +236,8 @@ struct Cluster {
                             auto &m=bank[key][k+j];
                             m.type=type;
                             m.rows=nrows(k+j);
-                            m.data.assign(src+j*len,src+(j+1)*len);
+                            if (mapped) m.mapped=mapping+start+offset+e*size+j*len;
+                            else m.data.assign(src+j*len,src+(j+1)*len);
                         }
                         bytes[node]+=size;
                     } else if (!fused && !sample && !macros && data.size()<=cap) {
@@ -277,10 +310,16 @@ struct Cluster {
 
 #endif
     void load_s3() {
-        // Start all downloads together, after the last worker joined.
+        // The launcher can start all downloads before graph restoration.
         check(!manifest.empty(),"missing manifest digest");
-        const auto begin=now();
-        for (int s:fd) write_all(s,manifest.data(),manifest.size());
+        auto begin=now();
+        if (const char *early=std::getenv("BMLX_PRELOAD_START")) {
+            const auto t=std::stod(early);
+            check(t>0 && t<=begin && begin-t<3600,"invalid preload clock");
+            begin=t;
+        } else {
+            for (int s:fd) write_all(s,manifest.data(),manifest.size());
+        }
         await_workers(begin,true);
     }
 
@@ -296,7 +335,8 @@ struct Cluster {
             auto ack=receive(fd[i]);
             check(ack.kind==Ready && ack.key==i && ack.count==layers*experts/nodes &&
                   ack.size==(direct?sizeof(LoadStats):0),"ack");
-            check(ack.type==1,"worker thread count");
+            check(ack.type==(1u|(packed?packed_flag:0u)),"worker thread count or codec");
+            ack.type=1;
             if (direct) {
                 LoadStats stats{};
                 read_all(fd[i],&stats,sizeof stats);
@@ -332,6 +372,13 @@ struct Cluster {
         sequence+=n*top;
         const Plan plan(layer,n,router,router_stride);
         std::array<unsigned char,limit> packet;
+        uint64_t sent=0;
+        std::array<Prepared,group_rows> prepared;
+        if (packed) for (unsigned r=0;r<n;r++) {
+            auto x=static_cast<const unsigned char *>(inputs)+r*input_stride;
+            prepared[r].ensure(GGML_TYPE_Q8_K,width,reinterpret_cast<const float *>(x));
+            check(ggml_row_size(GGML_TYPE_Q8_K,width)==packed_bytes,"activation size");
+        }
         for (unsigned w=0;w<plan.active;++w) {
             const unsigned i=plan.order[w];
             Header h;
@@ -343,28 +390,39 @@ struct Cluster {
             auto *data=packet.data()+sizeof h;
             memcpy(data,plan.jobs[i].data(),h.size);
             for (unsigned r=0;r<n;++r) if (plan.masks[i]&(1u<<r)) {
-                memcpy(data+h.size,static_cast<const unsigned char *>(inputs)+r*input_stride,
-                       sizeof(Vector));
+                const auto *src=packed?prepared[r].bytes:static_cast<const unsigned char *>(inputs)+r*input_stride;
+                unsigned bytes=packed?packed_bytes:sizeof(Vector);
+                memcpy(data+h.size,src,bytes);
                 ++h.type;
-                h.size+=sizeof(Vector);
+                h.size+=bytes;
             }
             avoided+=h.count-h.type;
+            if (packed) h.type|=packed_flag;
             memcpy(packet.data(),&h,sizeof h);
             write_all(fd[i],packet.data(),sizeof h+h.size);
+            sent+=sizeof h+h.size;
             ++requests;
         }
-        for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<plan.counts[i];++j) {
+        const double dispatched=timeline?now():0;
+        if (by_arrival) {
+            collect_ready(fd,plan,layer,base,out);
+            for (unsigned i=0;i<nodes;i++) calls[i]+=plan.counts[i];
+        } else for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<plan.counts[i];++j) {
             const Slot job=plan.jobs[i][j];
             const auto h=receive(fd[i]);
-            check(h.kind==Eval && h.key==layer*experts+job.expert && h.row==base+job.index &&
-                  h.size==sizeof(Vector) && !h.type && !h.count,"group reply");
+            validate_reply(h,layer*experts+job.expert,base+job.index);
             Vector y;
             read_all(fd[i],y.data(),sizeof y);
             finite(y);
             memcpy(out+job.index*width,y.data(),sizeof y);
             ++calls[i];
         }
-        barrier+=now()-start;
+        double end=now();
+        barrier+=end-start;
+        if (timeline)
+            fprintf(timeline,"GROUP %u %u %u %u %u %llu %llu %.9f %.9f %.9f\n",
+                    base,layer,n,plan.active,*std::max_element(plan.counts.begin(),plan.counts.end()),
+                    (unsigned long long)sent,(unsigned long long)(n*top*sizeof(Reply)),start,dispatched,end);
     }
 
     void compute(int layer,const float *x,const int32_t *ids,float *out) {
