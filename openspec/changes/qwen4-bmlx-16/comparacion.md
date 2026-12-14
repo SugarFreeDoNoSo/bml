@@ -1,5 +1,6 @@
 # Qwen4 en Ohio con un worker por vCPU
 
+Ver la [prueba de concurrencia y EML](concurrency/README.md) para las mediciones posteriores del coordinador.
 **14 de diciembre de 2026 UTC.** Para esta continuación corta, cuatro workers monohilo redujeron un 11,72 % el costo horario estimado con un tiempo medio de prompt y generación prácticamente igual. Si se prioriza exclusivamente la velocidad de generación, los 16 workers obtuvieron la mayor tasa observada.
 
 | Medición | 4 × 1 vCPU y 8 GiB | 16 × 0,25 vCPU y 2 GiB |

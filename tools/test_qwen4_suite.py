@@ -1,9 +1,30 @@
+import json
 import unittest
+from pathlib import Path
+
+from qwen4.validate import numbers, records
 
 from qwen4.suite_report import summarize_suite
 
 
 class Suite(unittest.TestCase):
+    def test_ohio_cohorts(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16"
+        trace = (root / "concurrency/suite.txt").read_text()
+        summary = summarize_suite(trace)
+        self.assertEqual(summary, json.loads((root / "concurrency/summary.json").read_text()))
+        self.assertEqual([x["steps_per_lane"] for x in summary[-3:]],
+                         [[256], [256]*2, [128]*4])
+        ids = {(int(l["id"]), int(l["prompt_id"])): numbers(l["ids"])
+               for l in records(trace, "LANE")}
+        prime_ids = json.loads((root / "traces4/summary.json").read_text())["generated_ids"]
+        for case in (1, 2, 3):
+            self.assertEqual(ids[case, 0], prime_ids)
+        for prompt in (1, 2):
+            self.assertEqual(ids[9, prompt][:129], ids[10, prompt])
+        # This is a trace of an observed numerical divergence, not a parity claim.
+        self.assertEqual(summary[9]["comparisons"][0]["common_prefix"], 7)
+
     def setUp(self):
         self.log = "PROMPT vocab=100\n"
         for i in range(4):
