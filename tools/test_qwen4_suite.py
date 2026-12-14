@@ -88,6 +88,68 @@ COMPLETE
             with self.subTest(before=before), self.assertRaises(ValueError):
                 summarize_suite(trace.replace(before, after, 1))
 
+    def test_shared_and_tcp_evidence(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16"
+        directory = root / "hybrid"
+        baseline = (root / "long/suite.txt").read_text()
+        reference = [numbers(l["ids"]) for l in records(baseline, "LANE") if l["id"] == "2"]
+        self.assertEqual([len(ids) for ids in reference], [65, 65])
+        for name, cap, frames in (("control", 24576, 768000), ("tcp", 1048576, 30720),
+                                  ("bulk", 1048576, 30720), ("shared", 0, 0)):
+            log = (directory / (name + ".txt")).read_text()
+            report = summarize_suite(log)
+            self.assertEqual(report, json.loads((directory / (name + ".json")).read_text()))
+            transfer, = records(log, "TRANSFER")
+            self.assertEqual([int(transfer[k]) for k in ("cap", "frames", "payload")],
+                             [cap, frames, 18119393280])
+            self.assertEqual([r["steps"] for r in report[:4]], [8, 64, 64, 64])
+            for case in (1, 2, 3):
+                row = report[case]
+                self.assertEqual(row["steps_per_lane"], [64, 64])
+                self.assertEqual(row["evaluations"], 40960)
+                self.assertEqual(row["requests"], 0 if name == "shared" else 10067)
+                actual = [numbers(l["ids"]) for l in records(log, "LANE")
+                          if int(l["id"]) == case]
+                if name == "shared":
+                    # Across hosts, the first greedy continuation diverged at ID 8.
+                    self.assertEqual(actual[0][:7], reference[0][:7])
+                    self.assertEqual((actual[0][7], reference[0][7]), (885, 34704))
+                    self.assertEqual(actual[1], reference[1])
+                    if case == 1:
+                        first_run = actual
+                    self.assertEqual(actual, first_run)
+                else:
+                    self.assertEqual(actual, reference)
+            if name == "bulk":
+                bundle, = records(log, "BUNDLES")
+                self.assertEqual(bundle, dict(cap="268435456", count="68", largest="268384512"))
+                for a, b in (("count=68", "count=67"), ("largest=268384512", "largest=268435457"),
+                             ("BUNDLES", "MISSING")):
+                    with self.subTest(a=a), self.assertRaises(ValueError):
+                        summarize_suite(log.replace(a, b))
+            if cap:
+                for a, b in [("frames=" + str(frames), "frames=3"),
+                             ("cap=" + str(cap), "cap=0"), ("payload=18119393280", "payload=1")]:
+                    with self.subTest(a=a), self.assertRaises(ValueError):
+                        summarize_suite(log.replace(a, b))
+
+    def test_same_host_probe(self):
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16/hybrid"
+        results = json.loads((root / "logits.json").read_text())
+        self.assertEqual(results["tcp"]["bytes"], 166*248320*4)
+        self.assertRegex(results["tcp"]["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(results["tcp"], results["shared"])
+        sequences = []
+        for file, mode in (("loopback.txt", "tcp"), ("resident.txt", "shared")):
+            log = (root / file).read_text()
+            trials = summarize_suite(log)
+            self.assertEqual([(t["threads"], t["steps"], t["transport"]) for t in trials],
+                             [(2, 8, mode), (4, 8, mode), (2, 64, mode)])
+            seq = [numbers(r["ids"]) for r in records(log, "LANE")]
+            self.assertEqual(list(map(len, seq)), [9, 9, 9, 9, 65, 65])
+            sequences.append(seq)
+        self.assertEqual(*sequences)
+
     def test_shared_bank_accounting(self):
         trace = """PROMPT vocab=100
 TRANSFER mode=shared cap=0 frames=0 payload=18119393280

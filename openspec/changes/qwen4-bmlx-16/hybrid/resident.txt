@@ -1,0 +1,29 @@
+MODEL seconds=0.553
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+PACK 1 blk.0.ffn_gate_exps.weight q4_K 0.175
+PACK 11 blk.3.ffn_gate_exps.weight q4_K 9.402
+PACK 21 blk.6.ffn_up_exps.weight q4_K 21.171
+PACK 31 blk.9.ffn_down_exps.weight q4_K 32.407
+PACK 41 blk.13.ffn_gate_exps.weight q4_K 43.640
+PACK 51 blk.16.ffn_up_exps.weight q4_K 54.877
+PACK 61 blk.20.ffn_down_exps.weight q4_K 64.252
+PACK 71 blk.23.ffn_gate_exps.weight q4_K 70.326
+PACK 81 blk.26.ffn_up_exps.weight q4_K 81.565
+PACK 91 blk.30.ffn_down_exps.weight q4_K 92.801
+PACK 101 blk.33.ffn_gate_exps.weight q4_K 104.038
+PACK 111 blk.36.ffn_up_exps.weight q4_K 113.297
+TRANSFER mode=shared cap=0 frames=0 payload=18119393280
+RESIDENT nodes=1 bytes=18119393280 seconds=114.9192
+BEGIN id=0 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=0 prompt=56 prefill_s=13.454372 decode_n=16 rounds=8 full=8 decode_s=3.131765 p50_s=0.391689 p95_s=0.394761 moe_s=0.000000 cpu_s=6.208492 major=10 rss_kib=22371620 avoided=0 requests=0 calls=11520,11520,
+LANE id=0 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,885,15560,
+LANE id=0 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+BEGIN id=1 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=4 grouped=1 fixed=1
+MEASURE id=1 prompt=56 prefill_s=7.282925 decode_n=16 rounds=8 full=8 decode_s=2.463420 p50_s=0.306891 p95_s=0.315492 moe_s=0.000000 cpu_s=9.674775 major=0 rss_kib=22371620 avoided=0 requests=0 calls=5760,5760,5760,5760,
+LANE id=1 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,885,15560,
+LANE id=1 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+BEGIN id=2 first=1 lanes=2 steps=64 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=2 prompt=56 prefill_s=8.737185 decode_n=128 rounds=64 full=64 decode_s=25.440483 p50_s=0.391830 p95_s=0.411367 moe_s=0.000000 cpu_s=50.318993 major=69 rss_kib=22371620 avoided=0 requests=0 calls=29440,29440,
+LANE id=2 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,885,15560,13,198,2196,23324,500,168446,1731,264,4976,67947,374,3561,11,500,202570,33737,374,87617,1731,444,26710,196940,8498,1538,9220,11,28093,637,384,773,3628,501,90067,1731,4931,72969,1649,632,1691,61286,401,1147,202288,501,52224,2259,93369,264,42223,32991,401,1147,92215,13,4770,72969,
+LANE id=2 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,1327,2538,64,60309,1147,176340,401,1147,244897,13,357,69099,1649,1147,231308,500,30032,68,11,1147,182065,374,1147,80090,644,885,39538,39434,276,27594,1649,500,3107,72,10619,1147,66160,3530,10922,401,29787,79205,194945,11,57780,4726,637,208929,401,4931,200815,13,15292,185404,307,87373,
+COMPLETE

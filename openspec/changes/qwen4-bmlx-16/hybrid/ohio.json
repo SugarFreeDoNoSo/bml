@@ -1,0 +1,192 @@
+{
+  "region": "us-east-2",
+  "coordinator": "m7i-flex.large",
+  "startUTC": "2026-12-14T09:40:49+00:00",
+  "terminateUTC": "2026-12-14T10:17:44Z",
+  "coordinator_seconds": 2215,
+  "tasks": {
+    "tasks": 14,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "times": [
+      [
+        "4096",
+        "30720",
+        "2026-12-14T09:50:28.083000+00:00",
+        "2026-12-14T09:58:16.556000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:46:35.381000+00:00",
+        "2026-12-14T09:50:15.897000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:46:35.381000+00:00",
+        "2026-12-14T09:50:15.083000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:59:04.537000+00:00",
+        "2026-12-14T10:02:35.203000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:59:04.537000+00:00",
+        "2026-12-14T10:02:37.151000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T10:13:07.888000+00:00",
+        "2026-12-14T10:17:05.964000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:46:35.381000+00:00",
+        "2026-12-14T09:50:15.743000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T10:13:07.888000+00:00",
+        "2026-12-14T10:17:07.244000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T10:13:07.888000+00:00",
+        "2026-12-14T10:17:08.564000+00:00"
+      ],
+      [
+        "4096",
+        "30720",
+        "2026-12-14T10:03:33.051000+00:00",
+        "2026-12-14T10:12:13.321000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:59:04.537000+00:00",
+        "2026-12-14T10:02:33.902000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T10:13:07.888000+00:00",
+        "2026-12-14T10:17:18.502000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:59:04.537000+00:00",
+        "2026-12-14T10:02:35.446000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T09:46:35.381000+00:00",
+        "2026-12-14T09:50:15.647000+00:00"
+      ]
+    ],
+    "delete": [
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS"
+    ],
+    "failures": []
+  },
+  "worker_seconds": 2693.1220000000003,
+  "shared_seconds": 988.7429999999999,
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.027123287671232878,
+    "fargate_extra_gib": 0.000111
+  },
+  "tcp_hour": 0.4520432876712329,
+  "shared_hour": 0.30471000000000004,
+  "estimated_usd": 0.22299776905605023,
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "adapter": "819f28243710d221b6f0d9b1fbb76d83a4c24239",
+    "diagnostic": "664804de130e8c5166a17798f69cdc7ea5c6148d",
+    "bundled": "4c8436581f2937101f8a576f764e7e4a1f4c3605"
+  },
+  "sha256": {
+    "main.cpp": "e71ef94a7c8db045e34bb6f9b014702c77d24a2be86c173b80afa51acb76f979",
+    "cluster.hpp": "132b46095d3b16ae9524818a9161f532c2f83ce60b07b2ccbe7577790eba25fe",
+    "suite.hpp": "369455166f6d8409fc4c7ea8dfdc93658c5b4ae035c57aa6f8bdf196fe8d16e2",
+    "worker.cpp": "f525db139343fef7515c8dc556144901b1b8d83f7238e99e611cb748851ae831",
+    "wire.hpp": "42a59419df62ed6620f3aafa4df47c505d9c4cbe6b518be6a5d0c85377cae539",
+    "test_wire.cpp": "76d5d4c83e78f0620614c92945a63c8d91de6541fd4958e512f3310edb3d950c",
+    "plan.hpp": "3feeccabdfae8f945ba8e94f1a858f78dad24ac57409516d0e4e546a08c7320a",
+    "worker": "c52197c24f6dd740c7f43a86efc397deecf6b22f6f9d06c73d7cfbe3048d49f5",
+    "coord": "cc59a67a9a9b3f22c5e8f7f3910177f506c23172e5fec651646ed5a16c3c63e6",
+    "probe": "bbcee06e317f085626364eb8819bdeb7ab0fdb7293c5a701067497accb099b95",
+    "logit_probe.cpp": "2acddb8a92e0abac0fcd149625264d5c933cdbdb331f7450ab9154e7f927846a"
+  },
+  "bundled_sha256": {
+    "main.cpp": "e71ef94a7c8db045e34bb6f9b014702c77d24a2be86c173b80afa51acb76f979",
+    "cluster.hpp": "66127fd87f09ec221513126a74557370523ca2c0de396bde59c6cb95fffff019",
+    "suite.hpp": "369455166f6d8409fc4c7ea8dfdc93658c5b4ae035c57aa6f8bdf196fe8d16e2",
+    "worker.cpp": "cbe7c7734b276b384dc5a11ad09b47d5a3fb4303621bf1fcb11acb1ee67ccd89",
+    "wire.hpp": "868dd715d5ffdaac343a6609643caa6245e96a1971bae3ce83d6db7e3ca3b3ca",
+    "test_wire.cpp": "594fbd76454abbda35d5e086c8852748329498a72de6aac31879c34da895f0b2",
+    "plan.hpp": "3feeccabdfae8f945ba8e94f1a858f78dad24ac57409516d0e4e546a08c7320a",
+    "worker": "d7fe1c3b66240d0237f47d3d25ecd62672531a109bd5cebcf2a5770221f3758c",
+    "coord": "fac8836b6cab2214a8fda3f64f0871bf561c5608ba44c93fcaebaf3fc6d84666"
+  },
+  "cleanup": {
+    "state": "terminated",
+    "time": "User initiated (2026-12-14 10:17:44 GMT)",
+    "volumes": 0,
+    "enis": 0,
+    "security": 0,
+    "active_tasks": 0,
+    "active_definitions": 0,
+    "iam": "removed"
+  }
+}

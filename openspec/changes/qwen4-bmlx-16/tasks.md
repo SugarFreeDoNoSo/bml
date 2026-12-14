@@ -25,3 +25,11 @@
 - [x] 5.2 Run separate 1,024 and 2,048 step cohorts on four one-thread workers.
 - [x] 5.3 Validate the common prefixes, completion lengths, per-window timings and expert counts.
 - [x] 5.4 Compare the EML residual archive with entropy and arithmetic controls, including full restoration.
+
+## 6. Weight transport and shared-memory execution
+- [x] 6.1 Validate 24 KiB, 256 KiB and 1 MiB records. Preserve 24 KiB activation and sample limits.
+- [x] 6.2 Separate grouped dispatch planning from evaluation and prioritize the busiest owners.
+- [x] 6.3 Execute routed experts directly on the GGML threads and validate per-thread coverage.
+- [x] 6.4 Compare complete FP32 logit streams on one host with loopback TCP and shared memory.
+- [x] 6.5 Stream 256 MiB weight bundles and benchmark the same two prompts in Ohio.
+- [x] 6.6 Save timing, token IDs, reproducibility limits and cleanup evidence.
