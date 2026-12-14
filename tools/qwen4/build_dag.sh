@@ -48,3 +48,6 @@ g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
 timeout 20 ./test-overlap
 g++ -O3 -std=c++17 -I llama/ggml/include "$src/head_probe.cpp" -o head-probe \
     -Wl,--start-group libgraph-base.a build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
+g++ -O3 -std=c++17 -I llama/ggml/include "$src/test_l1.cpp" -o test-l1 \
+    -Wl,--start-group build/ggml/src/*.a -Wl,--end-group -ldl -pthread
+timeout 45 ./test-l1
