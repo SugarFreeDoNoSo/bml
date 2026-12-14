@@ -1,0 +1,63 @@
+#include "wire.hpp"
+#include <sys/resource.h>
+extern "C" void ggml_vec_swiglu_f32(int, float *, const float *, const float *);
+using namespace bmlx;
+
+int main(int argc,char **argv) try {
+    check(argc==2,"usage: bmlx-worker coordinator-ip");
+    ggml_cpu_init();
+    sockaddr_in addr{};
+    addr.sin_family=AF_INET;
+    addr.sin_port=htons(port);
+    check(inet_pton(AF_INET,argv[1],&addr.sin_addr)==1,"address");
+    int fd=-1;
+    for (int i=0;i<90;i++) {
+        fd=tune(socket(AF_INET,SOCK_STREAM,0));
+        if (!connect(fd,(sockaddr *)&addr,sizeof(addr))) break;
+        close(fd);
+        fd=-1;
+        sleep(1);
+    }
+    check(fd>=0,"connection timeout");
+    auto hello=receive(fd);
+    check(hello.kind==Ready && hello.key<nodes,"worker id");
+    std::vector<std::array<Matrix,3>> bank(layers*experts/nodes);
+    for (;;) {
+        auto h=receive(fd);
+        if (h.kind==Ready) break;
+        check(h.key<layers*experts && owner(h.key)==hello.key && h.kind<=Down,"wrong shard");
+        bank[h.key/nodes][h.kind].append(h,fd);
+    }
+    for (const auto &e:bank)
+        for (unsigned k=0;k<3;k++) check(e[k].rows==nrows(k),"incomplete shard");
+    rusage usage{};
+    getrusage(RUSAGE_SELF,&usage);
+    hello.count=bank.size();
+    hello.row=usage.ru_maxrss;
+    write_all(fd,&hello,sizeof hello);
+    uint32_t last=0;
+    for (;;) {
+        Header h=receive(fd);
+        if (h.kind==Stop) break;
+        check(h.kind==Eval && h.key<layers*experts && owner(h.key)==hello.key &&
+              h.size==sizeof(Vector) && h.row>last,"bad dispatch");
+        last=h.row;
+        const auto &e=bank[h.key/nodes];
+        Vector x,y;
+        read_all(fd,x.data(),sizeof x);
+        finite(x);
+        float gate[hidden],up[hidden],act[hidden];
+        e[Gate].multiply(width,x.data(),gate);
+        e[Up].multiply(width,x.data(),up);
+        ggml_vec_swiglu_f32(hidden,act,gate,up);
+        e[Down].multiply(hidden,act,y.data());
+        finite(y);
+        write_all(fd,&h,sizeof h);
+        write_all(fd,y.data(),sizeof y);
+    }
+    close(fd);
+    return 0;
+} catch (const std::exception &e) {
+    fprintf(stderr,"worker: %s\n", e.what());
+    return 2;
+}

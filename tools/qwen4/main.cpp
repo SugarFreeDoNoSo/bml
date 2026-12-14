@@ -1,0 +1,172 @@
+#include "cluster.hpp"
+#include <llama.h>
+#include <numeric>
+using namespace bmlx;
+
+// Single-process benchmark. A local run never constructs a custom operator.
+static Cluster *remote=nullptr;
+bool bmlx_enabled() {return remote!=nullptr;}
+
+static void dispatch(ggml_tensor *dst,int ith,int,void *arg) {
+    if (ith!=0) return;
+    const int layer=int(reinterpret_cast<uintptr_t>(arg))-1;
+    const auto *x=dst->src[0], *ids=dst->src[1];
+    check(x->type==GGML_TYPE_F32 && x->ne[0]==width && x->ne[1]==1 &&
+          x->ne[2]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
+          ids->ne[1]==1 && ids->nb[0]==4 && x->nb[0]==4 &&
+          ggml_is_contiguous(dst),"single token graph required");
+    remote->compute(layer,static_cast<const float *>(x->data),
+                    static_cast<const int32_t *>(ids->data),static_cast<float *>(dst->data));
+}
+
+ggml_tensor *bmlx_dispatch(ggml_context *ctx,ggml_tensor *x,ggml_tensor *ids,int layer) {
+    check(layer>=0 && layer<layers,"layer");
+    ggml_tensor *args[]={x,ids};
+    return ggml_custom_4d(ctx,GGML_TYPE_F32,width,top,x->ne[2],1,args,2,dispatch,1,
+                          reinterpret_cast<void *>(uintptr_t(layer+1)));
+}
+
+struct Run {
+    llama_model *model;
+    const llama_vocab *vocab;
+    int n;
+    std::vector<int32_t> prompt;
+    Run(llama_model *m): model(m),vocab(llama_model_get_vocab(m)),n(llama_vocab_n_tokens(vocab)) {
+        const std::string text="The capital of Chile is";
+        prompt.resize(64);
+        int size=llama_tokenize(vocab,text.c_str(),text.size(),prompt.data(),64,false,false);
+        check(size>0,"tokenize");
+        prompt.resize(size);
+        printf("PROMPT n=%d vocab=%d ids=",size,n);
+        for (auto t:prompt) printf("%d,",t);
+        puts("");
+    }
+
+    void generate(int rep, int steps, FILE *oracle) {
+        auto cp=llama_context_default_params();
+        cp.n_ctx=512;
+        cp.n_batch=1;
+        cp.n_ubatch=1;
+        cp.n_threads=2;
+        cp.n_threads_batch=2;
+        auto *ctx=llama_init_from_model(model,cp);
+        check(ctx,"context");
+        auto *batch=llama_batch_ext_init(ctx);
+        check(batch,"batch");
+        if (remote) {remote->calls.fill(0);remote->barrier=0;}
+        auto forward=[&](llama_token token,llama_pos pos) {
+            auto before=remote?remote->sequence:0;
+            llama_batch_ext_clear(batch);
+            int idx=llama_batch_ext_add_token(batch,0,token);
+            check(idx==0 && llama_batch_ext_set_pos(batch,idx,&pos) &&
+                  llama_batch_ext_set_output_logits(batch,idx,true),"batch item");
+            check(!llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,batch),"decode");
+            float *p=llama_get_logits_ith(ctx,-1);
+            check(p,"logits");
+            if (remote) check(remote->sequence-before==layers*top,"missing remote calls");
+            return p;
+        };
+        auto greedy=[&](const float *p) {
+            int best=0;
+            for (int j=0;j<n;j++) {
+                check(std::isfinite(p[j]),"nonfinite logits");
+                if (p[j]>p[best]) best=j;
+            }
+            return best;
+        };
+        std::vector<float> ref(n);
+        std::vector<int> ids;
+        double begin=now();
+        float *p=nullptr;
+        int pos=0;
+        for (auto t:prompt) p=forward(t,pos++);
+        int tok=greedy(p);
+        double prefill=now()-begin;
+        double wait0=remote?remote->barrier:0;
+        double dt=0;
+        float delta=0;
+        for (int i=0;i<=steps;i++) {
+            if (oracle && !remote) {
+                check(fwrite(p,sizeof(float),n,oracle)==size_t(n),"save reference");
+            }
+            if (oracle && remote) {
+                check(fread(ref.data(),sizeof(float),n,oracle)==size_t(n),"reference length");
+                int expected=greedy(ref.data());
+                unsigned bad=0;
+                for (int j=0;j<n;j++) {
+                    float d=std::abs(ref[j]-p[j]);
+                    delta=std::max(d,delta);
+                    bad+=d>0.001f+0.01f*std::abs(ref[j]);
+                }
+                printf("CHECK %d got=%d ref=%d max_abs=%.8g bad=%u\n",i,tok,expected,delta,bad);
+                check(expected==tok && !bad,"oracle mismatch");
+            }
+            if (rep<0) printf("REF pos=%d id=%d elapsed=%.4f\n",i,tok,now()-begin);
+            check(!llama_vocab_is_eog(vocab,tok),"unexpected EOG");
+            ids.push_back(tok);
+            if (i==steps) break;
+            double t=now();
+            p=forward(tok,pos++);
+            tok=greedy(p);
+            dt+=now()-t;
+        }
+        printf("RUN rep=%d prefill_s=%.6f decode_n=%d decode_s=%.6f tps=%.6f wait_s=%.6f ids=",
+               rep,prefill,steps,dt,steps/dt,remote?remote->barrier-wait0:0);
+        for (int id:ids) printf("%d,",id);
+        if (remote) {
+            printf(" calls=");
+            for (auto c:remote->calls) {check(c>0,"idle shard");printf("%u,",c);}
+        }
+        puts("");
+        printf("OUTPUT ");
+        for (int id:ids) {
+            char buf[512];
+            int len=llama_token_to_piece(vocab,id,buf,sizeof buf,0,false);
+            check(len>=0,"token piece");
+            fwrite(buf,1,len,stdout);
+        }
+        puts("");
+        llama_batch_ext_free(batch);
+        llama_free(ctx);
+    }
+};
+
+int main(int argc,char **argv) try {
+    setvbuf(stdout,nullptr,_IOLBF,0);
+    check(argc>=3,"usage: bmlx-q4 reference|distributed ordered-gguf-shards...");
+    const bool dist=std::string(argv[1])=="distributed";
+    check(dist || std::string(argv[1])=="reference","mode");
+    llama_backend_init();
+    Cluster cluster;
+    auto t=now();
+    auto mp=llama_model_default_params();
+    mp.n_gpu_layers=0;
+    mp.load_mode=LLAMA_LOAD_MODE_MMAP;
+    mp.lazy_mode=LLAMA_LAZY_MODE_ON;
+    auto *model=llama_model_load_from_file(argv[2],mp);
+    check(model,"load model");
+    printf("MODEL seconds=%.3f\n",now()-t);
+    Run run(model);
+    FILE *f=fopen("reference.f32",dist?"rb":"wb");
+    check(f,"reference.f32");
+    if (!dist) {
+        run.generate(-1,8,f);
+        check(!fclose(f),"flush oracle");
+    } else {
+        remote=&cluster;
+        cluster.connect_workers();
+        cluster.distribute(argc-2,argv+2);
+        run.generate(0,8,f);
+        check(fgetc(f)==EOF && !ferror(f),"extra reference data");
+        fclose(f);
+        for (int i=1;i<=3;i++) run.generate(i,8,nullptr);
+        cluster.stop();
+    }
+    llama_model_free(model);
+    llama_backend_free();
+    puts("COMPLETE");
+    return 0;
+} catch (const std::exception &e) {
+    fprintf(stderr,"bmlx-q4: %s\n",e.what());
+    return 2;
+}

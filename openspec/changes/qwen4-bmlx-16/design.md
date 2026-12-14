@@ -1,0 +1,13 @@
+## Context
+El piloto anterior usaba MXFP4 y expertos de GPT-OSS. La revisión de Qwen4 usa un conjunto de tipos GGML y un estado recurrente diferente. Se reutiliza la API GGUF del backend. No se amplían los códecs Rust de bml-gguf en este experimento.
+
+## Decisions
+El coordinador ejecuta el grafo de llama.cpp sobre CPU con el router original y solicita al operador BMLX las salidas de ocho expertos en cada una de 40 capas. El experto compartido, la mezcla, PLE, atención y estados permanecen en el coordinador. Una conexión por tarea con pesos residentes. Sin sustitución local en caso de fallo. El modo de referencia conserva las operaciones originales del grafo. Comparte la cuantización y los kernels del motor y no es un oráculo FP32 independiente.
+
+Para cada uno de los 16 workers, 16 expertos en cada capa por módulo del índice. Los mensajes de pesos BMLX v2 preservan filas cuantizadas completas. Cada registro tiene como máximo 24 KiB con cabecera. No se promete residencia en L1. La conexión se limita al grupo de seguridad de la prueba, en una sola zona de disponibilidad.
+
+## Verification
+Prompt literal `The capital of Chile is`, sin plantilla ni tokens especiales. Una secuencia, lote de un token, greedy, contexto de 512. Comparar todos los logits durante nueve posiciones de calentamiento con la referencia local del GGUF. Exigir finitud, mismo argmax y error por elemento de hasta 0,001 + 0,01 × |referencia|. Tres repeticiones con estado nuevo y pesos residentes. Cada paso de decode procesa el token anterior, consulta logits y obtiene el nuevo argmax. Excluir el primero que se obtiene al terminar el prompt. Comprobar 320 respuestas por posición, actividad de los 16 workers y ausencia de EOG prematuro.
+
+## Risks
+La red y el reparto de CPU pueden variar entre ejecuciones. El tiempo de espera de una ronda incluye el cómputo remoto. Los datos solo caracterizan texto en contexto corto. El coordinador tiene un plazo de apagado con eliminación del disco, y cada tarea tiene un límite de tiempo. Al terminar se comprueban las tareas y la eliminación de los recursos del despliegue.

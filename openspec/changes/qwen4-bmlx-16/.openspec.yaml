@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-13
+goal: "Validar el cálculo de expertos BMLX durante la generación de Qwen4 con 16 workers en Ohio."

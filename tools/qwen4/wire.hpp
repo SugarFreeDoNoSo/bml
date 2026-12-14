@@ -1,0 +1,106 @@
+#pragma once
+// Linux x86-64, trusted private subnet, one connection per worker.
+#include <ggml-cpu.h>
+#include <arpa/inet.h>
+#include <netinet/tcp.h>
+#include <unistd.h>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <stdexcept>
+#include <vector>
+
+namespace bmlx {
+constexpr int width=2048, hidden=512, layers=40, experts=256, top=8, nodes=16;
+constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
+constexpr int port=19482;
+enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop};
+struct Header {
+    uint32_t tag=magic, ver=version, kind=0, key=0, type=0, row=0, count=0, size=0;
+};
+static_assert(sizeof(Header)==32 && sizeof(float)==4);
+inline double now() {
+    using namespace std::chrono;
+    return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+inline void check(bool ok, const char *msg) {
+    if (!ok) throw std::runtime_error(msg);
+}
+inline int tune(int fd) {
+    check(fd>=0,"socket");
+    timeval tv{480,0};
+    int one=1;
+    check(!setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof(one)) &&
+          !setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof(tv)) &&
+          !setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof(tv)), "socket options");
+    return fd;
+}
+inline void write_all(int fd, const void *buf, size_t n) {
+    const char *p=static_cast<const char *>(buf);
+    while (n) {
+        auto sent=send(fd,p,n,MSG_NOSIGNAL);
+        if (sent<0 && errno==EINTR) continue;
+        check(sent>0,"send");
+        p+=sent;
+        n-=sent;
+    }
+}
+inline void read_all(int fd, void *buf, size_t n) {
+    char *p=static_cast<char *>(buf);
+    while (n) {
+        auto got=recv(fd,p,n,0);
+        if (got<0 && errno==EINTR) continue;
+        check(got>0,"recv");
+        p+=got;
+        n-=got;
+    }
+}
+inline Header receive(int fd) {
+    Header h;
+    read_all(fd,&h,sizeof h);
+    check(h.tag==magic && h.ver==version && h.size<=limit-sizeof h,"bad record");
+    return h;
+}
+inline bool supported(uint32_t t) {
+    return t==GGML_TYPE_Q4_K || t==GGML_TYPE_Q5_K || t==GGML_TYPE_Q6_K ||
+           t==GGML_TYPE_Q8_0 || t==GGML_TYPE_Q4_0 || t==GGML_TYPE_Q3_K ||
+           t==GGML_TYPE_Q2_K || t==GGML_TYPE_F16;
+}
+inline unsigned ncols(unsigned k) {return k==Down?hidden:width;}
+inline unsigned nrows(unsigned k) {return k==Down?width:hidden;}
+inline unsigned owner(unsigned key) {return key%nodes;}
+using Vector=std::array<float,width>;
+inline void finite(const Vector &x) {
+    for (float v:x) check(std::isfinite(v),"non-finite projection");
+}
+struct Matrix {
+    ggml_type type=GGML_TYPE_COUNT;
+    unsigned rows=0;
+    std::vector<unsigned char> data;
+    void append(Header h, int fd) {
+        check(h.kind<=Down && supported(h.type),"type");
+        const auto t=static_cast<ggml_type>(h.type);
+        const size_t stride=ggml_row_size(t,ncols(h.kind));
+        check(h.row==rows && h.count && h.count<=nrows(h.kind)-rows &&
+              h.size==h.count*stride && h.size<=limit-sizeof h &&
+              (!rows || t==type),"bad row coverage");
+        type=t;
+        if (!rows) data.resize(nrows(h.kind)*stride);
+        read_all(fd,data.data()+stride*rows,h.size);
+        rows+=h.count;
+    }
+    void multiply(int cols, const float *x, float *out) const {
+        const auto *trait=ggml_get_type_traits_cpu(type);
+        auto dot=trait->vec_dot;
+        auto quantize=ggml_get_type_traits_cpu(trait->vec_dot_type)->from_float;
+        alignas(64) unsigned char scratch[width*sizeof(float)];
+        check(dot && quantize && ggml_row_size(trait->vec_dot_type,cols)<=sizeof scratch,"kernel");
+        quantize(x,scratch,cols);
+        const size_t stride=ggml_row_size(type,cols);
+        for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch,0,1);
+    }
+};
+} // namespace bmlx
