@@ -59,3 +59,9 @@ Tras LISTEN, iniciar los cuatro [workers de expertos](FULL.md#arranque) con el m
 En el modo de dos etapas, ambos procesos reproducen las mismas posiciones de los prompts y conservan su propio contexto. El primero entrega el estado residual al segundo por un socket Unix y espera sus logits FP32. Ambos realizan la misma selección greedy. El mismo canal transfiere la secuencia de RPC y los contadores de cobertura. El proceso que posee el turno es el único que despacha a los cuatro sockets TCP de expertos. El planificador cierra sus copias. El fallo de un proceso invalida la corrida completa.
 
 La transferencia directa requiere que ambos procesos del grafo residan en el mismo host. Las etapas se ejecutan en secuencia para un lote. No se superponen lotes ni se reparte la atención de una misma capa entre nodos. En modo pair la CPU y el RSS de MEASURE pertenecen a cada proceso por separado. El tiempo de decode del primero incluye la espera por el segundo.
+
+## Espera entre etapas
+
+El proceso que se queda esperando los logits o el residual no tiene trabajo de cálculo para ese lote. En la versión inicial, los hilos auxiliares podían permanecer en la barrera de espera activa de GGML mientras el hilo principal estaba bloqueado en el socket. Con dos procesos en dos vCPU, esto puede competir por CPU con el proceso que produce el resultado.
+
+La versión predeterminada pone a los auxiliares del operador de intercambio a dormir en una variable de condición. El último participante de la barrera despierta a los demás. No se cambia la sincronización de los kernels de cálculo ni el protocolo de expertos. Para reproducir la espera activa, definir `BMLX_ACTIVE_WAIT=1` en modo pair. Quitar la variable por completo para la espera bloqueante. `test-peer` ejecuta 300 transferencias sintéticas entre dos procesos y verifica secuencias, bytes y cobertura con 1, 2 y 4 hilos por proceso.

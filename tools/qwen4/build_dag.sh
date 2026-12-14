@@ -25,3 +25,7 @@ g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O3 -std=c++17 -I llama/ggml/include -I 
 nm bmlx-stage > "$tmp/symbols"
 if grep -E 'gguf_(init|write|set_|add_|get_meta)' "$tmp/symbols"; then exit 1; fi
 sha256sum bmlx-stage bmlx-dag
+g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
+    "$src/test_peer.cpp" -o test-peer -Wl,--start-group libgraph-base.a \
+    build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
+timeout 20 ./test-peer

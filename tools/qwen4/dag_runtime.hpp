@@ -3,12 +3,38 @@
 #pragma once
 #include "dag_plan.hpp"
 #include <fstream>
-#include <limits>
+#include <condition_variable>
+#include <mutex>
 namespace bmlx_dag {
 Program program;
 static int peer=-1;
 static uint64_t round_id=0,forward_bytes=0,backward_bytes=0;
 static unsigned previous=0;
+static bool park=true;
+
+// One GGML team executes one bridge at a time in each stage process.
+// Park the helpers while thread 0 waits on the other stage. The ordinary
+// GGML barrier immediately after a custom operation otherwise busy-waits.
+class PeerBarrier {
+    std::mutex lock;
+    std::condition_variable done;
+    unsigned arrived=0, generation=0;
+public:
+    void finish(unsigned threads) {
+        if (threads==1) return;
+        std::unique_lock<std::mutex> guard(lock);
+        const auto current=generation;
+        if (++arrived==threads) {
+            arrived=0;
+            ++generation;
+            guard.unlock();
+            done.notify_all();
+        } else {
+            done.wait(guard,[&]{return generation!=current;});
+        }
+    }
+};
+static PeerBarrier barrier;
 struct Frame {
     uint64_t round, length, requests, avoided;
     double barrier;
@@ -16,6 +42,7 @@ struct Frame {
     uint32_t seq, kind;
 };
 static void configure(const std::string &bank) {
+    park=getenv("BMLX_ACTIVE_WAIT")==nullptr;
     auto *stage=getenv("BMLX_STAGE");
     auto *path=getenv("BMLX_PROGRAM");
     check(stage && path,"missing stage or program");
@@ -72,8 +99,7 @@ static void receive_frame(ggml_tensor *dst,unsigned kind) {
     c.avoided=f.avoided;
     (kind==1?forward_bytes:backward_bytes)+=f.length;
 }
-static void apply(ggml_tensor *dst,int ith,int,void *arg) {
-    if (ith) return;
+static void transfer(ggml_tensor *dst,void *arg) {
     const auto op=reinterpret_cast<uintptr_t>(arg);
     if (op==1) {
         ++round_id;
@@ -89,9 +115,13 @@ static void apply(ggml_tensor *dst,int ith,int,void *arg) {
         memcpy(dst->data,dst->src[0]->data,ggml_nbytes(dst));
     }
 }
+static void apply(ggml_tensor *dst,int ith,int nth,void *arg) {
+    if (!ith) transfer(dst,arg);
+    if (park) barrier.finish(nth);
+}
 static ggml_tensor *bridge(ggml_context *ctx,ggml_tensor *x,int64_t a,int64_t b,int64_t d,uintptr_t code) {
     ggml_tensor *args[]={ggml_cont(ctx,x)};
-    return ggml_custom_4d(ctx,GGML_TYPE_F32,a,b,d,1,args,1,apply,1,reinterpret_cast<void *>(code));
+    return ggml_custom_4d(ctx,GGML_TYPE_F32,a,b,d,1,args,1,apply,park ? GGML_N_TASKS_MAX : 1,reinterpret_cast<void *>(code));
 }
 ggml_tensor *input(ggml_context *ctx,ggml_tensor *x) {
     return bridge(ctx,x,x->ne[0],x->ne[1],x->ne[2],1);
