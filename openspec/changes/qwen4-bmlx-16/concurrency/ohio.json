@@ -1,0 +1,92 @@
+{
+  "region": "us-east-2",
+  "coordinator": "m7i-flex.large",
+  "startUTC": "2026-12-14T04:02:58+00:00",
+  "terminateUTC": "2026-12-14T04:20:15Z",
+  "coordinator_seconds": 1037,
+  "workers": {
+    "tasks": 4,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "cpu_ram": [
+      [
+        "1024",
+        "8192"
+      ]
+    ],
+    "image": [
+      "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    ],
+    "created": "2026-12-14T04:09:48.416000+00:00",
+    "stopped": "2026-12-14T04:19:03.866000+00:00",
+    "times": [
+      [
+        "2026-12-14T04:09:48.416000+00:00",
+        "2026-12-14T04:19:01.709000+00:00"
+      ],
+      [
+        "2026-12-14T04:09:48.416000+00:00",
+        "2026-12-14T04:19:01.121000+00:00"
+      ],
+      [
+        "2026-12-14T04:09:48.416000+00:00",
+        "2026-12-14T04:19:03.866000+00:00"
+      ],
+      [
+        "2026-12-14T04:09:48.416000+00:00",
+        "2026-12-14T04:19:02.951000+00:00"
+      ]
+    ],
+    "td": "INACTIVE",
+    "delete": [
+      "DELETE_IN_PROGRESS"
+    ],
+    "failures": []
+  },
+  "worker_seconds": 2215.983,
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.027123287671232878
+  },
+  "estimated_usd": 0.08672173100974126,
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "adapter": "ba208b99f6590c699f8cddd1fa9ee3a36ebe70e0"
+  },
+  "sha256": {
+    "main.cpp": "cc0b628a8c3024ca7000385e4c189b7c002843c83cadc2912de06b96b4d16d39",
+    "cluster.hpp": "a368fd130bedf768b458cb11ca48c740f22ef77c5951d8c99a8d66de43b9a6d5",
+    "suite.hpp": "887f2eb5d3caea196adbfcdd7058024c6ed52570b86fd87511c74b17669c4bbb",
+    "worker.cpp": "99251b8ac7e1bd9881f6224547a148e1f662754e520a1f39919c637798ed1bed",
+    "wire.hpp": "33d42ede7cf6dd21a33a52949dd89a793c7331d3d4a684ea23de8bb7dae5f605",
+    "test_wire.cpp": "2effec5847e81a6d4448cf53a7bb6116a6a3770143d5af7654e17b5131c4eed5",
+    "worker": "9b02d3bb29e3bf42df16dfdf9e024e8e1fe1b58a90acd4663eb7482f0b250601",
+    "coord": "b31f2253dca4eec573063f73e2b77c9f84f34691f9db1ed9e582f24d65643621"
+  },
+  "cleanup": {
+    "state": "terminated",
+    "time": "User initiated (2026-12-14 04:20:15 GMT)",
+    "volumes": 0,
+    "enis": 0,
+    "security": 0,
+    "active_tasks": 0,
+    "active_definitions": 0
+  }
+}

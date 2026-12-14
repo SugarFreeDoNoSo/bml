@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-14
+goal: "Optimizar Qwen4 en BMLX con paridad verificable y menor costo por token bajo USD 5 por hora en AWS."

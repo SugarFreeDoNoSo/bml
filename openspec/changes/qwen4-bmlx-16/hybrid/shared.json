@@ -1,0 +1,320 @@
+[
+  {
+    "id": 0,
+    "first": 1,
+    "lanes": 2,
+    "steps": 8,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 7.74423,
+    "decode_s": 2.658088,
+    "steps_per_lane": [
+      8,
+      8
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 6.019364294936812,
+    "per_lane_tps": [
+      3.009682147468406,
+      3.009682147468406
+    ],
+    "tokens_per_s_including_prompt": 1.73038355489613,
+    "p50_step_ms": 331.445,
+    "p95_step_ms": 334.01399999999995,
+    "moe_fraction": null,
+    "cpu_cores": 3.7417459467105685,
+    "major_faults": 76,
+    "peak_rss_kib": 22788832,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 5120,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 1,
+    "first": 1,
+    "lanes": 2,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 7.309116,
+    "decode_s": 20.04754,
+    "steps_per_lane": [
+      64,
+      64
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 6.384823275075146,
+    "per_lane_tps": [
+      3.192411637537573,
+      3.192411637537573
+    ],
+    "tokens_per_s_including_prompt": 4.7520427935344145,
+    "p50_step_ms": 303.05,
+    "p95_step_ms": 332.42100000000005,
+    "moe_fraction": null,
+    "cpu_cores": 3.854113023343512,
+    "major_faults": 275,
+    "peak_rss_kib": 22796144,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 40960,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 2,
+    "first": 1,
+    "lanes": 2,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 7.164153,
+    "decode_s": 19.429201,
+    "steps_per_lane": [
+      64,
+      64
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 6.588021813146099,
+    "per_lane_tps": [
+      3.2940109065730496,
+      3.2940109065730496
+    ],
+    "tokens_per_s_including_prompt": 4.888439419864076,
+    "p50_step_ms": 299.88300000000004,
+    "p95_step_ms": 304.856,
+    "moe_fraction": null,
+    "cpu_cores": 3.941772541238315,
+    "major_faults": 0,
+    "peak_rss_kib": 22796152,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 40960,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 3,
+    "first": 1,
+    "lanes": 2,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 7.203453,
+    "decode_s": 19.220513,
+    "steps_per_lane": [
+      64,
+      64
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 6.659551698750184,
+    "per_lane_tps": [
+      3.329775849375092,
+      3.329775849375092
+    ],
+    "tokens_per_s_including_prompt": 4.919776236466547,
+    "p50_step_ms": 299.488,
+    "p95_step_ms": 304.56899999999996,
+    "moe_fraction": null,
+    "cpu_cores": 3.9537238158003376,
+    "major_faults": 0,
+    "peak_rss_kib": 22796152,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 40960,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 4,
+    "first": 1,
+    "lanes": 2,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 2,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 8.522025,
+    "decode_s": 23.935007,
+    "steps_per_lane": [
+      64,
+      64
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 5.347815440371503,
+    "per_lane_tps": [
+      2.6739077201857513,
+      2.6739077201857513
+    ],
+    "tokens_per_s_including_prompt": 4.005295370198976,
+    "p50_step_ms": 372.636,
+    "p95_step_ms": 375.501,
+    "moe_fraction": null,
+    "cpu_cores": 1.9924501379924393,
+    "major_faults": 0,
+    "peak_rss_kib": 22796152,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 40960,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 5,
+    "first": 1,
+    "lanes": 1,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 4.419564,
+    "decode_s": 12.104082,
+    "steps_per_lane": [
+      64
+    ],
+    "eog": [
+      false
+    ],
+    "aggregate_tps": 5.2874724411153196,
+    "per_lane_tps": [
+      5.2874724411153196
+    ],
+    "tokens_per_s_including_prompt": 3.9337565087027406,
+    "p50_step_ms": 187.822,
+    "p95_step_ms": 193.436,
+    "moe_fraction": null,
+    "cpu_cores": 3.951431343574837,
+    "major_faults": 87,
+    "peak_rss_kib": 22796152,
+    "avoided_bytes": 0,
+    "comparisons": [],
+    "transport": "shared",
+    "masked_stops": [
+      0
+    ],
+    "requests": 0,
+    "evaluations": 20480,
+    "request_bytes": 0,
+    "windows": []
+  },
+  {
+    "id": 6,
+    "first": 1,
+    "lanes": 4,
+    "steps": 64,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 4,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 14.144933,
+    "decode_s": 35.993737,
+    "steps_per_lane": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "eog": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "aggregate_tps": 7.112348462178295,
+    "per_lane_tps": [
+      1.7780871155445737,
+      1.7780871155445737,
+      1.7780871155445737,
+      1.7780871155445737
+    ],
+    "tokens_per_s_including_prompt": 5.185618206466186,
+    "p50_step_ms": 558.2479999999999,
+    "p95_step_ms": 570.581,
+    "moe_fraction": null,
+    "cpu_cores": 3.9456166499188448,
+    "major_faults": 61,
+    "peak_rss_kib": 22967412,
+    "avoided_bytes": 0,
+    "comparisons": [
+      {
+        "prompt": 1,
+        "compared": 65,
+        "common_prefix": 52
+      }
+    ],
+    "transport": "shared",
+    "masked_stops": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "requests": 0,
+    "evaluations": 81920,
+    "request_bytes": 0,
+    "windows": []
+  }
+]

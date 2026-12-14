@@ -1,0 +1,386 @@
+{
+  "region": "us-east-2",
+  "host_type": "m7i-flex.large",
+  "volume": "gp3 110 GiB 500 MiB/s",
+  "startUTC": "2026-12-14T11:43:17+00:00",
+  "terminationUTC": "2026-12-14T12:31:52Z",
+  "host_seconds": 2915,
+  "tasks": {
+    "tasks": 16,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "times": [
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:07:14.994000+00:00",
+        "2026-12-14T12:16:55.803000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:00:26.162000+00:00",
+        "2026-12-14T12:06:35.825000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:17:38.638000+00:00",
+        "2026-12-14T12:23:39.062000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:00:26.162000+00:00",
+        "2026-12-14T12:06:34.199000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:07:14.994000+00:00",
+        "2026-12-14T12:16:55.859000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:00:26.162000+00:00",
+        "2026-12-14T12:06:36.798000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:24:26.234000+00:00",
+        "2026-12-14T12:30:38.668000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:24:26.234000+00:00",
+        "2026-12-14T12:30:41.500000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:17:38.638000+00:00",
+        "2026-12-14T12:23:40.787000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:24:26.234000+00:00",
+        "2026-12-14T12:30:38.542000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:07:14.994000+00:00",
+        "2026-12-14T12:16:55.852000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:00:26.162000+00:00",
+        "2026-12-14T12:06:36.734000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:07:14.994000+00:00",
+        "2026-12-14T12:16:55.106000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:17:38.638000+00:00",
+        "2026-12-14T12:23:40.531000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:24:26.234000+00:00",
+        "2026-12-14T12:30:41.692000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T12:17:38.638000+00:00",
+        "2026-12-14T12:23:42.517000+00:00"
+      ]
+    ],
+    "delete": [
+      "DELETE_IN_PROGRESS"
+    ],
+    "failures": []
+  },
+  "worker_seconds": 6745.363,
+  "rates": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.0326027397260274,
+    "fargate_extra_gib": 0.000111,
+    "s3_gib_month": 0.023,
+    "put": 0.000005,
+    "get": 4e-7
+  },
+  "compute_hour": 0.4575227397260274,
+  "estimated_usd": 0.26126961313891706,
+  "estimated_s3_usd": 0.0014372231885365404,
+  "planned_gets": 543,
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "rust": "1.98.1",
+    "boto3": "1.37.38",
+    "initial": "1b228d5a9460c461e2c261bc7110adf85ffb8f2f",
+    "park": "a3bf6a9a0ac55ce7375bf00b83eb43491f80bbe6"
+  },
+  "sha256": {
+    "result1/text-0-1.txt": "e36ddbbfcfa289d8280703356db31d0b92c37dd446e36ce8e3a9e0e64d867bfb",
+    "result1/text-0-2.txt": "9d0fee4b9d957b4ed5a84c28728520e2db1bd87e87925f66d5d367fae597ae29",
+    "result1/text-1-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "result1/text-1-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883",
+    "result1/text-2-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "result1/text-2-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883",
+    "result1/text-3-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "result1/text-3-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883",
+    "bmlx-stage": "10e75a3187c122ac3163451a6cbca6b1aa0ee624c18c615d7ed18e930ca1a1b3",
+    "bmlx-park": "425004c4f488a47eca432a9e663ef6ecee2057cca8fcd3bb02a2e0c87284fadc",
+    "bmlx-graph": "4b0eb9b806edc885521cf5c018c07a2c5b9e076b61e0b6a697c29067f16f354b",
+    "worker": "61b84da40beede5ec4dfbb68707195ad9c8f9b376cde52a34f10d539ad2ad5e6",
+    "bmlx-dag": "dc12911d5350f594be167321b5352f70045a6bc4b53440681a3faeba803a147a",
+    "graph.dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a"
+  },
+  "cleanup": {
+    "state": "terminated",
+    "time": "User initiated (2026-12-14 12:31:52 GMT)",
+    "volumes": 0,
+    "enis": 0,
+    "security": 0,
+    "active_tasks": 0,
+    "active_definitions": 0,
+    "buckets": 0,
+    "iam": "removed",
+    "s3": {
+      "objects_removed": 126,
+      "remaining": 0,
+      "bucket_removed": true,
+      "task_role_removed": true,
+      "at": "2026-12-14 12:31:36.415922+00:00"
+    }
+  },
+  "inventory": {
+    "count": 126,
+    "size": 32897422931,
+    "earliest": "2026-12-14T11:54:56+00:00",
+    "latest": "2026-12-14T11:59:27+00:00",
+    "manifests": [
+      "q4/1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f/manifest.json",
+      "q4/graph/93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1.json"
+    ],
+    "graph": 14777028608,
+    "max_bytes": 268435456
+  },
+  "offline": [
+    "BUNDLES cap=268435456 count=68 largest=268384512",
+    "COMPILED nodes=4 records=30720 bytes=18120378496 seconds=69.347489",
+    "SEALED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 seconds=64.881537",
+    "GRAPH tensors=762 keys=60 payload=14767440384 expert_bytes=18119393280 bytes=14777028608 seconds=58.492208",
+    "PUBLISHED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 bytes=18120378496 seconds=65.991695",
+    "GRAPH_STORE release=93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1 bytes=14777028608 parts=56 seconds=205.192822"
+  ],
+  "rust_time": "real\t0m0.047s\nuser\t0m0.011s\nsys\t0m0.011s",
+  "variants": [
+    {
+      "name": "control",
+      "clock": {
+        "start": 1797249610.02094,
+        "LISTEN": 1797249610.0578992,
+        "JOIN": 1797249642.8810217,
+        "GRAPH_GET": 1797249792.0701823,
+        "MODEL": 1797249792.463602,
+        "RESIDENT": 1797249838.5167744,
+        "COMPLETE": 1797249969.9447796,
+        "ECS": "2026-12-14T12:00:26.162000+00:00"
+      },
+      "tps": 4.476474239359597,
+      "inc": 3.4496520627857907,
+      "decode_s": 85.78179599999999,
+      "prefill_s": 27.273083999999997,
+      "ttfr": 228.49583435058594,
+      "first": 14.381713,
+      "moe": 0.19295540279898085,
+      "runs": [
+        4.523237034794789,
+        4.552320045454915,
+        4.358790131985187
+      ],
+      "get": [
+        "GRAPH_GET stage=3 parts=56 bytes=14777028608 seconds=148.692188",
+        "MODEL seconds=0.369",
+        "RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457568 seconds=46.0531"
+      ],
+      "rss": 2955132
+    },
+    {
+      "name": "active",
+      "clock": {
+        "start": 1797250018.2867916,
+        "LISTEN": 1797250018.3208337,
+        "JOIN": 1797250055.532107,
+        "GRAPH_GET": 1797250202.8145003,
+        "DAG": 1797250202.823621,
+        "MODEL": 1797250203.1397252,
+        "RESIDENT": 1797250249.3411627,
+        "COMPLETE": 1797250590.4446075,
+        "ECS": "2026-12-14T12:07:14.994000+00:00"
+      },
+      "tps": 1.6770748962781585,
+      "inc": 1.321116219630409,
+      "decode_s": 228.970096,
+      "prefill_s": 66.23481799999999,
+      "ttfr": 231.05437111854553,
+      "first": 35.556957,
+      "moe": 0.23711260093981873,
+      "runs": [
+        1.660092441210031,
+        1.6695369005936989,
+        1.7021731791258405
+      ],
+      "get": [
+        "GRAPH_GET stage=1 parts=55 bytes=14508593152 seconds=146.701367",
+        "DAG stage=1 ops=243 cut=20",
+        "MODEL seconds=0.316",
+        "RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457676 seconds=46.2013",
+        "PEER rounds=232 residual=20447232 logits=619806720",
+        "GRAPH_GET stage=2 parts=13 bytes=3489660928 seconds=35.113320",
+        "DAG stage=2 ops=243 cut=20",
+        "MODEL seconds=0.433",
+        "PEER rounds=232 residual=20447232 logits=619806720"
+      ],
+      "rss": 1536976
+    },
+    {
+      "name": "single",
+      "clock": {
+        "start": 1797250642.379352,
+        "LISTEN": 1797250642.4159524,
+        "JOIN": 1797250674.558292,
+        "GRAPH_GET": 1797250823.8784847,
+        "DAG": 1797250823.884982,
+        "MODEL": 1797250824.2665927,
+        "RESIDENT": 1797250870.0340223,
+        "COMPLETE": 1797250995.9261498,
+        "ECS": "2026-12-14T12:17:38.638000+00:00"
+      },
+      "tps": 4.494938839333749,
+      "inc": 3.4568867805937185,
+      "decode_s": 85.429416,
+      "prefill_s": 27.388858000000003,
+      "ttfr": 227.65467023849487,
+      "first": 9.08856,
+      "moe": 0.1901866916660182,
+      "runs": [
+        4.451027947517652,
+        4.531308206733715,
+        4.503220699926446
+      ],
+      "get": [
+        "GRAPH_GET stage=3 parts=56 bytes=14777028608 seconds=148.874645",
+        "DAG stage=3 ops=243 cut=20",
+        "MODEL seconds=0.382",
+        "RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457544 seconds=45.7673",
+        "PEER rounds=0 residual=0 logits=0"
+      ],
+      "rss": 3695200
+    },
+    {
+      "name": "parked",
+      "clock": {
+        "start": 1797251044.8284836,
+        "LISTEN": 1797251044.8627508,
+        "JOIN": 1797251085.75408,
+        "GRAPH_GET": 1797251231.997692,
+        "DAG": 1797251232.0028238,
+        "MODEL": 1797251232.3735723,
+        "RESIDENT": 1797251277.983795,
+        "COMPLETE": 1797251415.4777644,
+        "ECS": "2026-12-14T12:24:26.234000+00:00"
+      },
+      "tps": 4.167688600553335,
+      "inc": 3.233766867597462,
+      "decode_s": 92.137402,
+      "prefill_s": 28.464984,
+      "ttfr": 233.15531134605408,
+      "first": 12.485582,
+      "moe": 0.178027680876003,
+      "runs": [
+        4.173603108082235,
+        4.165621193378875,
+        4.163854438415097
+      ],
+      "get": [
+        "GRAPH_GET stage=1 parts=55 bytes=14508593152 seconds=145.667134",
+        "DAG stage=1 ops=243 cut=20",
+        "MODEL seconds=0.371",
+        "RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457564 seconds=45.6101",
+        "PEER rounds=232 residual=20447232 logits=619806720",
+        "GRAPH_GET stage=2 parts=13 bytes=3489660928 seconds=35.095339",
+        "DAG stage=2 ops=243 cut=20",
+        "MODEL seconds=0.406",
+        "PEER rounds=232 residual=20447232 logits=619806720"
+      ],
+      "rss": 1535336
+    }
+  ],
+  "peer_reports": [
+    "MEASURE id=0 prompt=56 prefill_s=35.558049 decode_n=16 rounds=8 full=8 decode_s=9.802474 p50_s=1.177033 p95_s=1.840040 moe_s=2.116731 cpu_s=10.066364 major=11 rss_kib=1878520 avoided=2821 requests=1253 calls=5867,6349,5419,5405,",
+    "MEASURE id=1 prompt=56 prefill_s=22.407519 decode_n=128 rounds=64 full=64 decode_s=77.104196 p50_s=1.179948 p95_s=1.590757 moe_s=17.928703 cpu_s=79.246116 major=55 rss_kib=1908808 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "MEASURE id=2 prompt=56 prefill_s=22.261076 decode_n=128 rounds=64 full=64 decode_s=76.668002 p50_s=1.185058 p95_s=1.610881 moe_s=17.986493 cpu_s=78.473178 major=0 rss_kib=1908808 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "MEASURE id=3 prompt=56 prefill_s=21.560887 decode_n=128 rounds=64 full=64 decode_s=75.199869 p50_s=1.140030 p95_s=1.619337 moe_s=18.376499 cpu_s=77.107104 major=0 rss_kib=1908808 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "PEER rounds=232 residual=20447232 logits=619806720",
+    "MEASURE id=0 prompt=56 prefill_s=12.489598 decode_n=16 rounds=8 full=8 decode_s=3.830254 p50_s=0.469707 p95_s=0.510192 moe_s=0.685057 cpu_s=3.996821 major=11 rss_kib=1877672 avoided=2821 requests=1253 calls=5867,6349,5419,5405,",
+    "MEASURE id=1 prompt=56 prefill_s=9.422383 decode_n=128 rounds=64 full=64 decode_s=30.666677 p50_s=0.479676 p95_s=0.509912 moe_s=5.530886 cpu_s=31.891343 major=54 rss_kib=1881824 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "MEASURE id=2 prompt=56 prefill_s=9.450695 decode_n=128 rounds=64 full=64 decode_s=30.728899 p50_s=0.470275 p95_s=0.519703 moe_s=5.433327 cpu_s=31.964160 major=0 rss_kib=1881824 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "MEASURE id=3 prompt=56 prefill_s=9.578900 decode_n=128 rounds=64 full=64 decode_s=30.742571 p50_s=0.479796 p95_s=0.519707 moe_s=5.438795 cpu_s=32.067980 major=0 rss_kib=1881824 avoided=22505 requests=10067 calls=15344,16215,13498,13823,",
+    "PEER rounds=232 residual=20447232 logits=619806720"
+  ]
+}

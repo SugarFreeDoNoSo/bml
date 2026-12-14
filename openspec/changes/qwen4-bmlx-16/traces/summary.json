@@ -1,0 +1,111 @@
+{
+  "prompt_ids": [
+    760,
+    6511,
+    314,
+    31907,
+    369
+  ],
+  "generated_ids": [
+    7172,
+    303,
+    864,
+    5364,
+    30,
+    271,
+    760,
+    6511,
+    314
+  ],
+  "logits_per_position": 248320,
+  "checked_positions": 9,
+  "max_abs": 0.0,
+  "resident": {
+    "nodes": "16",
+    "max_bytes": "1133998080",
+    "max_rss_kib": "1116292",
+    "seconds": "53.1988"
+  },
+  "measured_decode_tokens": 24,
+  "decode_s": 6.934518000000001,
+  "tokens_per_s": 3.46094710548015,
+  "median_prefill_s": 1.473765,
+  "moe_fraction": 0.1487735701313343,
+  "samples": [
+    {
+      "decode_s": 2.292442,
+      "decode_tokens": 8,
+      "prefill_s": 1.452898,
+      "moe_s": 0.342755,
+      "tokens_per_s": 3.4897284206099872,
+      "calls_including_prompt": [
+        268,
+        279,
+        195,
+        212,
+        285,
+        262,
+        224,
+        290,
+        243,
+        343,
+        292,
+        239,
+        243,
+        253,
+        256,
+        276
+      ]
+    },
+    {
+      "decode_s": 2.324946,
+      "decode_tokens": 8,
+      "prefill_s": 1.527675,
+      "moe_s": 0.344592,
+      "tokens_per_s": 3.4409401336633194,
+      "calls_including_prompt": [
+        268,
+        279,
+        195,
+        212,
+        285,
+        262,
+        224,
+        290,
+        243,
+        343,
+        292,
+        239,
+        243,
+        253,
+        256,
+        276
+      ]
+    },
+    {
+      "decode_s": 2.31713,
+      "decode_tokens": 8,
+      "prefill_s": 1.473765,
+      "moe_s": 0.344326,
+      "tokens_per_s": 3.4525469006918037,
+      "calls_including_prompt": [
+        268,
+        279,
+        195,
+        212,
+        285,
+        262,
+        224,
+        290,
+        243,
+        343,
+        292,
+        239,
+        243,
+        253,
+        256,
+        276
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+MODEL seconds=0.405
+PROMPT n=23 vocab=248320 ids=28629,176270,208385,67075,8593,428,4292,220,17,11,220,18,11,220,20,11,220,22,11,220,16,16,11,
+REF pos=0 id=220 elapsed=23.1138
+REF pos=1 id=16 elapsed=23.5793
+REF pos=2 id=18 elapsed=24.2696
+REF pos=3 id=11 elapsed=24.7758
+REF pos=4 id=220 elapsed=25.2999
+REF pos=5 id=16 elapsed=25.9584
+REF pos=6 id=22 elapsed=26.4900
+REF pos=7 id=11 elapsed=27.0563
+REF pos=8 id=220 elapsed=27.4621
+RUN rep=-1 prefill_s=23.113013 decode_n=8 decode_s=4.346520 tps=1.840553 wait_s=0.000000 ids=220,16,18,11,220,16,22,11,220,
+OUTPUT  13, 17,
+COMPLETE

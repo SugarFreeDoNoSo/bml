@@ -1,0 +1,5 @@
+PACK 111 blk.36.ffn_up_exps.weight q4_K 65.053
+BUNDLES cap=268435456 count=68 largest=268384512
+COMPILED nodes=4 records=30720 bytes=18120378496 seconds=70.328430
+SEALED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 seconds=64.743554
+PUBLISHED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 bytes=18120378496 seconds=64.062136

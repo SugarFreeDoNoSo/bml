@@ -1,0 +1,16 @@
+{
+  "frames": 240,
+  "types": {
+    "12": 240
+  },
+  "sample_sha256": "9ea48e5ddf53c47d022fa1379e228c80820c3842d167c0affbaa6a93e8c2a963",
+  "original": 5836800,
+  "eml_packed": 5836941,
+  "eml_table_bytes": 141,
+  "eml_nodes": 63,
+  "max_root_error": 0.0,
+  "eml_rans": 5692811,
+  "rans": 5692670,
+  "deflate_zlib": 5720898,
+  "rans_smaller_frames": 240
+}

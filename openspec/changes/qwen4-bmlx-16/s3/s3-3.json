@@ -1,0 +1,47 @@
+[
+  {
+    "id": 0,
+    "first": 1,
+    "lanes": 2,
+    "steps": 8,
+    "chunk": 8,
+    "reuse": 1,
+    "threads": 2,
+    "grouped": 1,
+    "fixed": 1,
+    "prefill_s": 8.52333,
+    "decode_s": 3.520253,
+    "steps_per_lane": [
+      8,
+      8
+    ],
+    "eog": [
+      false,
+      false
+    ],
+    "aggregate_tps": 4.5451278643892925,
+    "per_lane_tps": [
+      2.2725639321946463,
+      2.2725639321946463
+    ],
+    "tokens_per_s_including_prompt": 1.4945718396261312,
+    "p50_step_ms": 439.49399999999997,
+    "p95_step_ms": 444.567,
+    "moe_fraction": 0.1914515803267549,
+    "cpu_cores": 1.8187292220189857,
+    "major_faults": 0,
+    "peak_rss_kib": 5092900,
+    "avoided_bytes": 23109632,
+    "comparisons": [],
+    "transport": "tcp",
+    "weight_source": "s3",
+    "masked_stops": [
+      0,
+      0
+    ],
+    "requests": 1253,
+    "evaluations": 5120,
+    "request_bytes": 18914464,
+    "windows": []
+  }
+]

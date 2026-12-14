@@ -1,0 +1,12 @@
+{
+  "cpu": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "stage_s": 216.143,
+  "tcp": {
+    "bytes": 164884480,
+    "sha256": "6802a5ca8bfa63bd8bcd95adfde351fc2e1b8cc447e75fe8b1c58fa427fb4f25"
+  },
+  "shared": {
+    "bytes": 164884480,
+    "sha256": "6802a5ca8bfa63bd8bcd95adfde351fc2e1b8cc447e75fe8b1c58fa427fb4f25"
+  }
+}

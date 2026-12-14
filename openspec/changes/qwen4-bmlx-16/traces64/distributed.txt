@@ -1,0 +1,46 @@
+MODEL seconds=6.995
+PROMPT n=23 vocab=248320 ids=28629,176270,208385,67075,8593,428,4292,220,17,11,220,18,11,220,20,11,220,22,11,220,16,16,11,
+LISTEN 19482
+JOIN 0
+JOIN 1
+JOIN 2
+JOIN 3
+JOIN 4
+JOIN 5
+JOIN 6
+JOIN 7
+JOIN 8
+JOIN 9
+JOIN 10
+JOIN 11
+JOIN 12
+JOIN 13
+JOIN 14
+JOIN 15
+PACK 1 blk.0.ffn_gate_exps.weight q4_K 0.499
+PACK 11 blk.3.ffn_gate_exps.weight q4_K 5.130
+PACK 21 blk.6.ffn_up_exps.weight q4_K 9.769
+PACK 31 blk.9.ffn_down_exps.weight q4_K 14.372
+PACK 41 blk.13.ffn_gate_exps.weight q4_K 18.942
+PACK 51 blk.16.ffn_up_exps.weight q4_K 23.528
+PACK 61 blk.20.ffn_down_exps.weight q4_K 28.106
+PACK 71 blk.23.ffn_gate_exps.weight q4_K 32.683
+PACK 81 blk.26.ffn_up_exps.weight q4_K 37.246
+PACK 91 blk.30.ffn_down_exps.weight q4_K 41.797
+PACK 101 blk.33.ffn_gate_exps.weight q4_K 46.335
+PACK 111 blk.36.ffn_up_exps.weight q4_K 50.972
+RESIDENT nodes=16 max_bytes=1133998080 max_rss_kib=1116300 seconds=53.9177
+CHECK 0 got=220 ref=220 max_abs=0 bad=0
+CHECK 1 got=16 ref=16 max_abs=0 bad=0
+CHECK 2 got=18 ref=18 max_abs=0 bad=0
+CHECK 3 got=11 ref=11 max_abs=0 bad=0
+CHECK 4 got=220 ref=220 max_abs=0 bad=0
+CHECK 5 got=16 ref=16 max_abs=0 bad=0
+CHECK 6 got=22 ref=22 max_abs=0 bad=0
+CHECK 7 got=11 ref=11 max_abs=0 bad=0
+CHECK 8 got=220 ref=220 max_abs=0 bad=0
+RUN rep=0 prefill_s=12.999932 decode_n=8 decode_s=2.391708 tps=3.344890 wait_s=0.336048 ids=220,16,18,11,220,16,22,11,220, calls=739,702,543,598,626,540,674,648,540,601,494,591,806,777,568,473,
+OUTPUT  13, 17,
+RUN rep=1 prefill_s=7.509367 decode_n=64 decode_s=18.543570 tps=3.451331 wait_s=2.825242 ids=220,16,18,11,220,16,22,11,220,16,24,11,220,17,18,11,220,17,24,11,220,18,16,11,220,18,22,11,220,19,16,11,220,19,18,11,220,19,22,11,220,20,18,11,220,20,24,11,220,21,16,11,220,21,22,11,220,22,16,11,220,22,18,11,220, calls=1888,1718,1545,1670,1649,1682,1791,1742,1514,1740,1539,1853,2093,2137,1632,1647,
+OUTPUT  13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73,
+COMPLETE

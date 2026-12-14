@@ -1,0 +1,86 @@
+{
+  "series": "ohio-2026-12-14",
+  "intervention": "return-protocol-and-stage-build",
+  "invariants": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "source_sha256": [
+      "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+      "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+      "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
+    ],
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "tokenizer_container_sha256": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "dag_sha256": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "graph_release": "93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1",
+    "expert_bank": "1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f",
+    "worker_sha256": "c87420c13f32ad31a4e6d88b17960f9d6216174d25b2daa860132a7cdabbdd04",
+    "hardware": {
+      "region": "us-east-2",
+      "host": "m7i-flex.large",
+      "host_vcpu": 2,
+      "task_cpu": 1024,
+      "task_memory_mib": 8192,
+      "isa": "unrecorded"
+    },
+    "topology": {
+      "workers": 4,
+      "threads_per_worker": 1,
+      "stages": 2,
+      "cut": 20,
+      "graph_threads": 2,
+      "wait": "blocking"
+    },
+    "policy": {
+      "greedy": "lowest-id",
+      "fixed": 1,
+      "vocab": 248320
+    },
+    "workload": {
+      "prompts": [
+        {
+          "id": 1,
+          "utf8_sha256": "022881abc1a580fe8be88765044db9aa3c726ac5375e82bf42020d96cc7823a4",
+          "input_tokens": 34
+        },
+        {
+          "id": 2,
+          "utf8_sha256": "bec489eb1b10635c6e42a9d52a03913a375adb2b0f7b051cf8ec42ee868f8f42",
+          "input_tokens": 22
+        }
+      ],
+      "chunk": 8,
+      "reuse": 1,
+      "grouped": 1,
+      "warmup": [
+        8
+      ],
+      "measured": [
+        64,
+        64,
+        64
+      ]
+    }
+  },
+  "arms": {
+    "ids": {
+      "order": 1,
+      "protocol": 2,
+      "revision": "807d7661e3bfdd6f63c2bebecbad96dead0c70f5",
+      "stage_sha256": "24a346ccca42670acfe97bf0084ad023663c0175a65e2dde53d721bee05d3b29"
+    },
+    "logits": {
+      "order": 2,
+      "protocol": 1,
+      "revision": "f814756dc4c87c1cc33ecc98c6e9e789a2e6d7d4",
+      "stage_sha256": "ca2e1f82e8f9b015af4e1c98cd9e8a2bbce50dc931d541a75d21747d20dd53f8"
+    }
+  },
+  "files": {
+    "comparison.json": "b96fc84aaf8337197967bcbeed1327abd39541700407c443680a96f4d2304a4c",
+    "ids-second.txt": "c275e06b23a713023e0267243e1b375df34ee5e68105e796ed14e4bc554c3d22",
+    "ids.txt": "73c460e695de3436b0b7892f6bcddea55655916a46159176fc7b9d77907e8569",
+    "logits-second.txt": "6dbcbce46905d88ef2a40fc3e66fc8711cb31a53628b93e06549525b239eefe2",
+    "logits.txt": "2dda31dc6bf3a771bf6af342f50381b80b86c01d4a454b0e478e0a48cb40fb20",
+    "ohio.json": "ad11e9685b3b3702c072e333d93bd2b2db12d91f1e31b3389e8674bf1556b6cb"
+  }
+}
