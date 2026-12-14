@@ -10,6 +10,16 @@
 static void child_job(llama_model *model,Cluster &cluster,const std::string &job) {
     if (job=="closed") {
         run_suite(model,cluster);
+    } else if (job=="fixed" || job=="natural") {
+        if (job=="natural") unsetenv("BMLX_FIXED");
+        else setenv("BMLX_FIXED","1",1);
+        setenv("BMLX_HOLDOUT","1",1);
+        setenv("BMLX_CASES","1 2 1024 8 1 4 1;1 2 2048 8 1 4 1",1);
+        run_suite(model,cluster);
+        for (int i=0;i<2;++i) for (int j=1;j<=2;++j) {
+            auto name="text-"+std::to_string(i)+"-"+std::to_string(j)+".txt";
+            std::filesystem::rename(name,job+"-"+name);
+        }
     } else if (job=="profile") {
         setenv("BMLX_PROFILE","layer-ops",1);
         setenv("BMLX_CASES","1 2 8 8 1 2 1",1);

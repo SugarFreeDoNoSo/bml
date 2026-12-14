@@ -44,6 +44,9 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 
 ## 4. Servicio, escalado e investigación condicionada
 
+[Contratos de calidad y condiciones de reapertura](evidence/gates.md) · [Capacidad EC2 elegible](evidence/eligible.json)
+
+
 - [x] 4.1 [S1] Implementar admisión por ronda con cupos versionados, cola limitada y cohortes cerradas de control. Probar saturación, cancelación, límites y EOG durante otra solicitud.
 - [ ] 4.2 [S1, S4] Intercalar prefill de 4, 8, 16 y 32 posiciones con decode. Medir cola, primer token, p50, p95 y p99 por solicitud ante llegadas simultáneas, escalonadas y en ráfaga.
 - [ ] 4.3 [S2] Evaluar caché de prefijos con ámbito de acceso y copia privada del estado híbrido. Probar incompatibilidad, expulsión y cancelación. Evaluar paginación si se verifica presión de memoria.
@@ -52,10 +55,10 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [ ] 4.6 [S3] Si 4.5 lo permite, ensayar dos lotes independientes en vuelo, canales correlacionados y límite de pendientes. Inyectar resultados tardíos, cruces de sesión y pérdida de etapa. En caso contrario, registrar el impedimento y el criterio de reapertura.
 - [ ] 4.7 [S4, E4] Comparar finalistas a 1.024 y 2.048 pasos, ventanas de 256, fin natural y longitud fija. Validar conteos, repeticiones, calidad en corpus reservado y costo por respuesta aceptada.
 - [x] 4.8 [S5] Evaluar EML con residuos sobre expertos y capas reservados, frente a rANS, predictor aritmético y bytes originales. Incluir metadatos, restauración exacta, memoria y lectura.
-- [ ] 4.9 [S5] Determinar elegibilidad de borrador o MTP según pesos y perfil. Si procede, probar 2 y 4 propuestas, rechazo parcial, reversión completa del estado, EOG y rendimiento neto verificado.
+- [x] 4.9 [S5] Determinar elegibilidad de borrador o MTP según pesos y perfil. Si procede, probar 2 y 4 propuestas, rechazo parcial, reversión completa del estado, EOG y rendimiento neto verificado.
 - [ ] 4.10 [S5, L3] Evaluar especialización desde el DAG Rust si hay un subgrafo dominante repetido. Comparar compilación, tamaño, amortización, paridad y tasa sostenida.
-- [ ] 4.11 [S5] Definir controles propios para FP16 de respuesta, reducción parcial, menor precisión de caché y cambios de expertos. Medir solo candidatos con rúbrica previa, separados de la ruta exacta.
-- [ ] 4.12 [S5, E5] Contrastar la viabilidad de un subgrafo contiguo en GPU con la CPU. Si es elegible, medir transferencias, tiempo y costo completos. Registrar causa y condición de reapertura por cada opción de investigación sin ensayo.
+- [x] 4.11 [S5] Definir controles propios para FP16 de respuesta, reducción parcial, menor precisión de caché y cambios de expertos. Medir solo candidatos con rúbrica previa, separados de la ruta exacta.
+- [x] 4.12 [S5, E5] Contrastar la viabilidad de un subgrafo contiguo en GPU con la CPU. Si es elegible, medir transferencias, tiempo y costo completos. Registrar causa y condición de reapertura por cada opción de investigación sin ensayo.
 
 ## 5. Cierre
 

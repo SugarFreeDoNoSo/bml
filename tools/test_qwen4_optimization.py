@@ -196,3 +196,20 @@ class PilotRegression(unittest.TestCase):
                 self.assertGreater(report["first_winner_change"]["outside_tolerance"],0)
             same = data["comparisons"][f"p{target}-b2-t2_vs_p{target}-b2-t2-plain"]
             self.assertTrue(all(value is None for value in same["first"].values()))
+
+
+class QualityGate(unittest.TestCase):
+    def test_holdout_requires_explicit_review_and_penalizes_repetition(self):
+        from qwen4 import quality_gate, fork_matrix
+        self.assertIsNone(quality_gate.repeated([42]*15))
+        self.assertAlmostEqual(quality_gate.repeated([42]*20),.8)
+        src = (PLAN.parent/"timed-2.txt").read_text()
+        raw = quality_gate.assess(src,1,{})
+        self.assertEqual(raw["accepted"],0)
+        self.assertIsNone(raw["usd_per_accepted"])
+        self.assertEqual(raw["answers"][-1]["remaining_batch_tokens"],128)
+        with tempfile.TemporaryDirectory() as work:
+            opts, jobs, arrivals = fork_matrix.prepare(Path(work),True)
+            self.assertEqual(jobs[-2:], [["fixed"],["natural"]])
+            self.assertEqual(len(Path(opts["BMLX_FORK_TEST"]).read_text().splitlines()),len(jobs))
+            self.assertEqual(len(arrivals),15)

@@ -11,7 +11,7 @@ else:
     from validate import records, require
 
 
-def prepare(root):
+def prepare(root, sustained=False):
     index, arrivals = service_matrix.prepare(root)
     cases = [["probe-"+mode] for mode in ("full","auxiliary","selective","slot","neighbor")]
     cases += [["profile"],["closed"]]
@@ -32,6 +32,8 @@ def prepare(root):
         test.write_text(f"2 4 64 8 4 {budget}\n0 1 16 -1 a\n0 1 16 12 a\n"
                         "0 2 4 -1 b\n0 3 2 -1 b\n0 1 4 -1 a\n")
         cases.append([str(test)])
+    if sustained:
+        cases += [["fixed"],["natural"]]
     path = root/"schedule"
     path.write_text("".join(" ".join(group)+"\n" for group in cases))
     return dict(BMLX_FORK_TEST=str(path),BMLX_FIXED="1"),cases,arrivals
@@ -86,8 +88,11 @@ def finish(root, log, cases, upload):
                     report["parity"].append(diff["first_difference"])
             if i==5:
                 report["cuts"] = stage_times(root/"layer-ops")
-            elif i==6:
-                report["cohorts"] = suite_report.summarize_suite(log.split("REPLICAS ")[0]+outputs[0])
+            elif i==6 or group[0] in ("fixed","natural"):
+                parent = log.split("REPLICAS ")[0]
+                peer, = [line for line in log.splitlines() if line.startswith("PEER ")]
+                merged = parent+outputs[0].removesuffix("COMPLETE\n")+peer+"\nCOMPLETE\n"
+                report["cohorts"] = suite_report.summarize_suite(merged)
             elif i>=7:
                 report["service"] = [service_report.parse(t) for t in outputs]
         except (ValueError,KeyError,OSError) as exc:

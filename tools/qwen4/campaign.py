@@ -89,16 +89,40 @@ def run(s3, bucket, tag, release):
 
     if tag.startswith("matrix"):
         import fork_matrix
-        env, jobs, arrivals = fork_matrix.prepare(root)
+        env, jobs, arrivals = fork_matrix.prepare(root, tag.endswith('-long'))
         summary["arrivals"] = arrivals
         cases = ";".join(f"1 {lanes} 8 8 1 {threads} 1"
                          for threads in (2,4) for lanes in (1,2,4))
         with open("matrix.log","xb") as out, open("matrix.err","xb") as err:
-            proc = subprocess.run(command,stdout=out,stderr=err,timeout=2100,
-                                  env=dict(os.environ,BMLX_CASES=cases,**env))
+            with subprocess.Popen(command,stdout=out,stderr=err,start_new_session=True,
+                                  env=dict(os.environ,BMLX_CASES=cases,**env)) as job:
+                delivered = 0
+                start = time.monotonic()
+                try:
+                    while job.poll() is None:
+                        if time.monotonic()-start>4250:
+                            raise TimeoutError("matrix deadline")
+                        completed = Path("matrix.log").read_text().count("REPLICAS ")
+                        if completed>delivered:
+                            upload("progress",Path("matrix.log").read_bytes())
+                            for j in range(delivered,completed):
+                                for path in root.glob(f"fork-{j}-*.log"):
+                                    upload(path.name,path.read_bytes())
+                                if jobs[j][0] in ("fixed","natural"):
+                                    for path in root.glob(jobs[j][0]+"-text-*.txt"):
+                                        upload(path.name,path.read_bytes())
+                            delivered = completed
+                        time.sleep(2)
+                finally:
+                    if job.poll() is None:
+                        import signal
+                        os.killpg(job.pid, signal.SIGKILL)
+            proc = subprocess.CompletedProcess(command,job.returncode)
         for name in ("matrix.log","matrix.err"):
             upload(name,Path(name).read_bytes())
         proc.check_returncode()
+        for path in root.glob("*-text-*.txt"):
+            upload(path.name,path.read_bytes())
         result = fork_matrix.finish(root,Path("matrix.log").read_text(),jobs,upload)
         for i,item in result.items():
             upload(f"group-{i}.json",json.dumps(item,allow_nan=False).encode())
