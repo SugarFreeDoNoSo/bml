@@ -77,3 +77,29 @@ class DistributedGraph(unittest.TestCase):
         self.s3.objects[f"q4/graph/{self.release}.json"] += b" "
         with self.assertRaisesRegex(ValueError, "release digest"):
             self.get(3)
+
+
+class OhioGraph(unittest.TestCase):
+    def test_emitted_program_and_trace_parity(self):
+        from qwen4.compare_full import compare
+        from qwen4.validate import single
+
+        root = Path(__file__).resolve().parents[1]/"openspec/changes/qwen4-bmlx-16/dag"
+        control = (root/"control.txt").read_text()
+        bank = single(control, "S3")["manifest"]
+        plan = (root/"graph.dag").read_text()
+        masks = store.layout(plan, bank, 14777028608)
+        self.assertEqual([masks.count(i) for i in (1, 2, 3)], [43, 1, 12])
+        for mode in ("active", "single", "parked"):
+            with self.subTest(mode=mode):
+                trace = (root/(mode+".txt")).read_text()
+                summary = compare(control, trace)
+                self.assertEqual(summary["graph"]["decode_tokens"], 384)
+                self.assertEqual(summary["graph"]["output_ids"], 390)
+                self.assertEqual(single(trace, "DAG")["ops"], "243")
+                counters = single(trace, "PEER")
+                self.assertEqual(int(counters["rounds"]), 0 if mode == "single" else 232)
+                if mode != "single":
+                    # 4 prefills x 56 tokens, 16 warm-up tokens, 384 measured.
+                    self.assertEqual(int(counters["residual"]), 624*2048*4*4)
+                    self.assertEqual(int(counters["logits"]), 624*248320*4)

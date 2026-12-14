@@ -52,3 +52,4 @@
 - [x] 9.1 Compile typed layer operations, residual edges and part masks from the BMLX index.
 - [x] 9.2 Publish a versioned program and fragment inventory, and reject malformed downloads.
 - [x] 9.3 Implement direct graph-stage communication and expert socket ownership transfer.
+- [x] 9.4 Verify parity of one-stage and split execution, benchmark both wait policies and report AWS resource use.
