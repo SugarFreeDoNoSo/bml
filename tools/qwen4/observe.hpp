@@ -18,7 +18,8 @@ class Observation {
 
     static bool observe(ggml_tensor *t,bool ask,void *user) {
         auto &self=*static_cast<Observation*>(user);
-        bool residual=self.layers_out && self.row>=0 && !strncmp(t->name,"l_last-",7);
+        bool residual=self.layers_out && self.row>=0 && !strncmp(t->name,"l_last-",7)
+                      && t->name[7] && t->name[7+std::strspn(t->name+7,"0123456789")]=='\0';
         if (ask) {
             if (self.events) self.mark=now();
             return residual || self.events;

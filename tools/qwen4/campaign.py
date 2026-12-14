@@ -41,7 +41,7 @@ def restore(s3, bucket, release, directory):
 
     begin = time.monotonic()
     with ThreadPoolExecutor(4) as pool:
-        graph = pool.submit(s3_graph.restore, s3, bucket, release["graph"], bank, 3, directory)
+        graph = pool.submit(s3_graph.restore, s3, bucket, release["graph"], bank, 3, directory, 4)
         reads = list(pool.map(shard, (p for group in doc["shards"] for p in group)))
         core = graph.result()
     store.require(store.sha((directory/"graph.dag").read_bytes()) == release["dag"], "program")
@@ -83,13 +83,11 @@ def run(s3, bucket, tag, release):
             summary["cases"][name]["timings"] = suite_report.summarize_suite(log.read_text())
         save()
 
+    probes = []
     def probe(prompt, lanes, capture=True, threads=2):
         first = prompt if lanes == 1 else 1
         name = f"p{prompt}-b{lanes}-t{threads}" + ("" if capture else "-plain")
-        meta = dict(BMLX_REPLAY=str(root/"input.h1"), BMLX_REPLAY_DUMP=str(root/(name+".rp")))
-        if capture:
-            meta.update(BMLX_LAYER_DUMP=str(root/(name+".layers")), BMLX_TRACE_PROMPT=str(prompt))
-        execute(name, f"{first} {lanes} 8 8 1 {threads} 1", **meta)
+        probes.append(f"{first} {lanes} 8 {threads} {prompt if capture else -1} {root/name}")
         return name
 
     def diff(a, b, prompt, capture=True):
@@ -106,13 +104,23 @@ def run(s3, bucket, tag, release):
                      r["first_route"] and r["first_route"]["layer"]] for r in result.get("layers",[])])
         save()
 
+    checks = []
     for target in (1, 2):
         own = probe(target, 1)
         for width in (2, 4):
             paired = probe(target, width)
-            diff(own, paired, target)
+            checks.append((own, paired, target))
             if width == 2:
-                diff(paired, probe(target, width, False), target, False)
+                checks.append((paired, probe(target, width, False), target, False))
+    Path("probes.txt").write_text("\n".join(probes)+"\n")
+    try:
+        execute("forced", "1 1 8 8 1 2 1", BMLX_REPLAY=str(root/"input.h1"),
+                BMLX_REPLAY_SERIES=str(root/"probes.txt"))
+        for check in checks:
+            diff(*check)
+    except (subprocess.CalledProcessError, ValueError) as exc:
+        summary["probe_error"] = str(exc)
+        save()
     # Verify each prefill policy separately before the longer measurements.
     for output in ("full","auxiliary","selective"):
         name = "output-"+output

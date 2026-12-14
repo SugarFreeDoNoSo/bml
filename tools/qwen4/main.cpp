@@ -177,6 +177,7 @@ struct Run {
 #include "dag_runtime.hpp"
 #endif
 #include "suite.hpp"
+#include "service.hpp"
 
 #ifdef BMLX_GRAPH_ONLY
 #include "graph_entry.hpp"
@@ -228,7 +229,8 @@ int main(int argc,char **argv) try {
             cluster.sample=nullptr;
         }
         if (suite) {
-            run_suite(model,cluster);
+            if (auto *path=getenv("BMLX_SERVICE")) serve(model,cluster,path);
+            else run_suite(model,cluster);
         } else {
             run.generate(0,8,f);
             check(fgetc(f)==EOF && !ferror(f),"extra reference data");
