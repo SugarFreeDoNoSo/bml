@@ -5,5 +5,5 @@
 
 ## 2. Ohio
 - [x] 2.1 Verify all weights and save local reference logits.
-- [ ] 2.2 Load 16 workers and check nine produced positions.
-- [ ] 2.3 Time decode and verify teardown.
+- [x] 2.2 Load 16 workers and check nine produced positions.
+- [x] 2.3 Time decode and verify teardown.

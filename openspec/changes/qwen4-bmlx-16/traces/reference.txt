@@ -1,0 +1,16 @@
+MODEL seconds=0.320
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+REF pos=0 id=7172 elapsed=8.0932
+REF pos=1 id=303 elapsed=9.1670
+REF pos=2 id=864 elapsed=9.9047
+REF pos=3 id=5364 elapsed=10.8513
+REF pos=4 id=30 elapsed=11.7976
+REF pos=5 id=271 elapsed=12.6161
+REF pos=6 id=760 elapsed=13.8111
+REF pos=7 id=6511 elapsed=14.6731
+REF pos=8 id=314 elapsed=15.4058
+RUN rep=-1 prefill_s=8.093097 decode_n=8 decode_s=7.310816 tps=1.094269 wait_s=0.000000 ids=7172,303,864,5364,30,271,760,6511,314,
+OUTPUT  located in which region?
+
+The capital of
+COMPLETE

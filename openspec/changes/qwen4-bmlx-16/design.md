@@ -11,3 +11,7 @@ Prompt literal `The capital of Chile is`, sin plantilla ni tokens especiales. Un
 
 ## Risks
 La red y el reparto de CPU pueden variar entre ejecuciones. El tiempo de espera de una ronda incluye el cómputo remoto. Los datos solo caracterizan texto en contexto corto. El coordinador tiene un plazo de apagado con eliminación del disco, y cada tarea tiene un límite de tiempo. Al terminar se comprueban las tareas y la eliminación de los recursos del despliegue.
+
+## Extensión a 64 pasos
+
+Después de la prueba breve se repitió el despliegue con otro lote de 16 tareas y el prompt `Los primeros cien números primos son 2, 3, 5, 7, 11,`. La segunda versión del ejecutable hace un calentamiento con los mismos controles y luego un único ensayo de 64 pasos. El prefijo de nueve posiciones se contrasta con la referencia y el resto se valida por secuencia de respuestas, finitud, recuento y rango de tokens. No se extiende la conclusión de paridad numérica a las posiciones sin referencia.

@@ -1,0 +1,56 @@
+{
+  "region": "us-east-2",
+  "startUTC": "2026-12-14T02:49:58Z",
+  "terminateUTC": "2026-12-14T03:05:48Z",
+  "coordinator": "m7i-flex.large",
+  "concurrent_workers": 16,
+  "fargate": {
+    "tasks": 32,
+    "state": {
+      "STOPPED": 32
+    },
+    "exit": {
+      "0": 32
+    },
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "cpu_ram": [
+      [
+        "256",
+        "2048"
+      ]
+    ],
+    "image": [
+      "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    ],
+    "created": "2026-12-14T02:59:50.129000+00:00",
+    "stopped": "2026-12-14T03:05:47.932000+00:00",
+    "seconds": 4257.82
+  },
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9"
+  },
+  "sha256": {
+    "coord64": "251ecd922363b075fe7d4ccf9dc562f4847d377f0a8ae6e20cd0aa6a56a8ca76",
+    "long/reference.f32": "580092e7a25eb824a4db842e59f9a9eb7796d791ae4a79101d0c1ad409724d54",
+    "main.cpp": "72c547cf3db1934fc3a2a14708954bbbb7b2b051878daa839d189fc95dce60cf",
+    "wire.hpp": "ed2fcab0565d40bec0c75468e6b3edd0abbc84b4f85358b5a8f21a1339bc9ba5",
+    "cluster.hpp": "1c22559ba49c439a063538fb0b6861887015b768ee7f753009de7f81ddad42cd",
+    "worker.cpp": "1336172b8b49f6ad0a2862efc2459b4ff14205d258d9cbd0af074c1cc66609c1",
+    "coord": "481ad2633b70acab2c7a986c8fa55c0181db28b0ff3f04929f902d128460cf85",
+    "reference.f32": "bf6f9d7887a9543de00454d9319cb943aa2e5be5175a60daeb9b2d58425d76e1"
+  },
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.027123287671232878
+  },
+  "estimated_usd_before_credits_and_taxes": {
+    "ec2": 0.033746978691019794,
+    "tasks": 0.02839729394444444
+  }
+}
