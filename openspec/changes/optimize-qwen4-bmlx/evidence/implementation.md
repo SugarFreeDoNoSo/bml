@@ -88,3 +88,32 @@ El [resumen del perfil](local2.json) agrupa por operación los intervalos disjun
 | [4](prof-4.txt) | 161,447 | 72,028 | 22,632 | 62,799 | 3,986 | +88,11 % |
 
 Se aplaza la especialización desde Rust. `MUL_MAT` agrega proyecciones con pesos, dimensiones y tipos diferentes y `CUSTOM` contiene trabajo del banco. La familia dominante por sí sola no identifica una secuencia de operaciones repetida y costosa con forma y contrato estables. Para reabrir se requiere una captura por forma y tipo con perturbación inferior al umbral y paridad de la carga. En ese punto hay que comparar compilación, tamaño, tiempo de preparación, amortización, logits y tasa sostenida frente a la ruta genérica. No se atribuye mejora a código especializado.
+
+## Servicio con cuatro vCPU
+
+La tarea `matrix-long` descargó el modelo en 212,280 s y cargó el banco local en 117,207 s. El intervalo entre ambos incluyó el control de loopback. El procesador fue Intel Xeon Platinum 8259CL. Las cuentas de este apartado son medidas únicas en el mismo despliegue. Se fijaron entradas y rondas de llegada. La ronda no equivale a un desplazamiento fijo en segundos. Las tasas en esta sección cuentan los IDs entregados de respuestas terminadas, incluidos los primeros. El reloj de cada ensayo de servicio excluye crear el contexto.
+
+### Admisión
+
+[Doce trazas de servicio](fork-9-0.log) y [generador](../../../../tools/qwen4/service_matrix.py). Cada fila de resultados incluye cupo, generación del cupo, admisión y tiempos absolutos dentro del ensayo. Usar `service_report.py` para obtener por solicitud la cola, latencia del primer ID y percentiles 50, 95 y 99 entre IDs. Se completaron cuatro solicitudes por escenario. En cada ráfaga se descartaron dos por saturación y se canceló una. No se contabilizan sus IDs parciales. En la tabla se muestra el máximo tiempo al primer ID entre las completadas y el mayor p95 individual de intervalo entre IDs. Con cuatro solicitudes, el percentil 95 de primer ID coincide con el máximo.
+
+| Bloque | Simultáneas, primer ID (s) | Escalonadas, primer ID (s) | Ráfaga, primer ID (s) | Mayor p95 entre IDs de los tres escenarios (s) |
+|---|---:|---:|---:|---:|
+| 4 | 19,332 | 14,685 | 18,414 | 0,700 |
+| 8 | 17,344 | 10,796 | 16,543 | 1,097 |
+| 16 | 16,150 | 9,206 | 16,061 | 1,947 |
+| 32 | 15,578 | 8,481 | 15,453 | 3,563 |
+
+El bloque de 32 redujo el máximo de primer ID en los tres casos respecto a 8. Aumentó la pausa durante la generación por encima del límite de degradación. Se descarta su promoción. El de 4 protege mejor la continuidad y empeora la espera inicial. Conservar el bloque de 8 como control.
+
+### Prefijos y cancelación
+
+Para cuatro peticiones idénticas en dos ámbitos, [sin caché](fork-10-0.log) se tardaron 17,726 s. [128 MiB](fork-11-0.log) y [512 MiB](fork-12-0.log) dieron dos aciertos cada uno y tardaron 9,973 y 10,025 s. Se utilizaron 134.063.592 bytes de snapshots en cada caso. Los dos primeros accesos, uno por ámbito, fueron fallos. Coinciden las cuatro respuestas completas por ID.
+
+Se canceló la segunda continuación mientras la primera seguía activa. El mismo cupo recibió tres nuevas peticiones con generaciones sucesivas hasta la cuarta. Contra el [control sin copia](fork-13-0.log) se mantuvieron todos los estados finales e IDs, incluidos los previos a cancelar. [32 MiB](fork-14-0.log) no admitieron una copia. [128 MiB](fork-15-0.log) provocaron dos expulsiones y ningún acierto. [512 MiB](fork-16-0.log) admitieron 200.659.372 bytes y un acierto. El ensayo pasó de 21,899 a 17,990 s con 512 MiB. En el nivel de presión probado, fallar la admisión o expulsar una copia preservó las continuaciones. No se observó agotamiento del almacén activo de estados del backend. Se aplaza paginarlo hasta medir ese límite con historiales más largos y verificar serialización y reanudación parcial. La caché sigue siendo experimental y privada por contexto y ámbito.
+
+### Réplicas
+
+Comparar [una réplica](fork-7-0.log) con [dos](fork-8-0.log) [concurrentes](fork-8-1.log). Dos solicitudes, 24 IDs cada una, cuatro hilos en total y afinidad por prompt. Los pesos se comparten como páginas de solo lectura. El cronómetro del padre mide desde antes de crear los procesos hasta recoger el último. Una réplica tardó 15,621 s y dos tardaron 15,453 s. Coinciden los 48 IDs y ambas configuraciones terminaron las dos solicitudes. El tiempo al primer ID en el reloj interno de cada hijo fue 4,103 y 11,024 s con una réplica, 7,829 y 5,155 s con dos. La reducción de pared de 1,08 % es insuficiente para cambiar el valor predeterminado. La medición no demuestra disponibilidad frente a la pérdida del host.
+
+El costo marginal a USD 0,305265/h durante las ventanas de 15,621 y 15,453 s es USD 0,001325 y 0,001310 respectivamente. El costo del aprovisionamiento, pesos y espera se paga una sola vez para toda la matriz. Se informa por separado y no se acredita ahorro por ignorar ese tiempo.

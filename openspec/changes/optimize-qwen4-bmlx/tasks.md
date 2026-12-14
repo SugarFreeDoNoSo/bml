@@ -48,9 +48,9 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 
 
 - [x] 4.1 [S1] Implementar admisión por ronda con cupos versionados, cola limitada y cohortes cerradas de control. Probar saturación, cancelación, límites y EOG durante otra solicitud.
-- [ ] 4.2 [S1, S4] Intercalar prefill de 4, 8, 16 y 32 posiciones con decode. Medir cola, primer token, p50, p95 y p99 por solicitud ante llegadas simultáneas, escalonadas y en ráfaga.
-- [ ] 4.3 [S2] Evaluar caché de prefijos con ámbito de acceso y copia privada del estado híbrido. Probar incompatibilidad, expulsión y cancelación. Evaluar paginación si se verifica presión de memoria.
-- [ ] 4.4 [S3] Comparar una y dos réplicas con afinidad por solicitud. Registrar costos reales y disponibilidad. Evaluar más destinos solo con evidencia de saturación y contrato de reparto validado.
+- [x] 4.2 [S1, S4] Intercalar prefill de 4, 8, 16 y 32 posiciones con decode. Medir cola, primer token, p50, p95 y p99 por solicitud ante llegadas simultáneas, escalonadas y en ráfaga.
+- [x] 4.3 [S2] Evaluar caché de prefijos con ámbito de acceso y copia privada del estado híbrido. Probar incompatibilidad, expulsión y cancelación. Evaluar paginación si se verifica presión de memoria.
+- [x] 4.4 [S3] Comparar una y dos réplicas con afinidad por solicitud. Registrar costos reales y disponibilidad. Evaluar más destinos solo con evidencia de saturación y contrato de reparto validado.
 - [ ] 4.5 [S3, E3] Medir tiempo útil por etapa y factibilidad de cortes 16/24, 20/20 y 24/16. Justificar o descartar el ensayo de solapamiento frente a réplicas con recursos equivalentes.
 - [ ] 4.6 [S3] Si 4.5 lo permite, ensayar dos lotes independientes en vuelo, canales correlacionados y límite de pendientes. Inyectar resultados tardíos, cruces de sesión y pérdida de etapa. En caso contrario, registrar el impedimento y el criterio de reapertura.
 - [ ] 4.7 [S4, E4] Comparar finalistas a 1.024 y 2.048 pasos, ventanas de 256, fin natural y longitud fija. Validar conteos, repeticiones, calidad en corpus reservado y costo por respuesta aceptada.
