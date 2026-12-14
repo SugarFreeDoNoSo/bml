@@ -60,8 +60,15 @@ static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
     }
 }
 
+#ifdef BMLX_DAG
+#include "async_ffn.hpp"
+#endif
+
 ggml_tensor *bmlx_dispatch(ggml_context *ctx,ggml_tensor *x,ggml_tensor *ids,int layer) {
     check(layer>=0 && layer<layers,"layer");
+#ifdef BMLX_DAG
+    if (bmlx_overlap()) return async_dispatch(ctx,x,ids,layer);
+#endif
     ggml_tensor *args[]={x,ids};
     return ggml_custom_4d(ctx,GGML_TYPE_F32,width,top,x->ne[2],1,args,2,dispatch,
                           remote->local ? GGML_N_TASKS_MAX : 1,

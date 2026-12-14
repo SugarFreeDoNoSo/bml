@@ -8,6 +8,9 @@ int main(int argc,char **argv) try {
     check(probe || local || argc==nodes+2,"usage: bmlx-graph core.bmlx fd... | --resident | --check");
     llama_backend_init();
     Cluster cluster;
+#ifdef BMLX_DAG
+    Drain drain{cluster};
+#endif
     remote=&cluster;
     cluster.configure();
     check(!cluster.manifest.empty(),"expert manifest required");
@@ -47,6 +50,11 @@ int main(int argc,char **argv) try {
         else if (auto *path=getenv("BMLX_SERVICE")) serve(model,cluster,path);
         else run_suite(model,cluster);
 #ifdef BMLX_DAG
+        if (bmlx_overlap()) {
+            check(pending.joined && !pending.outstanding.valid() && !pending.failed,"missing joins");
+            printf("OVERLAP joined=%u remote_s=%.9f available_s=%.9f wait_s=%.9f\n",
+                   pending.joined,pending.elapsed,pending.concurrent,pending.wait);
+        }
         bmlx_dag::report();
 #endif
         if (first && !local) cluster.stop();

@@ -1,0 +1,808 @@
+{
+  "cpu": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "release": {
+    "core": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "bank": "1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f",
+    "graph": "93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1",
+    "workers": 4
+  },
+  "restore": {
+    "wall_s": 211.175505934,
+    "bundles": 68,
+    "bank_get_sum_s": 630.058192863
+  },
+  "comparisons": {
+    "p1-b1-t2_vs_p1-b2-t2": {
+      "first": {
+        "logits": 1,
+        "tolerance": 1,
+        "natural": 7,
+        "masked": 7,
+        "selected": 7,
+        "piece": 7
+      },
+      "choices": [
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          885,
+          1649
+        ],
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          34704,
+          1649
+        ]
+      ],
+      "layers": [
+        [
+          0,
+          null,
+          null
+        ],
+        [
+          1,
+          0,
+          12
+        ],
+        [
+          2,
+          0,
+          3
+        ],
+        [
+          3,
+          0,
+          20
+        ],
+        [
+          4,
+          0,
+          11
+        ],
+        [
+          5,
+          0,
+          8
+        ],
+        [
+          6,
+          0,
+          2
+        ],
+        [
+          7,
+          0,
+          3
+        ],
+        [
+          8,
+          0,
+          5
+        ]
+      ],
+      "sha256": "d9f91ae094eec10e8f24dbe5fcec3b2e7e3c0bc713636d47ae4dc5fcfc4cdca7",
+      "first_layer": {
+        "step": 1,
+        "first_residual": {
+          "layer": 0,
+          "rows": [
+            0,
+            0
+          ],
+          "maximum": 0.0009698867797851562,
+          "index": 6289,
+          "sha256": [
+            "f9908b973c5f6a3f733e22865420bbd88792da17b6917384c0a3e060b513c6fd",
+            "b25388d713536f55d611195ec10b8f283a746b50807945c5b68d3fe298d6044a"
+          ]
+        },
+        "first_route": {
+          "layer": 12,
+          "rows": [
+            0,
+            0
+          ],
+          "ids": [
+            [
+              206,
+              83,
+              225,
+              92,
+              43,
+              50,
+              203,
+              214
+            ],
+            [
+              206,
+              83,
+              225,
+              43,
+              92,
+              50,
+              203,
+              214
+            ]
+          ]
+        },
+        "outside_tolerance": 4,
+        "changed_routes": 5,
+        "changed_residuals": 40
+      },
+      "first_winner_change": {
+        "step": 7,
+        "position": 40,
+        "forced_id": 637,
+        "control": {
+          "row": 0,
+          "slot": 0,
+          "natural": 885,
+          "masked": 885,
+          "selected": 885,
+          "top_two": [
+            [
+              885,
+              17.485538482666016
+            ],
+            [
+              401,
+              17.275676727294922
+            ]
+          ],
+          "margin": 0.20986175537109375,
+          "logits_sha256": "d770e5a20891b8a3ba48ebbf239abef958a4180023c34eebf960fcf150d5cbd1",
+          "piece_sha256": "205affe096e79fa86060a418b646597e65484d5fbf69db3fc972fd93dd3aec4c"
+        },
+        "candidate": {
+          "row": 0,
+          "slot": 0,
+          "natural": 34704,
+          "masked": 34704,
+          "selected": 34704,
+          "top_two": [
+            [
+              34704,
+              17.385894775390625
+            ],
+            [
+              885,
+              17.361228942871094
+            ]
+          ],
+          "margin": 0.02466583251953125,
+          "logits_sha256": "a14ffd6f443b01cadeadd8fac44e88665a1f316f2d187ac198702518e821abf6",
+          "piece_sha256": "0000d39c64708c9ca434e9769514df325ed15bbfa22a49a37946781aea309062"
+        },
+        "max_abs_error": 1.4056415557861328,
+        "max_error_id": 11365,
+        "outside_tolerance": 224988
+      }
+    },
+    "p1-b2-t2_vs_p1-b2-t2-plain": {
+      "first": {
+        "logits": null,
+        "tolerance": null,
+        "natural": null,
+        "masked": null,
+        "selected": null,
+        "piece": null
+      },
+      "choices": [
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          34704,
+          1649
+        ],
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          34704,
+          1649
+        ]
+      ],
+      "layers": [],
+      "sha256": "7e1c075330bfd5eed2a7be1a81eeb6a27040b9e95099099959a364309fd5d2c5",
+      "first_layer": null
+    },
+    "p1-b1-t2_vs_p1-b4-t2": {
+      "first": {
+        "logits": 1,
+        "tolerance": 1,
+        "natural": 7,
+        "masked": 7,
+        "selected": 7,
+        "piece": 7
+      },
+      "choices": [
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          885,
+          1649
+        ],
+        [
+          637,
+          12371,
+          1649,
+          501,
+          7196,
+          11057,
+          637,
+          34704,
+          1649
+        ]
+      ],
+      "layers": [
+        [
+          0,
+          null,
+          null
+        ],
+        [
+          1,
+          0,
+          12
+        ],
+        [
+          2,
+          0,
+          3
+        ],
+        [
+          3,
+          0,
+          20
+        ],
+        [
+          4,
+          0,
+          11
+        ],
+        [
+          5,
+          0,
+          8
+        ],
+        [
+          6,
+          0,
+          2
+        ],
+        [
+          7,
+          0,
+          3
+        ],
+        [
+          8,
+          0,
+          5
+        ]
+      ],
+      "sha256": "1ddd15233fef90ce19601b85c64673f379efde18f9103ab43e06fa0f743defa3",
+      "first_layer": {
+        "step": 1,
+        "first_residual": {
+          "layer": 0,
+          "rows": [
+            0,
+            0
+          ],
+          "maximum": 0.0009698867797851562,
+          "index": 6289,
+          "sha256": [
+            "f9908b973c5f6a3f733e22865420bbd88792da17b6917384c0a3e060b513c6fd",
+            "b25388d713536f55d611195ec10b8f283a746b50807945c5b68d3fe298d6044a"
+          ]
+        },
+        "first_route": {
+          "layer": 12,
+          "rows": [
+            0,
+            0
+          ],
+          "ids": [
+            [
+              206,
+              83,
+              225,
+              92,
+              43,
+              50,
+              203,
+              214
+            ],
+            [
+              206,
+              83,
+              225,
+              43,
+              92,
+              50,
+              203,
+              214
+            ]
+          ]
+        },
+        "outside_tolerance": 4,
+        "changed_routes": 5,
+        "changed_residuals": 40
+      },
+      "first_winner_change": {
+        "step": 7,
+        "position": 40,
+        "forced_id": 637,
+        "control": {
+          "row": 0,
+          "slot": 0,
+          "natural": 885,
+          "masked": 885,
+          "selected": 885,
+          "top_two": [
+            [
+              885,
+              17.485538482666016
+            ],
+            [
+              401,
+              17.275676727294922
+            ]
+          ],
+          "margin": 0.20986175537109375,
+          "logits_sha256": "d770e5a20891b8a3ba48ebbf239abef958a4180023c34eebf960fcf150d5cbd1",
+          "piece_sha256": "205affe096e79fa86060a418b646597e65484d5fbf69db3fc972fd93dd3aec4c"
+        },
+        "candidate": {
+          "row": 0,
+          "slot": 0,
+          "natural": 34704,
+          "masked": 34704,
+          "selected": 34704,
+          "top_two": [
+            [
+              34704,
+              17.385894775390625
+            ],
+            [
+              885,
+              17.361228942871094
+            ]
+          ],
+          "margin": 0.02466583251953125,
+          "logits_sha256": "a14ffd6f443b01cadeadd8fac44e88665a1f316f2d187ac198702518e821abf6",
+          "piece_sha256": "0000d39c64708c9ca434e9769514df325ed15bbfa22a49a37946781aea309062"
+        },
+        "max_abs_error": 1.4056415557861328,
+        "max_error_id": 11365,
+        "outside_tolerance": 224988
+      }
+    },
+    "p2-b1-t2_vs_p2-b2-t2": {
+      "first": {
+        "logits": 0,
+        "tolerance": 0,
+        "natural": 3,
+        "masked": 3,
+        "selected": 3,
+        "piece": 3
+      },
+      "choices": [
+        [
+          2647,
+          159985,
+          11,
+          188208,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ],
+        [
+          2647,
+          159985,
+          11,
+          198848,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ]
+      ],
+      "layers": [
+        [
+          0,
+          16,
+          24
+        ],
+        [
+          1,
+          0,
+          9
+        ],
+        [
+          2,
+          0,
+          4
+        ],
+        [
+          3,
+          0,
+          5
+        ],
+        [
+          4,
+          0,
+          5
+        ],
+        [
+          5,
+          0,
+          9
+        ],
+        [
+          6,
+          0,
+          6
+        ],
+        [
+          7,
+          0,
+          8
+        ],
+        [
+          8,
+          0,
+          8
+        ]
+      ],
+      "sha256": "5c38b9469e13afc6fce5e035b75fcde8a749e612d95ef4909a67aacf89107d29",
+      "first_layer": {
+        "step": 0,
+        "first_residual": {
+          "layer": 16,
+          "rows": [
+            5,
+            5
+          ],
+          "maximum": 0.002745427191257477,
+          "index": 2147,
+          "sha256": [
+            "f91120953f666b17c6770bafdd36e64cf0cbf9225209fc54b98bc0e943df5afd",
+            "ec76db82153b828551da1a73cc808cb29832e5120860ac4bed413301179ad849"
+          ]
+        },
+        "first_route": {
+          "layer": 24,
+          "rows": [
+            5,
+            5
+          ],
+          "ids": [
+            [
+              214,
+              132,
+              224,
+              23,
+              1,
+              78,
+              208,
+              164
+            ],
+            [
+              214,
+              132,
+              224,
+              23,
+              1,
+              78,
+              208,
+              102
+            ]
+          ]
+        },
+        "outside_tolerance": 16,
+        "changed_routes": 7,
+        "changed_residuals": 24
+      },
+      "first_winner_change": {
+        "step": 3,
+        "position": 24,
+        "forced_id": 11,
+        "control": {
+          "row": 0,
+          "slot": 0,
+          "natural": 188208,
+          "masked": 188208,
+          "selected": 188208,
+          "top_two": [
+            [
+              188208,
+              16.241796493530273
+            ],
+            [
+              198848,
+              16.18085289001465
+            ]
+          ],
+          "margin": 0.060943603515625,
+          "logits_sha256": "65a79db3bae22297be1adea774f3c263352e7411fac506deae5a258abd0165c0",
+          "piece_sha256": "f85a07e905c11b7759a1f57831864f01e1be4bdba0dd5a794eebd706f0482e6b"
+        },
+        "candidate": {
+          "row": 1,
+          "slot": 1,
+          "natural": 198848,
+          "masked": 198848,
+          "selected": 198848,
+          "top_two": [
+            [
+              198848,
+              16.29570770263672
+            ],
+            [
+              188208,
+              16.280059814453125
+            ]
+          ],
+          "margin": 0.01564788818359375,
+          "logits_sha256": "c7bf73396d2b78641413acb8ec8a3884198a905fe94650d95d53c79266be867b",
+          "piece_sha256": "da7b7ca4b4fb1cb52173342190a159a41a57a83ea5ee3dfd68594d6578b4c89b"
+        },
+        "max_abs_error": 0.6583225727081299,
+        "max_error_id": 1544,
+        "outside_tolerance": 208399
+      }
+    },
+    "p2-b2-t2_vs_p2-b2-t2-plain": {
+      "first": {
+        "logits": null,
+        "tolerance": null,
+        "natural": null,
+        "masked": null,
+        "selected": null,
+        "piece": null
+      },
+      "choices": [
+        [
+          2647,
+          159985,
+          11,
+          198848,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ],
+        [
+          2647,
+          159985,
+          11,
+          198848,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ]
+      ],
+      "layers": [],
+      "sha256": "21bd9eaea189b7ca23a92ef13bc8c03012b59bb7c50b151d44324ded39e0470a",
+      "first_layer": null
+    },
+    "p2-b1-t2_vs_p2-b4-t2": {
+      "first": {
+        "logits": 0,
+        "tolerance": 0,
+        "natural": 3,
+        "masked": 3,
+        "selected": 3,
+        "piece": 3
+      },
+      "choices": [
+        [
+          2647,
+          159985,
+          11,
+          188208,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ],
+        [
+          2647,
+          159985,
+          11,
+          198848,
+          7702,
+          808,
+          15636,
+          11642,
+          11
+        ]
+      ],
+      "layers": [
+        [
+          0,
+          16,
+          24
+        ],
+        [
+          1,
+          0,
+          9
+        ],
+        [
+          2,
+          0,
+          4
+        ],
+        [
+          3,
+          0,
+          5
+        ],
+        [
+          4,
+          0,
+          5
+        ],
+        [
+          5,
+          0,
+          9
+        ],
+        [
+          6,
+          0,
+          6
+        ],
+        [
+          7,
+          0,
+          8
+        ],
+        [
+          8,
+          0,
+          8
+        ]
+      ],
+      "sha256": "5e24c6a53a00e723cc0040ce52baacb04f20d127f36bfdb9a567dd568867b2a2",
+      "first_layer": {
+        "step": 0,
+        "first_residual": {
+          "layer": 16,
+          "rows": [
+            5,
+            5
+          ],
+          "maximum": 0.002745427191257477,
+          "index": 2147,
+          "sha256": [
+            "f91120953f666b17c6770bafdd36e64cf0cbf9225209fc54b98bc0e943df5afd",
+            "ec76db82153b828551da1a73cc808cb29832e5120860ac4bed413301179ad849"
+          ]
+        },
+        "first_route": {
+          "layer": 24,
+          "rows": [
+            5,
+            5
+          ],
+          "ids": [
+            [
+              214,
+              132,
+              224,
+              23,
+              1,
+              78,
+              208,
+              164
+            ],
+            [
+              214,
+              132,
+              224,
+              23,
+              1,
+              78,
+              208,
+              102
+            ]
+          ]
+        },
+        "outside_tolerance": 16,
+        "changed_routes": 7,
+        "changed_residuals": 24
+      },
+      "first_winner_change": {
+        "step": 3,
+        "position": 24,
+        "forced_id": 11,
+        "control": {
+          "row": 0,
+          "slot": 0,
+          "natural": 188208,
+          "masked": 188208,
+          "selected": 188208,
+          "top_two": [
+            [
+              188208,
+              16.241796493530273
+            ],
+            [
+              198848,
+              16.18085289001465
+            ]
+          ],
+          "margin": 0.060943603515625,
+          "logits_sha256": "65a79db3bae22297be1adea774f3c263352e7411fac506deae5a258abd0165c0",
+          "piece_sha256": "f85a07e905c11b7759a1f57831864f01e1be4bdba0dd5a794eebd706f0482e6b"
+        },
+        "candidate": {
+          "row": 1,
+          "slot": 1,
+          "natural": 198848,
+          "masked": 198848,
+          "selected": 198848,
+          "top_two": [
+            [
+              198848,
+              16.29570770263672
+            ],
+            [
+              188208,
+              16.280059814453125
+            ]
+          ],
+          "margin": 0.01564788818359375,
+          "logits_sha256": "c7bf73396d2b78641413acb8ec8a3884198a905fe94650d95d53c79266be867b",
+          "piece_sha256": "da7b7ca4b4fb1cb52173342190a159a41a57a83ea5ee3dfd68594d6578b4c89b"
+        },
+        "max_abs_error": 0.6583225727081299,
+        "max_error_id": 1544,
+        "outside_tolerance": 208399
+      }
+    }
+  },
+  "history": "BMLXH1 248320 8 1 4\n1 637 12371 1649 501 7196 11057 637 34704\n2 2647 159985 11 198848 7702 808 15636 11642\n3 30925 3053 401 43110 10253 13 2831 637\n4 637 39719 401 2398 73407 179013 25 27368\n",
+  "history_sha256": "3295a46396e895cd7080d028946a1391392b6e44f1d68db0eefb44b49868faf8",
+  "commit": "44fb45fb90205154b86378ac3904c242cdf7a38b",
+  "binary_sha256": "8235bf9c0faefa2cccd3cffa7d739e902a3d6e9339dac3805eadeadec13ce7d9",
+  "tag": "local2"
+}

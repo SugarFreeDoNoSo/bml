@@ -19,6 +19,7 @@
 - [x] 4.3 Run 1, 2 and 4 sequences in a shared batch and compare continuations.
 - [x] 4.4 Compare lossless One/Magma root IDs, rANS and zlib on sampled GGUF frames.
 - [ ] 4.5 Isolate the numerical divergence of greedy text between batch sizes with fixed token histories and logits.
+  - [Forced-history regression at layers 0 and 16](../optimize-qwen4-bmlx/evidence/parity-ohio.json) and [executable assertions](../../../tools/test_qwen4_optimization.py). The first affected layer is known. Keep this open until the source and isolation of the numerical drift are resolved.
 
 ## 5. Grouped requests and long generation
 - [x] 5.1 Validate the combined dispatch and scatter with strided two-row inputs.

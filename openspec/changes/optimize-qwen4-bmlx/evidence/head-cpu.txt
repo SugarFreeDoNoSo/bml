@@ -1,0 +1,13 @@
+PACK stride=1680 padded=1728 bytes=417177600 extra=11919360 prepare_s=0.374909721
+HEAD pass=0 variant=0 block=248320 scratch=993280 isa=avx512 id=248 masked=0 project_s=0.018210058 copy_s=0.000058338 select_s=0.000027241 setup_s=0.000253503 rss_kib=831628
+HEAD pass=0 variant=1 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.017257766 copy_s=0.000000000 select_s=0.000037816 setup_s=0.000102765 rss_kib=831628
+HEAD pass=0 variant=2 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.016487348 copy_s=0.000000000 select_s=0.000038024 setup_s=0.000000241 rss_kib=831628
+HEAD pass=1 variant=0 block=248320 scratch=993280 isa=avx512 id=248 masked=0 project_s=0.017595162 copy_s=0.000055894 select_s=0.000027612 setup_s=0.000307374 rss_kib=831628
+HEAD pass=1 variant=1 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.018020989 copy_s=0.000000000 select_s=0.000064868 setup_s=0.000005508 rss_kib=831628
+HEAD pass=1 variant=2 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.016749292 copy_s=0.000000000 select_s=0.000037527 setup_s=0.000000231 rss_kib=831628
+HEAD pass=2 variant=0 block=248320 scratch=993280 isa=avx512 id=248 masked=0 project_s=0.021424073 copy_s=0.000063125 select_s=0.000029905 setup_s=0.000070997 rss_kib=831628
+HEAD pass=2 variant=1 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.021154090 copy_s=0.000000000 select_s=0.000039590 setup_s=0.000004266 rss_kib=831628
+HEAD pass=2 variant=2 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.017672274 copy_s=0.000000000 select_s=0.000038720 setup_s=0.000000251 rss_kib=831628
+HEAD pass=3 variant=0 block=248320 scratch=993280 isa=avx512 id=248 masked=0 project_s=0.017625056 copy_s=0.000058258 select_s=0.000026840 setup_s=0.000032509 rss_kib=831628
+HEAD pass=3 variant=1 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.019312329 copy_s=0.000000000 select_s=0.000038673 setup_s=0.000004547 rss_kib=831628
+HEAD pass=3 variant=2 block=4096 scratch=16384 isa=avx512 id=248 masked=0 project_s=0.017721712 copy_s=0.000000000 select_s=0.000039348 setup_s=0.000000240 rss_kib=831628

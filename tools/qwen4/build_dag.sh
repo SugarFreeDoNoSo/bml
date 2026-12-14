@@ -38,3 +38,9 @@ g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
 timeout 20 ./test-responses
 g++ -O2 -std=c++17 "$src/test_admission.cpp" -o test-admission
 timeout 20 ./test-admission
+g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
+    "$src/test_overlap.cpp" -o test-overlap -Wl,--start-group libgraph-base.a \
+    build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
+timeout 20 ./test-overlap
+g++ -O3 -std=c++17 -I llama/ggml/include "$src/head_probe.cpp" -o head-probe \
+    -Wl,--start-group libgraph-base.a build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread

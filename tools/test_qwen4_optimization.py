@@ -160,3 +160,39 @@ COMPLETE"""
             self.assertEqual(src.read_bytes(),data)
             with self.assertRaises(ValueError):
                 geometry.rebuild(b"{}",s3_artifacts.sha(b"-"),Path(tmp),key,len(data))
+
+
+class WorkerCorrelation(unittest.TestCase):
+    def test_correlation_uses_identity_and_local_clocks(self):
+        from qwen4 import dispatch_report
+        logs = [[f"EVAL {w} {i+1} {i} {10*w+i} {10*w+i+.01} {10*w+i+.02} 1 0 42 1"
+                 for i in (w,w+4)]+["COMPLETE"] for w in range(4)]
+        graph = dict(batches=[dict(sequence=8)],batch_s=.03,uncovered_s=.01,by_op_s={"CUSTOM":.02})
+        trace = ["GROUP 1 0 1 4 2 32960 65792 1 1.01 1.02","COMPLETE"]
+        report = dispatch_report.combine(graph,trace,logs)
+        self.assertEqual(report["evaluations"],8)
+        self.assertEqual(report["largest_owner"]["maximum"],2)
+        for bad in ("GROUP 1 0 1 4 3 32960 65792 1 1.01 1.02",
+                    "GROUP 1 0 1 4 2 32961 65792 1 1.01 1.02"):
+            with self.assertRaises(ValueError):
+                dispatch_report.combine(graph,[bad,"COMPLETE"],logs)
+        logs[2][1] = logs[2][0]
+        with self.assertRaises(ValueError):
+            dispatch_report.combine(graph,trace,logs)
+
+
+class PilotRegression(unittest.TestCase):
+    def test_layer_and_winner_are_different_events(self):
+        import hashlib
+        data = json.loads((PLAN.parent/"parity-ohio.json").read_text())
+        self.assertEqual(hashlib.sha256(data["history"].encode()).hexdigest(), data["history_sha256"])
+        for target, step, layer, position, a, b in ((1,1,0,7,885,34704),(2,0,16,3,188208,198848)):
+            for width in (2,4):
+                report = data["comparisons"][f"p{target}-b1-t2_vs_p{target}-b{width}-t2"]
+                self.assertEqual(report["first_layer"]["step"],step)
+                self.assertEqual(report["first_layer"]["first_residual"]["layer"],layer)
+                self.assertEqual(report["first"]["selected"],position)
+                self.assertEqual([s[position] for s in report["choices"]],[a,b])
+                self.assertGreater(report["first_winner_change"]["outside_tolerance"],0)
+            same = data["comparisons"][f"p{target}-b2-t2_vs_p{target}-b2-t2-plain"]
+            self.assertTrue(all(value is None for value in same["first"].values()))

@@ -61,6 +61,12 @@ struct Cluster {
     bool reuse=false, grouped=false;
     uint64_t requests=0;
     FILE *macros=nullptr;
+    FILE *timeline=nullptr;
+    void finish_timeline() {
+        if (!timeline) return;
+        check(fputs("COMPLETE\n",timeline)>=0 && !fclose(timeline),"timeline close");
+        timeline=nullptr;
+    }
     uint64_t avoided=0;
     FILE *sample=nullptr;
     unsigned cap=weight_limit;
@@ -346,6 +352,7 @@ struct Cluster {
         sequence+=n*top;
         const Plan plan(layer,n,router,router_stride);
         std::array<unsigned char,limit> packet;
+        uint64_t sent=0;
         std::array<Prepared,group_rows> prepared;
         if (packed) for (unsigned r=0;r<n;r++) {
             auto x=static_cast<const unsigned char *>(inputs)+r*input_stride;
@@ -373,8 +380,10 @@ struct Cluster {
             if (packed) h.type|=packed_flag;
             memcpy(packet.data(),&h,sizeof h);
             write_all(fd[i],packet.data(),sizeof h+h.size);
+            sent+=sizeof h+h.size;
             ++requests;
         }
+        const double dispatched=timeline?now():0;
         if (by_arrival) {
             collect_ready(fd,plan,layer,base,out);
             for (unsigned i=0;i<nodes;i++) calls[i]+=plan.counts[i];
@@ -388,7 +397,12 @@ struct Cluster {
             memcpy(out+job.index*width,y.data(),sizeof y);
             ++calls[i];
         }
-        barrier+=now()-start;
+        double end=now();
+        barrier+=end-start;
+        if (timeline)
+            fprintf(timeline,"GROUP %u %u %u %u %u %llu %llu %.9f %.9f %.9f\n",
+                    base,layer,n,plan.active,*std::max_element(plan.counts.begin(),plan.counts.end()),
+                    (unsigned long long)sent,(unsigned long long)(n*top*sizeof(Reply)),start,dispatched,end);
     }
 
     void compute(int layer,const float *x,const int32_t *ids,float *out) {

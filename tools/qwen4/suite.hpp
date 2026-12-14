@@ -262,7 +262,25 @@ void run_suite(llama_model *model,Cluster &c) {
         check(id<32 && (row>>first>>lanes>>steps>>chunk>>reuse>>threads),"bad BMLX_CASES");
         row>>std::ws;
         if (!row.eof()) check((row>>grouped) && !(row>>extra),"bad group option");
+#ifndef BMLX_SUITE_FIXTURE
+        if (auto *path=getenv("BMLX_DISPATCH_PROFILE")) {
+            check(!id && !c.local && grouped,"profile requires one remote grouped warm-up");
+#ifdef BMLX_DAG
+            check(bmlx_dag::program.stage==3,"dispatch profile needs single stage");
+#endif
+            c.timeline=fopen(path,"wx");
+            check(c.timeline,"dispatch profile");
+            unsetenv("BMLX_DISPATCH_PROFILE");
+        }
+#endif
         trial(model,c,id++,first,lanes,steps,chunk,reuse,threads,grouped);
+#ifndef BMLX_SUITE_FIXTURE
+        c.finish_timeline();
+        if (id==1 && getenv("BMLX_PROFILE_ONCE")) {
+            observation.close();
+            unsetenv("BMLX_PROFILE");
+        }
+#endif
     }
     check(id>0,"no cases");
 #ifndef BMLX_SUITE_FIXTURE

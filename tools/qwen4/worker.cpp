@@ -99,7 +99,13 @@ int main(int argc,char **argv) try {
         trace=fopen(file.c_str(),"wx");
         check(trace,"cannot open worker profile");
     }
+    const auto *max_trace=getenv("BMLX_WORKER_PROFILE_LIMIT");
+    const auto limit_id=max_trace?std::stoul(max_trace):UINT32_MAX;
     auto eval=[&](Header h,const Vector &x,bool final,Prepared *input=nullptr) {
+        if (trace && h.row>limit_id) {
+            check(fputs("COMPLETE\n",trace)>=0 && !fclose(trace),"partial worker profile");
+            trace=nullptr;
+        }
         auto &result=results[pending++];
         auto begin=trace?now():0;
         if (input) evaluate_packed(bank[h.key/nodes],*input,result.values.data());
