@@ -14,7 +14,13 @@
 #include <vector>
 
 namespace bmlx {
-constexpr int width=2048, hidden=512, layers=40, experts=256, top=8, nodes=16;
+#ifndef BMLX_WORKERS
+#define BMLX_WORKERS 4
+#endif
+constexpr int width=2048, hidden=512, layers=40, experts=256, top=8;
+constexpr int nodes=BMLX_WORKERS;
+static_assert(nodes==4 || nodes==16, "supported topologies: 4 or 16");
+static_assert(experts%nodes==0, "expert assignment must be balanced");
 constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
 constexpr int port=19482;
 enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop};

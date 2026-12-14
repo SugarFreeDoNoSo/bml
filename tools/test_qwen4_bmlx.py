@@ -44,3 +44,15 @@ class QwenTrace(unittest.TestCase):
             summarize(self.local, prefix + row.replace("7,8,", "7,9,"))
         with self.assertRaises(ValueError):
             summarize(self.local, prefix + row.replace("1320,", "200,"))
+
+    def test_four_threads_and_balanced_residency(self):
+        inventory = "".join(f"WORKER id={i} threads=1 experts=2560 rss_kib=4567000\n"
+                            for i in range(4))
+        old = "".join(f"JOIN {i}\n" for i in range(4, 16))
+        data = self.remote.replace(old, inventory).replace("nodes=16", "nodes=4")
+        data = data.replace("200,"*16, "800,"*4)
+        self.assertEqual(summarize(self.local, data)["tokens_per_s"], 4)
+        for before, after in [("threads=1", "threads=2"), ("experts=2560", "experts=640"),
+                              ("id=2 ", "id=1 "), (inventory, ""), ("800,", "799,")]:
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                summarize(self.local, data.replace(before, after, 1))

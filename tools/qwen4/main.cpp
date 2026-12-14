@@ -159,8 +159,8 @@ int main(int argc,char **argv) try {
         run.generate(0,8,f);
         check(fgetc(f)==EOF && !ferror(f),"extra reference data");
         fclose(f);
-        if (std::getenv("BMLX_LONG")) run.generate(1,64,nullptr);
-        else for (int i=1;i<=3;i++) run.generate(i,8,nullptr);
+        const int steps=std::getenv("BMLX_LONG") ? 64 : 8;
+        for (int i=1;i<=3;i++) run.generate(i,steps,nullptr);
         cluster.stop();
     }
     llama_model_free(model);

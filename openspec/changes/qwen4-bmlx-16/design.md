@@ -15,3 +15,7 @@ La red y el reparto de CPU pueden variar entre ejecuciones. El tiempo de espera 
 ## Extensión a 64 pasos
 
 Después de la prueba breve se repitió el despliegue con otro lote de 16 tareas y el prompt `Los primeros cien números primos son 2, 3, 5, 7, 11,`. La segunda versión del ejecutable hace un calentamiento con los mismos controles y luego un único ensayo de 64 pasos. El prefijo de nueve posiciones se contrasta con la referencia y el resto se valida por secuencia de respuestas, finitud, recuento y rango de tokens. No se extiende la conclusión de paridad numérica a las posiciones sin referencia.
+
+## Comparación con un proceso monohilo por vCPU
+
+Se conserva el coordinador m7i-flex.large y el presupuesto total de 4 vCPU y 32 GiB para expertos. Cuatro tareas de 1 vCPU y 8 GiB reciben 2.560 expertos cada una. Se usa el mismo GGUF, prompt de 23 tokens, selección greedy, calentamiento con referencia y tres repeticiones de 64 pasos. Se comparan los IDs completos con el ensayo histórico. La comparación usa despliegues sucesivos, por lo que pueden influir el host y las condiciones de red. El reparto cambia el número de respuestas por proceso y conserva los ocho despachos por capa.

@@ -1,7 +1,19 @@
 #include "wire.hpp"
 #include <sys/resource.h>
+#include <fstream>
+#include <string>
 extern "C" void ggml_vec_swiglu_f32(int, float *, const float *, const float *);
 using namespace bmlx;
+
+// Linux reports kernel threads for this process, not host CPU availability.
+static unsigned thread_count() {
+    std::ifstream status("/proc/self/status");
+    std::string line;
+    while (std::getline(status,line)) {
+        if (line.rfind("Threads:",0)==0) return std::stoul(line.substr(8));
+    }
+    throw std::runtime_error("missing thread count");
+}
 
 int main(int argc,char **argv) try {
     check(argc==2,"usage: bmlx-worker coordinator-ip");
@@ -20,7 +32,7 @@ int main(int argc,char **argv) try {
     }
     check(fd>=0,"connection timeout");
     auto hello=receive(fd);
-    check(hello.kind==Ready && hello.key<nodes,"worker id");
+    check(hello.kind==Ready && hello.key<nodes && hello.count==nodes,"worker id");
     std::vector<std::array<Matrix,3>> bank(layers*experts/nodes);
     for (;;) {
         auto h=receive(fd);
@@ -32,6 +44,8 @@ int main(int argc,char **argv) try {
         for (unsigned k=0;k<3;k++) check(e[k].rows==nrows(k),"incomplete shard");
     rusage usage{};
     getrusage(RUSAGE_SELF,&usage);
+    hello.type=thread_count();
+    check(hello.type==1,"worker must use one thread");
     hello.count=bank.size();
     hello.row=usage.ru_maxrss;
     write_all(fd,&hello,sizeof hello);
@@ -55,6 +69,7 @@ int main(int argc,char **argv) try {
         write_all(fd,&h,sizeof h);
         write_all(fd,y.data(),sizeof y);
     }
+    check(thread_count()==1,"worker thread count changed");
     close(fd);
     return 0;
 } catch (const std::exception &e) {

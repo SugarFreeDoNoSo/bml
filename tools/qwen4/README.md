@@ -4,9 +4,18 @@ Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd68
 
 ## Qué se distribuye
 
-El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo local usa el grafo original. El modo distribuido sustituye ese cálculo por ocho solicitudes por capa. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. No se trata de una implementación integral de Qwen4 en Rust.
+El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo local usa el grafo original. El modo distribuido sustituye ese cálculo por ocho solicitudes por capa. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. El adaptador experimental usa C++ en Linux x86-64.
 
-Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker de índice `id % 16` asignado por orden de conexión. Cada worker recibe 640 expertos. Se envían primero las ocho solicitudes y se reúnen las respuestas en el orden del router. Una tarea puede recibir varias solicitudes de una ronda. Se comprueba la secuencia y se aborta si no llegan las 320 respuestas de un paso.
+Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker de índice `id % N` asignado por orden de conexión. N es la cantidad de workers. Cada proceso atiende una conexión y calcula sus expertos en un solo hilo. El coordinador usa dos hilos de CPU en ambos casos. Se envían primero las ocho solicitudes y se reúnen las respuestas en el orden del router. Una tarea puede recibir varias solicitudes de una ronda. Se comprueba la secuencia y se aborta si no llegan las 320 respuestas de un paso.
+
+## Un worker por hilo de cálculo
+
+| Configuración de compilación | vCPU por tarea | GiB por tarea | Expertos por proceso | Tareas |
+|---|---:|---:|---:|---:|
+| `BMLX_WORKERS=4` (predeterminada) | 1 | 8 | 2.560 | 4 |
+| `BMLX_WORKERS=16` (piloto anterior) | 0,25 | 2 | 640 | 16 |
+
+El coordinador y los workers se compilan con la misma configuración. Al conectar se comprueba la cantidad de procesos esperada y cada uno informa de sus hilos mediante `/proc/self/status` después de cargar. Una tarea de Fargate con 1 vCPU ofrece una cuota de CPU. La ubicación física de sus hilos depende del planificador.
 
 ## Compilación reproducible
 
@@ -16,7 +25,7 @@ Linux x86-64 con AVX2, GCC con libstdc++ estática, CMake, Make, Git, Python 3 y
 src="$(pwd)/tools/qwen4"
 work=$(mktemp -d)
 cd "$work"
-bash "$src/build.sh"
+BMLX_WORKERS=4 bash "$src/build.sh"
 ```
 
 El script genera `coord`, `worker` y `test_wire`. La prueba verifica el recorrido de filas por sockets, el límite por bloque, los bytes originales y el rechazo de registros truncados, repetidos o fuera de orden.
@@ -43,15 +52,15 @@ unset BMLX_LONG
 timeout 1100 ../coord distributed ../Qwen4-35B-A3B-Q4_K_M-*.gguf >distributed.txt 2>distributed.err
 ```
 
-Una vez que aparezca `LISTEN` en el archivo distribuido, iniciar **16 procesos** con el mismo binario en la red privada. Cada uno recibe únicamente la dirección IPv4 del coordinador. Establecer un límite de tiempo externo al proceso. Un ejemplo para cada tarea es `timeout 1080 ./worker "$COORDINATOR_IP"`. Se necesitan al menos 2 GiB provisionados por tarea en el experimento. Los procesos terminan al recibir el fin de sesión o al cerrarse la conexión. El coordinador concede 240 s para reunir los 16 procesos. Los workers reintentan la conexión durante 90 s.
+Una vez que aparezca `LISTEN` en el archivo distribuido, iniciar **4 procesos** (16 para el piloto anterior) con el mismo binario en la red privada. Cada uno recibe únicamente la dirección IPv4 del coordinador. Establecer un límite de tiempo externo al proceso. Un ejemplo para cada tarea es `timeout 1080 ./worker "$COORDINATOR_IP"`. Usar la memoria por tarea de la tabla. Los procesos terminan al recibir el fin de sesión o al cerrarse la conexión. El coordinador concede 240 s para reunir todos los procesos. Los workers reintentan la conexión durante 90 s.
 
 ```sh
 python3 "$src/validate.py" reference.txt distributed.txt >summary.json
 ```
 
-Para el segundo ensayo sustituir `short` por `long` y `unset BMLX_LONG` por `export BMLX_LONG=1`. La verificación de logits cubre el calentamiento de nueve posiciones. El validador contrasta el prefijo de la repetición larga y comprueba los 64 pasos por conteo de tokens y respuestas remotas. Las posiciones posteriores a la novena no tienen comparación de logits independiente.
+Para el segundo ensayo sustituir `short` por `long` y `unset BMLX_LONG` por `export BMLX_LONG=1`. La verificación de logits cubre el calentamiento de nueve posiciones. Se miden tres repeticiones después del calentamiento. El validador contrasta el prefijo de cada repetición, exige igualdad de la secuencia completa entre repeticiones y comprueba los 64 pasos por conteo de tokens y respuestas remotas. También admite la traza histórica de una repetición con 16 workers. Las posiciones posteriores a la novena no tienen comparación de logits independiente.
 
-## Despliegue ensayado
+## Despliegue inicial con 16 workers
 
 Ohio, una zona de disponibilidad. El coordinador m7i-flex.large tenía un disco gp3 de 60 GiB con lectura configurada hasta 500 MiB/s, un plazo de apagado de 85 minutos y eliminación del volumen al terminar. Las 16 tareas Fargate Linux x86-64 tenían 0,25 vCPU y 2 GiB por tarea. El transporte del modelo usa únicamente TCP privado en 19482. La corrida descargó el ejecutable de cada tarea desde un directorio temporal aislado del coordinador en el puerto privado 19483 y verificó SHA-256 antes de iniciarlo. Otra opción es incluir el mismo ejecutable directamente en la imagen de los workers. Los scripts de este directorio no aprovisionan recursos.
 

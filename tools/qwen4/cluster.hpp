@@ -36,6 +36,7 @@ struct Cluster {
             Header hello;
             hello.kind=Ready;
             hello.key=i;
+            hello.count=nodes;
             write_all(fd[i],&hello,sizeof hello);
             printf("JOIN %u\n",i);
         }
@@ -118,6 +119,8 @@ struct Cluster {
             write_all(fd[i],&h,sizeof h);
             auto ack=receive(fd[i]);
             check(ack.kind==Ready && ack.key==i && ack.count==layers*experts/nodes,"ack");
+            check(ack.type==1,"worker thread count");
+            printf("WORKER id=%u threads=%u experts=%u rss_kib=%u\n",i,ack.type,ack.count,ack.row);
             peak=std::max(peak,ack.row);
         }
         printf("RESIDENT nodes=%d max_bytes=%llu max_rss_kib=%u seconds=%.4f\n",

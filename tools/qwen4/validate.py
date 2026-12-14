@@ -40,26 +40,34 @@ def summarize(reference, distributed):
     ids = numbers(ref["ids"])
     require(len(ids) == 9 and int(ref["rep"]) == -1, "local reference")
     resident = single(distributed, "RESIDENT")
-    require(int(resident["nodes"]) == 16, "workers")
+    count = int(resident["nodes"])
+    require(count in (4, 16), "workers")
+    workers = records(distributed, "WORKER")
+    if count == 4 or workers:  # Older 16-worker traces predate thread telemetry.
+        require([int(w["id"]) for w in workers] == list(range(count)), "worker inventory")
+        for worker in workers:
+            require(int(worker["threads"]) == 1, "single-threaded worker")
+            require(int(worker["experts"]) == 40*256//count, "shard size")
     require([int(line.split()[1]) for line in distributed.splitlines()
-             if line.startswith("JOIN ")] == list(range(16)), "worker joins")
+             if line.startswith("JOIN ")] == list(range(count)), "worker joins")
     checks = records(distributed, "CHECK")
     require(len(checks) == len(ids), "logit checks")
     for item, token in zip(checks, ids):
         require(int(item["got"]) == int(item["ref"]) == token and int(item["bad"]) == 0
                 and math.isfinite(float(item["max_abs"])), "logit mismatch")
     runs = records(distributed, "RUN")
-    long_run = len(runs) == 2 and int(runs[-1]["decode_n"]) == 64
-    reps = [0, 1] if long_run else [0, 1, 2, 3]
+    long_run = bool(runs) and int(runs[-1]["decode_n"]) == 64
+    reps = [0, 1] if long_run and count == 16 and len(runs) == 2 else [0, 1, 2, 3]
     require([int(row["rep"]) for row in runs] == reps, "repetitions")
     samples = []
+    sequence = None
     for r in runs:
         steps = 64 if long_run and int(r["rep"]) else 8
         actual = numbers(r["ids"])
         require(len(actual) == steps+1 and actual[:9] == ids, "greedy sequence")
         require(all(0 <= i < int(prompt["vocab"]) for i in actual), "token range")
         calls = numbers(r["calls"])
-        require(len(calls) == 16 and min(calls) > 0 and sum(calls) == (n+steps)*40*8,
+        require(len(calls) == count and min(calls) > 0 and sum(calls) == (n+steps)*40*8,
                 "remote coverage")
         seconds = float(r["decode_s"])
         prefill = float(r["prefill_s"])
@@ -68,6 +76,9 @@ def summarize(reference, distributed):
                 0 < prefill < math.inf and 0 < wait <= seconds, "timings")
         require(math.isclose(float(r["tps"]), steps/seconds, rel_tol=0.0001), "rate")
         if int(r["rep"]):
+            if sequence is None:
+                sequence = actual
+            require(actual == sequence, "non-reproducible sequence")
             samples.append(dict(decode_s=seconds, decode_tokens=steps, prefill_s=prefill, moe_s=wait,
                                 tokens_per_s=steps/seconds, calls_including_prompt=calls))
     total = sum(x["decode_s"] for x in samples)
