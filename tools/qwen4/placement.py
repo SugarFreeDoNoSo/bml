@@ -13,6 +13,7 @@ else:
 def cases(log):
     data = summarize_suite(log)
     result = {}
+    local = int(records(log,"RESIDENT")[0]["nodes"])==1
     for row in data:
         if row["steps"]!=8:
             continue
@@ -26,7 +27,9 @@ def cases(log):
         result[key] = dict(ids=ids, decode_tps=row["aggregate_tps"],
             elapsed=row["prefill_s"]+row["decode_s"], p95_ms=row["p95_step_ms"],
             peak_rss_kib=row["peak_rss_kib"],major=row["major_faults"],
-            steps=sum(row["steps_per_lane"]))
+            cpu_cores=row["cpu_cores"], prefill_s=row["prefill_s"], decode_s=row["decode_s"],
+            steps=sum(row["steps_per_lane"]), request_bytes=row["request_bytes"],
+            reply_bytes=0 if local else 8224*row["evaluations"])
     require(set(result)=={f"threads{t}-batch{b}" for t in (2,4) for b in (1,2,4)}, "placement coverage")
     return result
 
@@ -41,7 +44,10 @@ def compare(variants, reference):
             row["same_ids"] = row["ids"]==baseline[k]["ids"]
             row["output_sha256"] = hashlib.sha256(json.dumps(row.pop("ids")).encode()).hexdigest()
             row["case_usd"] = rate*row["elapsed"]/3600
-        report[name] = dict(usd_h=rate,cases=rows)
+        report[name] = dict(usd_h=rate,cases=rows,
+                            cohort_usd=sum(row["case_usd"] for row in rows.values()),
+                            graph_peak_kib=max(row["peak_rss_kib"] for row in rows.values()),
+                            worker_peaks_at_load_kib=[int(w["rss_kib"]) for w in records(log,"WORKER")])
     return report
 
 
