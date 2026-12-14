@@ -1,5 +1,5 @@
 #pragma once
-#include "wire.hpp"
+#include "plan.hpp"
 #include <gguf.h>
 #include <algorithm>
 #include <memory>
@@ -18,6 +18,22 @@ struct Cluster {
     FILE *macros=nullptr;
     uint64_t avoided=0;
     FILE *sample=nullptr;
+    unsigned cap=weight_limit;
+    uint64_t frames_sent=0;
+    std::vector<Expert> bank;
+    bool local=false;
+
+    void configure() {
+        const auto *value=std::getenv("BMLX_WEIGHT_KIB");
+        const std::string choice=value ? value : "1024";
+        check(choice=="24" || choice=="256" || choice=="1024","invalid BMLX_WEIGHT_KIB");
+        cap=1024*std::stoul(choice);
+        if (sample) cap=limit; // archives and historical probes keep v2 framing
+        if (local) {
+            check(!sample && !macros,"sampling requires TCP");
+            bank.resize(layers*experts);
+        }
+    }
 
     Cluster() { fd.fill(-1); }
     ~Cluster() { for (int s:fd) if (s>=0) close(s); }
@@ -52,7 +68,7 @@ struct Cluster {
     void pack(unsigned key, unsigned kind, ggml_type type, const unsigned char *src,
               std::vector<unsigned char> &out) {
         const size_t stride=ggml_row_size(type,ncols(kind));
-        const unsigned step=(limit-sizeof(Header))/stride;
+        const unsigned step=(cap-sizeof(Header))/stride;
         if (macros && key%experts==0 && (key/experts)%13==0) {
             Header h;
             h.key=key;
@@ -78,6 +94,7 @@ struct Cluster {
                 check(fwrite(p,1,sizeof h,sample)==sizeof h &&
                       fwrite(src,1,h.size,sample)==h.size,"sample write");
             }
+            ++frames_sent;
             out.insert(out.end(),p,p+sizeof h);
             out.insert(out.end(),src+stride*row,src+stride*row+h.size);
         }
@@ -116,22 +133,56 @@ struct Cluster {
                 check(size*experts==gguf_get_tensor_size(g,id),"tensor bytes");
                 check(!fseeko(file.get(),gguf_get_data_offset(g)+gguf_get_tensor_offset(g,id),
                               SEEK_SET),"seek");
-                std::vector<unsigned char> data(size),frames;
-                frames.reserve(size+size/16);
+                std::vector<unsigned char> data(sizeof(Header)+size),frames;
+                auto *src=data.data()+sizeof(Header);
                 for (unsigned e=0;e<experts;e++) {
-                    check(fread(data.data(),1,size,file.get())==size,"short projection");
+                    check(fread(src,1,size,file.get())==size,"short projection");
                     const unsigned key=layer*experts+e, node=owner(key);
-                    frames.clear();
-                    pack(key,k,type,data.data(),frames);
-                    if (fused) pack(key,Up,type,data.data()+size/2,frames);
-                    write_all(fd[node],frames.data(),frames.size());
-                    bytes[node]+=frames.size();
+                    if (local) {
+                        const auto len=fused ? size/2 : size;
+                        for (unsigned j=0;j<(fused?2u:1u);++j) {
+                            auto &m=bank[key][k+j];
+                            m.type=type;
+                            m.rows=nrows(k+j);
+                            m.data.assign(src+j*len,src+(j+1)*len);
+                        }
+                        bytes[node]+=size;
+                    } else if (!fused && !sample && !macros && data.size()<=cap) {
+                        // Reserve the header before reading. No second payload copy.
+                        Header h;
+                        h.key=key;
+                        h.kind=k;
+                        h.type=type;
+                        h.count=nrows(k);
+                        h.size=size;
+                        memcpy(data.data(),&h,sizeof h);
+                        write_all(fd[node],data.data(),data.size());
+                        bytes[node]+=data.size();
+                        ++frames_sent;
+                    } else {
+                        frames.clear();
+                        pack(key,k,type,src,frames);
+                        if (fused) pack(key,Up,type,src+size/2,frames);
+                        write_all(fd[node],frames.data(),frames.size());
+                        bytes[node]+=frames.size();
+                    }
                 }
                 if (++tensors%10==1) printf("PACK %u %s %s %.3f\n",tensors,name,
                                              ggml_type_name(type),now()-begin);
             }
         }
         for (const auto &row:seen) for (bool ok:row) check(ok,"missing projection");
+        uint64_t total=0;
+        for (auto size:bytes) total+=size;
+        printf("TRANSFER mode=%s cap=%u frames=%llu payload=%llu\n",
+               local?"shared":"tcp",local?0:cap,(unsigned long long)frames_sent,
+               (unsigned long long)(total-frames_sent*sizeof(Header)));
+        if (local) {
+            for (const auto &e:bank) for (unsigned k=0;k<3;++k)
+                check(e[k].rows==nrows(k),"incomplete bank");
+            printf("RESIDENT nodes=1 bytes=%llu seconds=%.4f\n",(unsigned long long)total,now()-begin);
+            return;
+        }
         unsigned peak=0;
         for (unsigned i=0;i<nodes;i++) {
             Header h;
@@ -153,29 +204,19 @@ struct Cluster {
         check(n && n<=group_rows && layer<layers && sequence<UINT32_MAX-2*slots,"group range");
         const unsigned base=sequence+1;
         sequence+=n*top;
-        std::array<std::array<Slot,slots>,nodes> jobs;
-        std::array<unsigned,nodes> counts{},masks{};
-        for (unsigned r=0;r<n;++r) {
-            auto ids=reinterpret_cast<const int32_t *>(
-                static_cast<const unsigned char *>(router)+r*router_stride);
-            for (unsigned j=0;j<top;++j) {
-                check(ids[j]>=0 && ids[j]<experts,"group id");
-                const unsigned e=ids[j], i=owner(layer*experts+e);
-                jobs[i][counts[i]++]={r*top+j,e};
-                masks[i]|=1u<<r;
-            }
-        }
+        const Plan plan(layer,n,router,router_stride);
         std::array<unsigned char,limit> packet;
-        for (unsigned i=0;i<nodes;++i) if (counts[i]) {
+        for (unsigned w=0;w<plan.active;++w) {
+            const unsigned i=plan.order[w];
             Header h;
             h.kind=Group;
             h.key=layer;
             h.row=base;
-            h.count=counts[i];
+            h.count=plan.counts[i];
             h.size=h.count*sizeof(Slot);
             auto *data=packet.data()+sizeof h;
-            memcpy(data,jobs[i].data(),h.size);
-            for (unsigned r=0;r<n;++r) if (masks[i]&(1u<<r)) {
+            memcpy(data,plan.jobs[i].data(),h.size);
+            for (unsigned r=0;r<n;++r) if (plan.masks[i]&(1u<<r)) {
                 memcpy(data+h.size,static_cast<const unsigned char *>(inputs)+r*input_stride,
                        sizeof(Vector));
                 ++h.type;
@@ -186,8 +227,8 @@ struct Cluster {
             write_all(fd[i],packet.data(),sizeof h+h.size);
             ++requests;
         }
-        for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<counts[i];++j) {
-            const Slot job=jobs[i][j];
+        for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<plan.counts[i];++j) {
+            const Slot job=plan.jobs[i][j];
             const auto h=receive(fd[i]);
             check(h.kind==Eval && h.key==layer*experts+job.expert && h.row==base+job.index &&
                   h.size==sizeof(Vector) && !h.type && !h.count,"group reply");
@@ -239,6 +280,7 @@ struct Cluster {
         barrier+=now()-t;
     }
     void stop() {
+        if (local) return;
         Header h;
         h.kind=Stop;
         for (int s:fd) write_all(s,&h,sizeof h);

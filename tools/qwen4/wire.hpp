@@ -13,6 +13,8 @@
 #include <stdexcept>
 #include <vector>
 
+extern "C" void ggml_vec_swiglu_f32(int, float *, const float *, const float *);
+
 namespace bmlx {
 #ifndef BMLX_WORKERS
 #define BMLX_WORKERS 4
@@ -22,6 +24,7 @@ constexpr int nodes=BMLX_WORKERS;
 static_assert(nodes==4 || nodes==16, "supported topologies: 4 or 16");
 static_assert(experts%nodes==0, "expert assignment must be balanced");
 constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
+constexpr unsigned weight_limit=1024*1024;
 constexpr int port=19482;
 enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse, Group};
 struct Header {
@@ -67,7 +70,8 @@ inline void read_all(int fd, void *buf, size_t n) {
 inline Header receive(int fd) {
     Header h;
     read_all(fd,&h,sizeof h);
-    check(h.tag==magic && h.ver==version && h.size<=limit-sizeof h,"bad record");
+    check(h.tag==magic && h.ver==version && h.kind<=Group &&
+          h.size<=(h.kind<=Down ? weight_limit : limit)-sizeof h,"bad record");
     return h;
 }
 inline bool supported(uint32_t t) {
@@ -134,7 +138,7 @@ struct Matrix {
         const auto t=static_cast<ggml_type>(h.type);
         const size_t stride=ggml_row_size(t,ncols(h.kind));
         check(h.row==rows && h.count && h.count<=nrows(h.kind)-rows &&
-              h.size==h.count*stride && h.size<=limit-sizeof h &&
+              h.size==h.count*stride && h.size<=weight_limit-sizeof h &&
               (!rows || t==type),"bad row coverage");
         type=t;
         if (!rows) data.resize(nrows(h.kind)*stride);
@@ -152,4 +156,13 @@ struct Matrix {
         for (unsigned r=0;r<rows;r++) dot(cols,out+r,0,data.data()+stride*r,0,scratch,0,1);
     }
 };
+using Expert=std::array<Matrix,3>;
+inline void evaluate(const Expert &e,const float *x,float *y) {
+    float gate[hidden],up[hidden],act[hidden];
+    e[Gate].multiply(width,x,gate);
+    e[Up].multiply(width,x,up);
+    ggml_vec_swiglu_f32(hidden,act,gate,up);
+    e[Down].multiply(hidden,act,y);
+    for (int j=0;j<width;++j) check(std::isfinite(y[j]),"non-finite projection");
+}
 } // namespace bmlx

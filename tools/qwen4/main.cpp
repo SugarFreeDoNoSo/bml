@@ -3,18 +3,41 @@
 #include <numeric>
 using namespace bmlx;
 
-// Single-process benchmark. A local run never constructs a custom operator.
+// The native reference never constructs a custom operator.
 static Cluster *remote=nullptr;
 bool bmlx_enabled() {return remote!=nullptr;}
 
-static void dispatch(ggml_tensor *dst,int ith,int,void *arg) {
-    if (ith!=0) return;
+static void dispatch(ggml_tensor *dst,int ith,int nth,void *arg) {
+    if (!remote->local && ith!=0) return;
     const int layer=int(reinterpret_cast<uintptr_t>(arg))-1;
     const auto *x=dst->src[0], *ids=dst->src[1];
     check(x->type==GGML_TYPE_F32 && x->ne[0]==width && x->ne[1]==1 &&
           x->ne[2]>0 && x->ne[3]==1 && ids->type==GGML_TYPE_I32 && ids->ne[0]==top &&
           ids->ne[1]==x->ne[2] && ids->nb[0]==4 && x->nb[0]==4 &&
           ggml_is_contiguous(dst) && dst->ne[2]==x->ne[2],"batch layout");
+    if (remote->local) {
+        // GGML owns the thread pool and synchronizes this node. Each thread
+        // writes disjoint slots, even if two rows select the same expert.
+        check(nth>=1 && nth<=nodes && ith>=0 && ith<nth,"local threads");
+        const int64_t count=top*x->ne[2];
+        if (!ith) {
+            check(count<=UINT32_MAX-remote->sequence,"sequence overflow");
+            remote->sequence+=count;
+        }
+        unsigned done=0;
+        for (int64_t j=ith;j<count;j+=nth) {
+            const int64_t r=j/top;
+            auto router=static_cast<const unsigned char *>(ids->data)+r*ids->nb[1];
+            int e=reinterpret_cast<const int32_t *>(router)[j%top];
+            check(e>=0 && e<experts,"local route");
+            auto row=static_cast<const unsigned char *>(x->data)+r*x->nb[2];
+            evaluate(remote->bank[layer*experts+e],reinterpret_cast<const float *>(row),
+                     static_cast<float *>(dst->data)+j*width);
+            ++done;
+        }
+        remote->calls[ith]+=done;
+        return;
+    }
     for (int64_t i=0;i<x->ne[2];) {
         auto row=static_cast<const unsigned char *>(x->data)+i*x->nb[2];
         auto router=static_cast<const unsigned char *>(ids->data)+i*ids->nb[1];
@@ -35,7 +58,8 @@ static void dispatch(ggml_tensor *dst,int ith,int,void *arg) {
 ggml_tensor *bmlx_dispatch(ggml_context *ctx,ggml_tensor *x,ggml_tensor *ids,int layer) {
     check(layer>=0 && layer<layers,"layer");
     ggml_tensor *args[]={x,ids};
-    return ggml_custom_4d(ctx,GGML_TYPE_F32,width,top,x->ne[2],1,args,2,dispatch,1,
+    return ggml_custom_4d(ctx,GGML_TYPE_F32,width,top,x->ne[2],1,args,2,dispatch,
+                          remote->local ? GGML_N_TASKS_MAX : 1,
                           reinterpret_cast<void *>(uintptr_t(layer+1)));
 }
 
@@ -170,7 +194,8 @@ int main(int argc,char **argv) try {
         check(!fclose(f),"flush oracle");
     } else {
         remote=&cluster;
-        cluster.connect_workers();
+        cluster.local=suite && std::getenv("BMLX_LOCAL") &&
+                      std::string(std::getenv("BMLX_LOCAL"))=="1";
         if (suite && std::getenv("BMLX_SAMPLE")) {
             cluster.sample=fopen("frames.bin","wb");
             check(cluster.sample,"sample file");
@@ -179,6 +204,8 @@ int main(int argc,char **argv) try {
             cluster.macros=fopen("macros.bin","wb");
             check(cluster.macros,"macro file");
         }
+        cluster.configure();
+        if (!cluster.local) cluster.connect_workers();
         cluster.distribute(argc-2,argv+2);
         if (cluster.macros) {
             check(!fclose(cluster.macros),"flush macros");

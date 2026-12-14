@@ -1,12 +1,12 @@
 # Qwen4 con expertos BMLX distribuidos
 
-Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, una secuencia, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
+Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, hasta cuatro secuencias, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
 
 ## Qué se distribuye
 
-El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo local usa el grafo original. El modo distribuido sustituye ese cálculo por ocho solicitudes por capa. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. El adaptador experimental usa C++ en Linux x86-64.
+El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo `reference` usa el grafo original. El modo distribuido encarga ocho evaluaciones por fila y capa a los workers. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. El adaptador experimental usa C++ en Linux x86-64.
 
-Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker de índice `id % N` asignado por orden de conexión. N es la cantidad de workers. Cada proceso atiende una conexión y calcula sus expertos en un solo hilo. El coordinador usa dos hilos de CPU en ambos casos. Se envían primero las ocho solicitudes y se reúnen las respuestas en el orden del router. Una tarea puede recibir varias solicitudes de una ronda. Se comprueba la secuencia y se aborta si no llegan las 320 respuestas de un paso.
+Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker de índice `id % N` asignado por orden de conexión. N es la cantidad de workers. Cada proceso atiende una conexión y calcula sus expertos en un solo hilo. Los ensayos por TCP usan dos hilos de CPU en el coordinador. El modo individual lanza ocho solicitudes y el agrupado reúne las posiciones por worker. Ambos restituyen el orden del router. Una tarea puede recibir varias solicitudes de una ronda. Se comprueba la secuencia y se aborta si no llegan las 320 respuestas de un paso.
 
 ## Un worker por hilo de cálculo
 
@@ -70,9 +70,27 @@ El protocolo experimental usa little-endian nativo, TCP sin autenticación y sin
 
 ## Formato de los registros
 
-BMLX v2 del piloto emplea una cabecera de ocho u32 de 32 bytes en total. El bloque completo se limita a 24.576 bytes. Los campos son magic BMLX, versión, operación, identificador de experto, tipo GGML, primera fila, cantidad de filas y bytes del cuerpo. Las altas de pesos contienen filas completas en el tipo cuantizado original. En las peticiones de inferencia se usa el campo de fila como secuencia y el cuerpo lleva 2.048 valores FP32. La respuesta conserva la cabecera y sustituye el cuerpo por la salida del experto. Los registros v1 MXFP4 usan otra estructura y siguen su ruta original.
+BMLX v2 del piloto emplea una cabecera de ocho u32 de 32 bytes en total. Cada bloque de activación o control admite hasta 24.576 bytes. Las proyecciones de pesos admiten hasta 1 MiB, incluida la cabecera. Los campos son magic BMLX, versión, operación, identificador de experto, tipo GGML, primera fila, cantidad de filas y bytes del cuerpo. Las altas de pesos contienen filas completas en el tipo cuantizado original. En las peticiones de inferencia se usa el campo de fila como secuencia y el cuerpo lleva 2.048 valores FP32. La respuesta conserva la cabecera y sustituye el cuerpo por la salida del experto. Los registros v1 MXFP4 usan otra estructura y siguen su ruta original.
 
 Los tiempos incluyen la espera de los expertos dentro del grafo. La lectura inicial del archivo, el reparto de pesos y la creación de contexto se informan aparte o quedan fuera del reloj de generación. El primer token resulta del prompt. El contador de decode incluye únicamente los pasos adicionales que producen el resto de los tokens.
+
+## Fragmentos y ejecución en una máquina
+
+En TCP, `BMLX_WEIGHT_KIB=24|256|1024` fija el máximo por registro de pesos. El valor predeterminado es 1024. Usar la misma revisión en ambos extremos. Para comunicarse con un receptor antiguo, elegir 24. La captura `BMLX_SAMPLE` fuerza 24 para mantener el formato de las muestras. El archivo experimental EML sigue separado del transporte. Cada proyección Q4_K de 576 KiB cabe en un registro de 1 MiB. El coordinador reserva la cabecera junto al bloque leído para evitar una segunda copia si la proyección cabe, está separada y no se capturan muestras. Las matrices más grandes se dividen por filas. `TRANSFER` distingue bytes de pesos y cantidad de registros. El programa ya agrupaba registros antes de escribir al socket.
+
+En el envío agrupado, `Plan` organiza las posiciones por dueño y despacha primero el grupo con más evaluaciones. Conserva el orden de las posiciones de cada dueño. Las respuestas se leen por conexión y se escriben en las posiciones originales. Se mantiene la barrera entre capas.
+
+Para ejecutar el operador BMLX en un único proceso usar `BMLX_LOCAL=1` en `suite`. El banco compartido contiene los 10.240 expertos en memoria y requiere unos 16,875 GiB además del grafo, estados y páginas activas del GGUF. Se recomienda reproducir con 30 GiB de RAM. Cada hilo de GGML procesa sus posiciones de forma intercalada, con los mismos kernels que en TCP. La posición 6 de cada caso determina el número de hilos, hasta `BMLX_WORKERS`. Las opciones 5 y 7 se conservan en la traza para comparar configuraciones y solo afectan al transporte TCP. Desactivar la captura de muestras y usar un directorio de salida nuevo.
+
+```sh
+unset BMLX_SAMPLE BMLX_MACROS
+BMLX_LOCAL=1 BMLX_FIXED=1 \
+BMLX_CASES='1 2 8 8 1 4 1;1 2 64 8 1 4 1;1 2 64 8 1 4 1;1 2 64 8 1 4 1' \
+  ../coord suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >shared.txt 2>shared.err
+python3 "$src/suite_report.py" shared.txt >shared.json
+```
+
+En memoria compartida `calls` cuenta evaluaciones por hilo, `requests` es cero y `moe_fraction` es nulo. El contador de tiempo de espera de la red queda en cero. El tiempo de cálculo de los expertos está incluido en el total.
 
 ## Generación larga y concurrente
 

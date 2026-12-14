@@ -2,7 +2,6 @@
 #include <sys/resource.h>
 #include <fstream>
 #include <string>
-extern "C" void ggml_vec_swiglu_f32(int, float *, const float *, const float *);
 using namespace bmlx;
 
 // Linux reports kernel threads for this process, not host CPU availability.
@@ -33,7 +32,7 @@ int main(int argc,char **argv) try {
     check(fd>=0,"connection timeout");
     auto hello=receive(fd);
     check(hello.kind==Ready && hello.key<nodes && hello.count==nodes,"worker id");
-    std::vector<std::array<Matrix,3>> bank(layers*experts/nodes);
+    std::vector<Expert> bank(layers*experts/nodes);
     for (;;) {
         auto h=receive(fd);
         if (h.kind==Ready) break;
@@ -50,14 +49,8 @@ int main(int argc,char **argv) try {
     hello.row=usage.ru_maxrss;
     write_all(fd,&hello,sizeof hello);
     auto eval=[&](Header h,const Vector &x) {
-        const auto &e=bank[h.key/nodes];
         Vector y;
-        float gate[hidden],up[hidden],act[hidden];
-        e[Gate].multiply(width,x.data(),gate);
-        e[Up].multiply(width,x.data(),up);
-        ggml_vec_swiglu_f32(hidden,act,gate,up);
-        e[Down].multiply(hidden,act,y.data());
-        finite(y);
+        evaluate(bank[h.key/nodes],x.data(),y.data());
         h.size=sizeof y;
         write_all(fd,&h,sizeof h);
         write_all(fd,y.data(),sizeof y);

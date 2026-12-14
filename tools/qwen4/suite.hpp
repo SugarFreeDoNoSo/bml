@@ -35,6 +35,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
           steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
           threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
     const bool fixed=std::getenv("BMLX_FIXED")!=nullptr;
+    check(!c.local || threads<=nodes,"local worker limit");
     c.grouped=grouped;
     printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d grouped=%d fixed=%d\n",
            id,first,lanes,steps,chunk,reuse,threads,grouped,int(fixed));
@@ -137,7 +138,10 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
            id,prefix,prefill,decoded,rounds,full,elapsed,latency[(rounds-1)/2],
            latency[(95*rounds-1)/100],c.barrier-wait,cpu(b)-cpu(a),b.ru_majflt-a.ru_majflt,
            b.ru_maxrss,(unsigned long long)(c.avoided-saved),(unsigned long long)(c.requests-requests));
-    for (auto v:c.calls) printf("%u,",v);
+    const int workers=c.local?threads:nodes;
+    check(std::accumulate(c.calls.begin(),c.calls.end(),uint64_t{0})==
+          uint64_t(prefix+decoded)*layers*top,"evaluation count");
+    for (int i=0;i<workers;++i) printf("%u,",c.calls[i]);
     puts("");
     for (int s=0;s<lanes;s++) {
         printf("LANE id=%d prompt_id=%d input=%zu masked=%d eog=%d ids=",id,first+s,input[s].size(),masked[s],

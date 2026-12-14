@@ -72,26 +72,36 @@ static void group_test() {
 
 int main() {
     group_test();
+    int32_t ids[top]={0,2,2,1,1,2,1,1};
+    Plan plan(0,1,ids,sizeof ids);
+    check(plan.active==3 && plan.order[0]==1 && plan.order[1]==2 &&
+          plan.order[2]==0 && plan.jobs[1][0].index==3,"largest queue first");
+    ids[0]=-1;
+    rejected([&]{Plan bad(0,1,ids,sizeof ids);});
     Cluster c;
     int pair[2];
     check(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0,"socketpair");
-    for (unsigned k=Gate;k<=Down;k++) {
+    for (unsigned cap:{limit,256u*1024,weight_limit}) for (unsigned k=Gate;k<=Down;k++) {
+        c.cap=cap;
+        c.frames_sent=0;
         const auto t=GGML_TYPE_Q4_K;
         const size_t bytes=ggml_row_size(t,ncols(k))*nrows(k);
         std::vector<unsigned char> data(bytes),frames;
         for (size_t j=0;j<bytes;j++) data[j]=j%251;
         c.pack(24,k,t,data.data(),frames);
+        check(c.frames_sent==(cap==limit?25u:cap==weight_limit?1u:3u),"fragment count");
         std::thread sender([&]{write_all(pair[0],frames.data(),frames.size());});
         Matrix m;
         Header last;
         while (m.rows<nrows(k)) {
             last=receive(pair[1]);
-            check(last.kind==k && last.key==24 && last.size+sizeof last<=limit,"frame");
+            check(last.kind==k && last.key==24 && last.size+sizeof last<=cap,"frame");
             m.append(last,pair[1]);
         }
         sender.join();
         check(m.data==data,"changed quantization");
         rejected([&]{m.append(last,pair[1]);});
+        last.row=1;
         Matrix empty;
         rejected([&]{empty.append(last,pair[1]);});
     }
@@ -119,6 +129,10 @@ int main() {
         rejected([&]{act.read(-1,bad);});
     }
     Header invalid;
+    invalid.size=weight_limit;
+    write_all(pair[0],&invalid,sizeof invalid);
+    rejected([&]{receive(pair[1]);});
+    invalid.kind=Eval;
     invalid.size=limit;
     write_all(pair[0],&invalid,sizeof invalid);
     rejected([&]{receive(pair[1]);});

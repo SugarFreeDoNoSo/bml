@@ -12,12 +12,27 @@ else:
 
 def summarize_suite(log):
     require(log.strip().endswith("COMPLETE"), "unfinished suite")
-    count = int(single(log, "RESIDENT")["nodes"])
-    require(count in (4, 16), "worker count")
+    resident = single(log, "RESIDENT")
+    count = int(resident["nodes"])
     workers = records(log, "WORKER")
-    require([int(w["id"]) for w in workers] == list(range(count)), "worker inventory")
-    require(all(int(w["threads"]) == 1 and int(w["experts"])*count == 10240
-                for w in workers), "worker layout")
+    transfers = records(log, "TRANSFER")
+    shared = count == 1
+    if transfers or shared:
+        transfer = single(log, "TRANSFER")
+        cap, frames, size = (int(transfer[k]) for k in ("cap", "frames", "payload"))
+        require(size > 0 and transfer["mode"] == ("shared" if shared else "tcp"), "transport")
+        if shared:
+            require(cap == frames == 0 and int(resident["bytes"]) == size and
+                    not workers and not records(log, "JOIN"), "shared inventory")
+        else:
+            require(cap in (24576, 262144, 1048576) and frames >= 30720 and
+                    frames*(cap-32) >= size and
+                    size+32*frames == count*int(resident["max_bytes"]), "weight transfer")
+    if not shared:
+        require(count in (4, 16), "worker count")
+        require([int(w["id"]) for w in workers] == list(range(count)), "worker inventory")
+        require(all(int(w["threads"]) == 1 and int(w["experts"])*count == 10240
+                    for w in workers), "worker layout")
     vocab = int(single(log, "PROMPT")["vocab"])
     cases = []
     for raw in log.splitlines():
@@ -67,13 +82,15 @@ def summarize_suite(log):
                 int(m["rounds"]) == max(lengths) and int(m["full"]) == min(lengths),
                 "step coverage")
         calls = numbers(m["calls"])
-        require(len(calls) == count and min(calls) > 0 and sum(calls) == 320*(prompt+n),
+        require(len(calls) == (cfg["threads"] if shared else count) and
+                min(calls) > 0 and sum(calls) == 320*(prompt+n),
                 "expert coverage")
         saved = int(m["avoided"])
         require(0 <= saved <= cfg["reuse"]*n*40*7, "activation accounting")
         dt, pre, wait, cpu, p50, p95 = (float(m[k]) for k in
             ("decode_s", "prefill_s", "moe_s", "cpu_s", "p50_s", "p95_s"))
-        require(0 < wait <= dt < math.inf and 0 < pre < math.inf and 0 < cpu < math.inf
+        require((wait == 0 if shared else 0 < wait <= dt) and
+                0 < dt < math.inf and 0 < pre < math.inf and 0 < cpu < math.inf
                 and 0 < p50 <= p95 <= dt, "timings")
         matches = []
         for s, ids in enumerate(seqs, first):
@@ -89,10 +106,12 @@ def summarize_suite(log):
                             aggregate_tps=n/dt, per_lane_tps=[k/dt for k in lengths],
                             tokens_per_s_including_prompt=(n+width)/(dt+pre),
                             p50_step_ms=1000*p50, p95_step_ms=1000*p95,
-                            moe_fraction=wait/dt, cpu_cores=cpu/dt,
+                            moe_fraction=None if shared else wait/dt, cpu_cores=cpu/dt,
                             major_faults=int(m["major"]), peak_rss_kib=int(m["rss_kib"]),
                             avoided_bytes=saved*8192, comparisons=matches))
-        if "grouped" in cfg or "requests" in m or case["windows"]:
+        if transfers:
+            results[-1]["transport"] = transfer["mode"]
+        if shared or "grouped" in cfg or "requests" in m or case["windows"]:
             grouped, fixed = cfg["grouped"], cfg["fixed"]
             require(grouped in (0, 1) and fixed in (0, 1) and
                     (not grouped or cfg["reuse"]), "protocol flags")
@@ -105,8 +124,11 @@ def summarize_suite(log):
             requests = int(m["requests"])
             evaluations = n*320
             activations = evaluations - saved
-            require((grouped and (activations+1)//2 <= requests <= activations) or
-                    (not grouped and requests == evaluations), "request count")
+            if shared:
+                require(saved == requests == 0, "unexpected local traffic")
+            else:
+                require((grouped and (activations+1)//2 <= requests <= activations) or
+                        (not grouped and requests == evaluations), "request count")
             windows = []
             for i, w in enumerate(case["windows"], 1):
                 end, seconds = i*256, float(w["seconds"])
@@ -119,8 +141,9 @@ def summarize_suite(log):
             require(covered <= dt+0.0001 and
                     (max(lengths) % 256 or abs(covered-dt) < 0.02), "window time")
             results[-1].update(masked_stops=masked, requests=requests, evaluations=evaluations,
-                               request_bytes=32*requests + 8*grouped*evaluations +
-                               8192*activations, windows=windows)
+                               request_bytes=0 if shared else (
+                                   32*requests + 8*grouped*evaluations + 8192*activations),
+                               windows=windows)
     return results
 
 

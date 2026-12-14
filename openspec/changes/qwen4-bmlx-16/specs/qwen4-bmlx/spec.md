@@ -63,3 +63,17 @@ The offline experiment SHALL evaluate a One/Magma predictor on Q4_K parameters, 
 #### Scenario: Reconstruct original matrices
 - **WHEN** the archive of sampled matrices is decoded
 - **THEN** the full input must match byte for byte, including headers, and malformed or incomplete rows shall be rejected.
+
+### Requirement: Bounded weight transport and grouped plan
+The benchmark SHALL support 24, 256 and 1024 KiB weight records including headers, keep activation records within 24 KiB and send the busiest participating owner first in grouped mode.
+
+#### Scenario: Reassemble a Q4_K projection
+- **WHEN** a complete projection is transported with each supported limit
+- **THEN** reconstruct identical quantized bytes with complete row coverage and reject oversized records for each message kind.
+
+### Requirement: Shared expert bank
+The suite SHALL provide a single-process mode using the GGML threads and the same expert kernel as TCP.
+
+#### Scenario: Local batch
+- **WHEN** multiple lanes share a resident bank
+- **THEN** evaluate each routed slot once, check 320 evaluations per processed token, report per-thread participation and zero transport requests, and leave the remote operator timing fraction undefined.
