@@ -32,7 +32,7 @@ struct Run {
     int n;
     std::vector<int32_t> prompt;
     Run(llama_model *m): model(m),vocab(llama_model_get_vocab(m)),n(llama_vocab_n_tokens(vocab)) {
-        const std::string text="The capital of Chile is";
+        const std::string text=std::getenv("BMLX_LONG") ? "Los primeros cien números primos son 2, 3, 5, 7, 11," : "The capital of Chile is";
         prompt.resize(64);
         int size=llama_tokenize(vocab,text.c_str(),text.size(),prompt.data(),64,false,false);
         check(size>0,"tokenize");
@@ -159,7 +159,8 @@ int main(int argc,char **argv) try {
         run.generate(0,8,f);
         check(fgetc(f)==EOF && !ferror(f),"extra reference data");
         fclose(f);
-        for (int i=1;i<=3;i++) run.generate(i,8,nullptr);
+        if (std::getenv("BMLX_LONG")) run.generate(1,64,nullptr);
+        else for (int i=1;i<=3;i++) run.generate(i,8,nullptr);
         cluster.stop();
     }
     llama_model_free(model);

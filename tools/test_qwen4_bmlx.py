@@ -32,3 +32,15 @@ class QwenTrace(unittest.TestCase):
         ]:
             with self.subTest(old=old), self.assertRaises(ValueError):
                 summarize(self.local, self.remote.replace(old, new, 1))
+
+    def test_continuation_checks_prefix_and_accounting(self):
+        prefix = self.remote.split("RUN rep=1")[0]
+        row = ("RUN rep=1 prefill_s=3 decode_n=64 decode_s=16 tps=4 wait_s=2 "
+               "ids=0,1,2,3,4,5,6,7,8," + "1,"*56 + " calls=" + "1320,"*16 + "\nCOMPLETE\n")
+        result = summarize(self.local, prefix + row)
+        self.assertEqual(result["measured_decode_tokens"], 64)
+        self.assertEqual(len(result["generated_ids"]), 65)
+        with self.assertRaises(ValueError):
+            summarize(self.local, prefix + row.replace("7,8,", "7,9,"))
+        with self.assertRaises(ValueError):
+            summarize(self.local, prefix + row.replace("1320,", "200,"))

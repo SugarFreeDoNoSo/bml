@@ -1,0 +1,64 @@
+# Qwen4 con expertos BMLX distribuidos
+
+Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, una secuencia, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
+
+## Qué se distribuye
+
+El grafo de llama.cpp conserva el tokenizador, PLE, Gated DeltaNet, QSA, los estados, el router, el experto compartido, la reducción y los logits. `patch.py` introduce un operador GGML opcional en el lugar de los expertos enrutados de Qwen4. El modo local usa el grafo original. El modo distribuido sustituye ese cálculo por ocho solicitudes por capa. Reutiliza los kernels CPU de GGML para los productos cuantizados y SwiGLU dentro de cada worker. BMLX se encarga de empaquetar, asignar, validar, conservar y despachar los pesos de los expertos. No se trata de una implementación integral de Qwen4 en Rust.
+
+Cada experto tiene un identificador `256 * capa + experto` y pertenece al worker de índice `id % 16` asignado por orden de conexión. Cada worker recibe 640 expertos. Se envían primero las ocho solicitudes y se reúnen las respuestas en el orden del router. Una tarea puede recibir varias solicitudes de una ronda. Se comprueba la secuencia y se aborta si no llegan las 320 respuestas de un paso.
+
+## Compilación reproducible
+
+Linux x86-64 con AVX2, GCC con libstdc++ estática, CMake, Make, Git, Python 3 y sha256sum. Usar un directorio desechable de compilación. El script modifica solo la copia de llama.cpp que crea en ese directorio. El commit fijado es `0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9`.
+
+```sh
+src="$(pwd)/tools/qwen4"
+work=$(mktemp -d)
+cd "$work"
+bash "$src/build.sh"
+```
+
+El script genera `coord`, `worker` y `test_wire`. La prueba verifica el recorrido de filas por sockets, el límite por bloque, los bytes originales y el rechazo de registros truncados, repetidos o fuera de orden.
+
+Descargar los tres archivos publicados mediante [Hugging Face](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06), en un disco con espacio suficiente. Ejemplo desde el directorio de compilación con la CLI de Hugging Face instalada.
+
+```sh
+hf download ggml-org/Qwen4-35B-A3B-GGUF \
+  --revision 3491e7cd686ae33d406931faf76db98fc6cb9c06 \
+  --include 'Qwen4-35B-A3B-Q4_K_M-*.gguf' --local-dir .
+sha256sum -c "$src/weights.sha256"
+```
+
+## Protocolo
+
+Para el ensayo breve dejar `BMLX_LONG` sin definir. Para el ensayo de 64 pasos ejecutar `export BMLX_LONG=1` **antes de ambas rutas** en un directorio de resultados diferente. Cualquier valor definido activa el modo largo. Usar la misma revisión y los mismos archivos ordenados en ambas rutas. El coordinador escribe una referencia temporal local de nueve vectores FP32 en `reference.f32` en su directorio actual. No reutilizarla entre prompts. No se incluyen pesos ni logits completos en Git.
+
+```sh
+# Desde el directorio de compilación
+mkdir -p short
+cd short
+unset BMLX_LONG
+../coord reference ../Qwen4-35B-A3B-Q4_K_M-*.gguf >reference.txt 2>reference.err
+timeout 1100 ../coord distributed ../Qwen4-35B-A3B-Q4_K_M-*.gguf >distributed.txt 2>distributed.err
+```
+
+Una vez que aparezca `LISTEN` en el archivo distribuido, iniciar **16 procesos** con el mismo binario en la red privada. Cada uno recibe únicamente la dirección IPv4 del coordinador. Establecer un límite de tiempo externo al proceso. Un ejemplo para cada tarea es `timeout 1080 ./worker "$COORDINATOR_IP"`. Se necesitan al menos 2 GiB provisionados por tarea en el experimento. Los procesos terminan al recibir el fin de sesión o al cerrarse la conexión. El coordinador concede 240 s para reunir los 16 procesos. Los workers reintentan la conexión durante 90 s.
+
+```sh
+python3 "$src/validate.py" reference.txt distributed.txt >summary.json
+```
+
+Para el segundo ensayo sustituir `short` por `long` y `unset BMLX_LONG` por `export BMLX_LONG=1`. La verificación de logits cubre el calentamiento de nueve posiciones. El validador contrasta el prefijo de la repetición larga y comprueba los 64 pasos por conteo de tokens y respuestas remotas. Las posiciones posteriores a la novena no tienen comparación de logits independiente.
+
+## Despliegue ensayado
+
+Ohio, una zona de disponibilidad. El coordinador m7i-flex.large tenía un disco gp3 de 60 GiB con lectura configurada hasta 500 MiB/s, un plazo de apagado de 85 minutos y eliminación del volumen al terminar. Las 16 tareas Fargate Linux x86-64 tenían 0,25 vCPU y 2 GiB por tarea. El transporte del modelo usa únicamente TCP privado en 19482. La corrida descargó el ejecutable de cada tarea desde un directorio temporal aislado del coordinador en el puerto privado 19483 y verificó SHA-256 antes de iniciarlo. Otra opción es incluir el mismo ejecutable directamente en la imagen de los workers. Los scripts de este directorio no aprovisionan recursos.
+
+El protocolo experimental usa little-endian nativo, TCP sin autenticación y sin TLS, por lo que se limita a un grupo aislado de nodos de confianza sin puertos públicos de entrada. No hay persistencia de sesiones, reintentos de inferencia, recuperación de fallos ni validación contra datos hostiles. El checksum de los tres GGUF se verifica antes de procesarlos.
+
+## Formato de los registros
+
+BMLX v2 del piloto emplea una cabecera de ocho u32 de 32 bytes en total. El bloque completo se limita a 24.576 bytes. Los campos son magic BMLX, versión, operación, identificador de experto, tipo GGML, primera fila, cantidad de filas y bytes del cuerpo. Las altas de pesos contienen filas completas en el tipo cuantizado original. En las peticiones de inferencia se usa el campo de fila como secuencia y el cuerpo lleva 2.048 valores FP32. La respuesta conserva la cabecera y sustituye el cuerpo por la salida del experto. Los registros v1 MXFP4 usan otra estructura y siguen su ruta original.
+
+Los tiempos incluyen la espera de los expertos dentro del grafo. La lectura inicial del archivo, el reparto de pesos y la creación de contexto se informan aparte o quedan fuera del reloj de generación. El primer token resulta del prompt. El contador de decode incluye únicamente los pasos adicionales que producen el resto de los tokens.

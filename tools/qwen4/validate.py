@@ -49,28 +49,34 @@ def summarize(reference, distributed):
         require(int(item["got"]) == int(item["ref"]) == token and int(item["bad"]) == 0
                 and math.isfinite(float(item["max_abs"])), "logit mismatch")
     runs = records(distributed, "RUN")
-    require([int(row["rep"]) for row in runs] == [0, 1, 2, 3], "repetitions")
+    long_run = len(runs) == 2 and int(runs[-1]["decode_n"]) == 64
+    reps = [0, 1] if long_run else [0, 1, 2, 3]
+    require([int(row["rep"]) for row in runs] == reps, "repetitions")
     samples = []
     for r in runs:
-        require(numbers(r["ids"]) == ids, "greedy sequence")
+        steps = 64 if long_run and int(r["rep"]) else 8
+        actual = numbers(r["ids"])
+        require(len(actual) == steps+1 and actual[:9] == ids, "greedy sequence")
+        require(all(0 <= i < int(prompt["vocab"]) for i in actual), "token range")
         calls = numbers(r["calls"])
-        require(len(calls) == 16 and min(calls) > 0 and sum(calls) == (n+8)*40*8,
+        require(len(calls) == 16 and min(calls) > 0 and sum(calls) == (n+steps)*40*8,
                 "remote coverage")
         seconds = float(r["decode_s"])
         prefill = float(r["prefill_s"])
         wait = float(r["wait_s"])
-        require(int(r["decode_n"]) == 8 and 0 < seconds < math.inf and
+        require(int(r["decode_n"]) == steps and 0 < seconds < math.inf and
                 0 < prefill < math.inf and 0 < wait <= seconds, "timings")
-        require(math.isclose(float(r["tps"]), 8/seconds, rel_tol=0.0001), "rate")
+        require(math.isclose(float(r["tps"]), steps/seconds, rel_tol=0.0001), "rate")
         if int(r["rep"]):
-            samples.append(dict(decode_s=seconds, prefill_s=prefill, moe_s=wait,
-                                tokens_per_s=8/seconds, calls_including_prompt=calls))
+            samples.append(dict(decode_s=seconds, decode_tokens=steps, prefill_s=prefill, moe_s=wait,
+                                tokens_per_s=steps/seconds, calls_including_prompt=calls))
     total = sum(x["decode_s"] for x in samples)
-    return dict(prompt_ids=numbers(prompt["ids"]), generated_ids=ids,
+    total_steps = sum(x["decode_tokens"] for x in samples)
+    return dict(prompt_ids=numbers(prompt["ids"]), generated_ids=actual,
                 logits_per_position=int(prompt["vocab"]), checked_positions=len(checks),
                 max_abs=max(float(c["max_abs"]) for c in checks),
-                resident=resident, measured_decode_tokens=24, decode_s=total,
-                tokens_per_s=24/total,
+                resident=resident, measured_decode_tokens=total_steps, decode_s=total,
+                tokens_per_s=total_steps/total,
                 median_prefill_s=statistics.median(x["prefill_s"] for x in samples),
                 moe_fraction=sum(x["moe_s"] for x in samples)/total, samples=samples)
 
