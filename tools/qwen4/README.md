@@ -32,7 +32,7 @@ cd "$work"
 BMLX_WORKERS=4 bash "$src/build.sh"
 ```
 
-El script genera `coord`, `worker` y `test_wire`. La prueba verifica el recorrido de filas por sockets, el límite por bloque, los bytes originales y el rechazo de registros truncados, repetidos o fuera de orden.
+El script genera `bmlx-compile`, `bmlx-core-compile`, `bmlx-graph`, `coord` y `worker`. Ejecuta `test_core` para validar el índice nativo y `test_wire` para el transporte. Esta última prueba verifica el recorrido de filas por sockets, el límite por bloque, los bytes originales y el rechazo de registros truncados, repetidos o fuera de orden.
 
 Descargar los tres archivos publicados mediante [Hugging Face](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06), en un disco con espacio suficiente. Ejemplo desde el directorio de compilación con la CLI de Hugging Face instalada.
 

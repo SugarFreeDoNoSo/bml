@@ -39,3 +39,10 @@
 - [x] 7.2 Publish the manifest last and check size, SHA-256, topology, owner and row coverage before readiness.
 - [x] 7.3 Time three fresh Fargate groups loading the same bank directly from S3.
 - [x] 7.4 Compare TCP on the same host and check generated token IDs, startup and teardown.
+
+## 8. Standalone text graph
+
+- [x] 8.1 Compile the remaining tensors, tokenizer and model configuration to a bank-bound image.
+- [x] 8.2 Exclude the source format reader from the graph binary and test malformed images.
+- [x] 8.3 Transfer the planner's sockets to a graph worker and validate the handoff.
+- [x] 8.4 Run isolated inference and compare the emitted IDs, prefill, decode and memory against the GGUF control in Ohio.

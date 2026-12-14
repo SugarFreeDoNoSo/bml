@@ -1,0 +1,247 @@
+{
+  "region": "us-east-2",
+  "coordinator": "m7i-flex.large",
+  "startUTC": "2026-12-14T11:03:12+00:00",
+  "observationUTC": "2026-12-14 11:22:01.777298+00:00",
+  "host_seconds_to_observation": 1129.777,
+  "tasks": {
+    "tasks": 8,
+    "state": [
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED",
+      "STOPPED"
+    ],
+    "exit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "reasons": [
+      "Essential container in task exited"
+    ],
+    "times": [
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:16:58.208000+00:00",
+        "2026-12-14T11:20:45.730000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:12:40.918000+00:00",
+        "2026-12-14T11:16:13.532000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:12:40.918000+00:00",
+        "2026-12-14T11:16:11.070000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:16:58.208000+00:00",
+        "2026-12-14T11:20:43.778000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:12:40.918000+00:00",
+        "2026-12-14T11:16:10.558000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:16:58.208000+00:00",
+        "2026-12-14T11:20:44.850000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:12:40.918000+00:00",
+        "2026-12-14T11:16:11.222000+00:00"
+      ],
+      [
+        "1024",
+        "8192",
+        "2026-12-14T11:16:58.208000+00:00",
+        "2026-12-14T11:20:46.777000+00:00"
+      ]
+    ]
+  },
+  "worker_seconds": 1751.0130000000001,
+  "tariffs_usd_hour": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.029315068493150683,
+    "fargate_extra_gib": 0.000111,
+    "s3_gib_month": 0.023,
+    "put": 0.000005,
+    "get": 4e-7
+  },
+  "compute_hour": 0.45423506849315065,
+  "estimated_usd": 0.08075164889684151,
+  "estimated_s3_usd": 0.0005133394032342002,
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "adapter": "d07cbe76401b96f78b84bd3b4a5eaabca05f3ad5",
+    "control": "1a8aba49ea4ab568c35b8691f141814f4b4a76c8",
+    "boto3": "1.37.38",
+    "source_model_inventory": "tools/qwen4/weights.sha256"
+  },
+  "sha256": {
+    "compile.cpp": "b2be57cbc19aa4b5a13803eec1c450baddab72602aa3804083a45ca9544d3c0c",
+    "main.cpp": "a61ff7be1202300a1f3f2f53f6561ef7e4e3793d95601561c11a7337c7a8205e",
+    "cluster.hpp": "4f88b0a56c29ae1c60ddca4593bad1681f9179ddf083c6c3737c2afe7d05323d",
+    "suite.hpp": "369455166f6d8409fc4c7ea8dfdc93658c5b4ae035c57aa6f8bdf196fe8d16e2",
+    "worker.cpp": "91c98525b74a93d62c7b4e66750abae74fca07cd05bd6a26d64c9ba6000ad20a",
+    "wire.hpp": "26ed5e3570b61ea2003d7a5dc4537b1d57ab3eb714b7f5917e7460901f42fa5d",
+    "test_wire.cpp": "9c7513ed58d028ba732fb39c58e602a75f2ebb6f8d74cf1fc58c78aaeee78437",
+    "plan.hpp": "3feeccabdfae8f945ba8e94f1a858f78dad24ac57409516d0e4e546a08c7320a",
+    "bmlx-compile": "79e0e7c50fe8604c9c13fb3d60bd4b3f8071781e6e9e078a01ffa67266601d27",
+    "worker": "9998da1bb18848b2392632664e50e63c2f77eb98e229747caa47c6076e34b7dd",
+    "coord": "6af117c6d454afd51a808537522f48975321eee7b3830c484d918894e586eb78",
+    "s3_artifacts.py": "c304a68d7c91f50fb943d0cc2188375065fa83ed88b73216e535a851bcf04e49",
+    "export/worker.tgz": "ed2302910706b491cb2c4f2ee5489aa7fcc7792141df9f03c26ba8cfcdc8c1c6",
+    "core_format.hpp": "83b57a16f0cf418ed3bc0d8d06d77632b46713bf7cc01a50093d5b9ce4270922",
+    "core_compile.cpp": "d067c42121515b3b5a2526080034b967a1ebab245d6aa6646fa9fba5c7ab92ff",
+    "core.bmlx": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "core_runtime.cpp": "ac0ea5aa686af3aa72830190155ffa55fc4f072d332fffc3d265c394b9740829",
+    "bmlx-graph": "4762286032035f688e32efef615f91d902c079cb4ecf9fac4cd9fdf3ae260808",
+    "native_patch.py": "2b1c75b14848438eaacdbaaeb2ce733967ac309beb5adcf30472ce29171e4289",
+    "graph_entry.hpp": "135fc7bdf4cd5738862d996498b71a4682f0f5e42fe9288eac99b680dfb4f65f",
+    "planner.py": "f84b5fec86efa3094b1a416f182da2700b767478941296a7323a02ee49e4c0aa"
+  },
+  "observed": {
+    "state": "running",
+    "shutdown": "terminate",
+    "delete_volume": true,
+    "lifecycle": [
+      {
+        "Expiration": {
+          "Days": 1
+        },
+        "ID": "expire-test",
+        "Filter": {
+          "Prefix": "q4/"
+        },
+        "Status": "Enabled",
+        "AbortIncompleteMultipartUpload": {
+          "DaysAfterInitiation": 1
+        }
+      }
+    ],
+    "definition": "ACTIVE",
+    "at": "2026-12-14 11:22:01.777298+00:00",
+    "timer": [
+      "Mon Dec 14 11:22:04 UTC 2026",
+      "USEC=1797249802338152",
+      "MODE=poweroff",
+      " 11:22:04 up 18 min,  0 users,  load average: 0.38, 0.97, 1.04"
+    ]
+  },
+  "clocks": [
+    {
+      "start": 1797246737.3132226,
+      "MODEL": 1797246752.2824295,
+      "LISTEN": 1797246752.2825558,
+      "JOIN": 1797246777.521291,
+      "RESIDENT": 1797246823.251874,
+      "COMPLETE": 1797246947.0263276,
+      "ECS": "2026-12-14T11:12:40.918000+00:00"
+    },
+    {
+      "start": 1797247002.6478138,
+      "LISTEN": 1797247002.681754,
+      "JOIN": 1797247042.0551436,
+      "MODEL": 1797247042.4640682,
+      "RESIDENT": 1797247088.3047285,
+      "COMPLETE": 1797247220.1979675,
+      "ECS": "2026-12-14T11:16:58.208000+00:00"
+    }
+  ],
+  "inventory": {
+    "count": 69,
+    "size": 18120386620,
+    "earliest": "2026-12-14T11:09:32+00:00",
+    "latest": "2026-12-14T11:10:36+00:00",
+    "manifest": [
+      "q4/1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f/manifest.json"
+    ]
+  },
+  "offline": [
+    "BUNDLES cap=268435456 count=68 largest=268384512",
+    "COMPILED nodes=4 records=30720 bytes=18120378496 seconds=68.923301",
+    "SEALED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 seconds=64.743441",
+    "PUBLISHED manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 bytes=18120378496 seconds=65.578806",
+    "GRAPH tensors=762 keys=60 payload=14767440384 expert_bytes=18119393280 bytes=14777028608 seconds=55.972487"
+  ],
+  "isolated_check": [
+    "jail/lib64/libm.so.6 912296",
+    "jail/lib64/libc.so.6 2552360",
+    "jail/lib64/ld-linux-x86-64.so.2 935480",
+    "jail/core.bmlx 14777028608",
+    "jail/bmlx-graph 6275880",
+    "Mon Dec 14 11:12:22 UTC 2026",
+    "MODEL seconds=0.346",
+    "PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,",
+    "COMPLETE",
+    "llama_model_loader: loaded meta data with 60 key-value pairs and 762 tensors from /core.bmlx (version BMLXQ4G1)",
+    "load_tensors:   CPU_Mapped model buffer size =    19.79 MiB",
+    "load_tensors:   CPU_Mapped model buffer size = 10986.57 MiB",
+    ".................",
+    "4762286032035f688e32efef615f91d902c079cb4ecf9fac4cd9fdf3ae260808  bmlx-graph",
+    "0"
+  ],
+  "open_tests": [
+    "gguf advised 14.842 14.8509",
+    "gguf repeat 0.35 0.35572",
+    "bmlx advised 0.302 0.36851",
+    "bmlx repeat 0.279 0.34521",
+    "bmlx advised 0.309 0.37775",
+    "bmlx repeat 0.3 0.38195",
+    "gguf advised 14.777 14.78003",
+    "gguf repeat 0.362 0.36507"
+  ],
+  "text_checks": [
+    "e36ddbbfcfa289d8280703356db31d0b92c37dd446e36ce8e3a9e0e64d867bfb  text-0-1.txt",
+    "9d0fee4b9d957b4ed5a84c28728520e2db1bd87e87925f66d5d367fae597ae29  text-0-2.txt",
+    "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69  text-1-1.txt",
+    "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883  text-1-2.txt",
+    "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69  text-2-1.txt",
+    "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883  text-2-2.txt",
+    "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69  text-3-1.txt",
+    "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883  text-3-2.txt"
+  ],
+  "planner_snapshot": [
+    "Mon Dec 14 11:20:07 UTC 2026",
+    "  34194 python3         00:00:00 11196 python3 planner.py plan.json chroot --userspec=65534:65534 jail /bmlx-graph /core.bmlx",
+    "  34257 bmlx-graph      00:03:16 2952564 /bmlx-graph /core.bmlx 4 5 6 7",
+    "planner descriptors",
+    "0 /dev/null",
+    "1 pipe:[73640]",
+    "2 /opt/q/run.err",
+    "BEGIN id=3 first=1 lanes=2 steps=64 chunk=8 reuse=1 threads=2 grouped=1 fixed=1"
+  ],
+  "invalid_inputs": [
+    "llama_model_load: error loading model: expert bank mismatch",
+    "llama_model_load: error loading model: invalid BMLX image"
+  ],
+  "host_use": "EC2 control or planner plus graph; 80 GiB gp3, 500 MiB/s",
+  "symbol_check": "nm bmlx-graph: zero gguf_(init|write|set_|add_|get_meta) symbols",
+  "scenario_one_hour_host_two_days_s3_usd": 0.1954168637238942
+}

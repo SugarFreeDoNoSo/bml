@@ -57,3 +57,23 @@ for fd in sys.argv[2:]:
                     self.assertEqual(conn.recv(1), b"")
                 thread.join(5)
                 self.assertEqual(status, [0])
+
+
+class PairedTraces(unittest.TestCase):
+    def test_same_outputs_and_denominator(self):
+        from pathlib import Path
+        from qwen4.compare_full import compare
+
+        root = Path(__file__).resolve().parents[1]/"openspec/changes/qwen4-bmlx-16/full"
+        control = (root/"control.txt").read_text()
+        graph = (root/"graph.txt").read_text()
+        summary = compare(control, graph)
+        for key in ("control", "graph"):
+            self.assertEqual(summary[key]["decode_tokens"], 384)
+            self.assertEqual(summary[key]["output_ids"], 390)
+            self.assertEqual(len(summary[key]["trial_tps"]), 3)
+            self.assertAlmostEqual(summary[key]["decode_s"]*summary[key]["decode_tps"], 384)
+        with self.assertRaises(ValueError):
+            compare(control, graph.replace(" ids=", " ids=0,", 1))
+        with self.assertRaises(ValueError):
+            compare(control, graph.replace(" masked=0", " masked=1", 1))
