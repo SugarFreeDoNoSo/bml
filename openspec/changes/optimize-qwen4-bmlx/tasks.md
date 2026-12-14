@@ -2,7 +2,7 @@
 
 Los identificadores entre corchetes enlazan con la [matriz de requisitos](README.md). Cada casilla requiere evidencia revisable. El [diagnóstico de la tarea 4.5 original](../qwen4-bmlx-16/tasks.md) se cerró con [dos intervenciones controladas](evidence/implementation.md). La promoción exacta sigue bloqueada. El protocolo y los criterios de comparación están en [benchmarks.md](benchmarks.md).
 
-[Evidencia de implementación en CPU y Ohio](evidence/implementation.md) · [Regresión con pesos reales](evidence/parity-ohio.json)
+[Decisión, costos y verificación de cierre](evidence/closure.md) · [Evidencia de implementación en CPU y Ohio](evidence/implementation.md) · [Regresión con pesos reales](evidence/parity-ohio.json)
 
 ## 1. Instrumentación y precisión
 
@@ -62,7 +62,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 
 ## 5. Cierre
 
-- [ ] 5.1 [E4, E5] Revisar evidencias de finalistas y publicar decisiones por variante, límites, costos y cierre de recursos cuando corresponda. Distinguir descartes y líneas aplazadas de funcionalidades implementadas.
-- [ ] 5.2 Ejecutar al cierre de la implementación `openspec validate optimize-qwen4-bmlx --strict` y `openspec validate --all --strict`. Auditar trazabilidad de requisitos, escenarios, pruebas y tareas del piloto.
-- [ ] 5.3 Ejecutar `./scripts/check.sh origin/master` con la base actualizada y el toolchain fijado, incluida la suite de workspace con `--locked`. Ejecutar las pruebas específicas de transporte, DAG y equivalencia en los entornos disponibles y documentar faltantes.
-- [ ] 5.4 Hacer commit y push de la implementación y la evidencia revisadas. Comprobar el árbol remoto y la CI. Mantener el cambio abierto hasta resolver los requisitos obligatorios.
+- [x] 5.1 [E4, E5] Revisar evidencias de finalistas y publicar decisiones por variante, límites, costos y cierre de recursos cuando corresponda. Distinguir descartes y líneas aplazadas de funcionalidades implementadas.
+- [x] 5.2 Ejecutar al cierre de la implementación `openspec validate optimize-qwen4-bmlx --strict` y `openspec validate --all --strict`. Auditar trazabilidad de requisitos, escenarios, pruebas y tareas del piloto.
+- [x] 5.3 Ejecutar `./scripts/check.sh origin/master` con la base actualizada y el toolchain fijado, incluida la suite de workspace con `--locked`. Ejecutar las pruebas específicas de transporte, DAG y equivalencia en los entornos disponibles y documentar faltantes.
+- [x] 5.4 Hacer commit y push de la implementación y la evidencia revisadas. Comprobar el árbol remoto y la CI. Mantener el cambio abierto hasta resolver los requisitos obligatorios.
