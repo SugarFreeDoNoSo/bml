@@ -70,7 +70,57 @@ static void group_test() {
     close(pair[1]);
 }
 
+static void bundle_test() {
+    int pair[2];
+    check(!socketpair(AF_UNIX,SOCK_STREAM,0,pair),"bundle socket");
+    WeightBundle b;
+    Header h;
+    h.kind=Gate;
+    h.type=GGML_TYPE_Q4_K;
+    h.count=1;
+    h.size=ggml_row_size(GGML_TYPE_Q4_K,width);
+    const size_t length=sizeof h+h.size;
+    const unsigned cap=sizeof h+2*length;
+    std::vector<unsigned char> record(length);
+    for (unsigned i=0;i<3;i++) {
+        h.row=i;
+        memcpy(record.data(),&h,sizeof h);
+        record[sizeof h]=i;
+        b.append(pair[0],0,record.data(),length,cap);
+    }
+    b.flush(pair[0],0);
+    check(b.emitted==2 && b.largest==cap,"bundle split");
+    Matrix m;
+    for (int i=0;i<2;i++) {
+        const auto outer=receive(pair[1]);
+        read_bundle(pair[1],outer,0,[&](Header part){m.append(part,pair[1]);});
+    }
+    check(m.rows==3 && m.data[2*h.size]==2,"bundle stream");
+    Header outer;
+    outer.kind=Bundle;
+    outer.count=1;
+    auto skip=[](Header){};
+    outer.size=bundle_limit;
+    write_all(pair[0],&outer,sizeof outer);
+    rejected([&]{receive(pair[1]);});
+    outer.size=length;
+    rejected([&]{read_bundle(-1,outer,1,skip);});
+    for (int i=0;i<4;++i) {
+        Header bad=h;
+        if (i==0) bad.kind=Bundle;
+        if (i==1) bad.key=1;
+        if (i==2) ++bad.size;
+        if (i==3) --bad.size;
+        write_all(pair[0],&bad,sizeof bad);
+        rejected([&]{read_bundle(pair[1],outer,0,skip);});
+    }
+    close(pair[0]);
+    rejected([&]{read_bundle(pair[1],outer,0,skip);});
+    close(pair[1]);
+}
+
 int main() {
+    bundle_test();
     group_test();
     int32_t ids[top]={0,2,2,1,1,2,1,1};
     Plan plan(0,1,ids,sizeof ids);

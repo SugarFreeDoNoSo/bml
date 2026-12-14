@@ -7,6 +7,39 @@
 #include <poll.h>
 
 namespace bmlx {
+// One reusable staging buffer per destination, released before decode.
+struct WeightBundle {
+    std::vector<unsigned char> data;
+    unsigned count=0, emitted=0;
+    size_t largest=0;
+
+    void flush(int fd,unsigned node) {
+        if (!count) return;
+        Header h;
+        h.kind=Bundle;
+        h.key=node;
+        h.count=count;
+        h.size=data.size()-sizeof h;
+        memcpy(data.data(),&h,sizeof h);
+        write_all(fd,data.data(),data.size());
+        largest=std::max(largest,data.size());
+        ++emitted;
+        data.clear();
+        count=0;
+    }
+    void append(int fd,unsigned node,const unsigned char *p,size_t n,unsigned max=bundle_limit) {
+        check(n>sizeof(Header) && n<=weight_limit && max<=bundle_limit &&
+              n+sizeof(Header)<=max,"bundle capacity");
+        if (data.size()+n>max) flush(fd,node);
+        if (!count) {
+            data.reserve(max);
+            data.resize(sizeof(Header));
+        }
+        data.insert(data.end(),p,p+n);
+        ++count;
+    }
+};
+
 struct Cluster {
     std::array<int,nodes> fd;
     std::array<unsigned,nodes> calls{};
@@ -21,7 +54,7 @@ struct Cluster {
     unsigned cap=weight_limit;
     uint64_t frames_sent=0;
     std::vector<Expert> bank;
-    bool local=false;
+    bool local=false, bundled=false;
 
     void configure() {
         const auto *value=std::getenv("BMLX_WEIGHT_KIB");
@@ -29,6 +62,12 @@ struct Cluster {
         check(choice=="24" || choice=="256" || choice=="1024","invalid BMLX_WEIGHT_KIB");
         cap=1024*std::stoul(choice);
         if (sample) cap=limit; // archives and historical probes keep v2 framing
+        const auto *bulk=std::getenv("BMLX_BUNDLE_MIB");
+        if (bulk) {
+            check(std::string(bulk)=="256" && !local && !sample && !macros &&
+                  cap==weight_limit,"256 MiB bundles require TCP and 1024 KiB records");
+            bundled=true;
+        }
         if (local) {
             check(!sample && !macros,"sampling requires TCP");
             bank.resize(layers*experts);
@@ -103,6 +142,7 @@ struct Cluster {
     void distribute(int nfiles, char **paths) {
         auto begin=now();
         std::array<std::array<bool,3>,layers> seen{};
+        std::array<WeightBundle,nodes> bundles;
         unsigned tensors=0;
         for (int s=0;s<nfiles;s++) {
             std::unique_ptr<FILE,decltype(&fclose)> file(fopen(paths[s],"rb"),fclose);
@@ -156,14 +196,25 @@ struct Cluster {
                         h.count=nrows(k);
                         h.size=size;
                         memcpy(data.data(),&h,sizeof h);
-                        write_all(fd[node],data.data(),data.size());
+                        if (bundled) bundles[node].append(fd[node],node,data.data(),data.size());
+                        else write_all(fd[node],data.data(),data.size());
                         bytes[node]+=data.size();
                         ++frames_sent;
                     } else {
                         frames.clear();
                         pack(key,k,type,src,frames);
                         if (fused) pack(key,Up,type,src+size/2,frames);
-                        write_all(fd[node],frames.data(),frames.size());
+                        if (bundled) {
+                            for (size_t at=0;at<frames.size();) {
+                                Header h;
+                                check(frames.size()-at>=sizeof h,"packed header");
+                                memcpy(&h,frames.data()+at,sizeof h);
+                                const auto length=sizeof h+h.size;
+                                check(length<=frames.size()-at,"packed length");
+                                bundles[node].append(fd[node],node,frames.data()+at,length);
+                                at+=length;
+                            }
+                        } else write_all(fd[node],frames.data(),frames.size());
                         bytes[node]+=frames.size();
                     }
                 }
@@ -172,11 +223,23 @@ struct Cluster {
             }
         }
         for (const auto &row:seen) for (bool ok:row) check(ok,"missing projection");
+        uint64_t envelopes=0;
+        size_t largest=0;
+        if (bundled) {
+            for (unsigned i=0;i<nodes;++i) {
+                bundles[i].flush(fd[i],i);
+                bytes[i]+=uint64_t(bundles[i].emitted)*sizeof(Header);
+                envelopes+=bundles[i].emitted;
+                largest=std::max(largest,bundles[i].largest);
+            }
+            printf("BUNDLES cap=%u count=%llu largest=%zu\n",bundle_limit,
+                   (unsigned long long)envelopes,largest);
+        }
         uint64_t total=0;
         for (auto size:bytes) total+=size;
         printf("TRANSFER mode=%s cap=%u frames=%llu payload=%llu\n",
                local?"shared":"tcp",local?0:cap,(unsigned long long)frames_sent,
-               (unsigned long long)(total-frames_sent*sizeof(Header)));
+               (unsigned long long)(total-(frames_sent+envelopes)*sizeof(Header)));
         if (local) {
             for (const auto &e:bank) for (unsigned k=0;k<3;++k)
                 check(e[k].rows==nrows(k),"incomplete bank");

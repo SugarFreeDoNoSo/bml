@@ -78,12 +78,28 @@ Los tiempos incluyen la espera de los expertos dentro del grafo. La lectura inic
 
 En TCP, `BMLX_WEIGHT_KIB=24|256|1024` fija el máximo por registro de pesos. El valor predeterminado es 1024. Usar la misma revisión en ambos extremos. Para comunicarse con un receptor antiguo, elegir 24. La captura `BMLX_SAMPLE` fuerza 24 para mantener el formato de las muestras. El archivo experimental EML sigue separado del transporte. Cada proyección Q4_K de 576 KiB cabe en un registro de 1 MiB. El coordinador reserva la cabecera junto al bloque leído para evitar una segunda copia si la proyección cabe, está separada y no se capturan muestras. Las matrices más grandes se dividen por filas. `TRANSFER` distingue bytes de pesos y cantidad de registros. El programa ya agrupaba registros antes de escribir al socket.
 
+### Bloques de pesos de 256 MiB
+
+La opción experimental `BMLX_BUNDLE_MIB=256` agrupa registros por destino durante la carga TCP. Requiere ambos binarios de la misma revisión, el límite de registro de 1 MiB y capturas desactivadas. Los canales de activaciones, la ejecución compartida y el archivo EML conservan sus tamaños.
+
+```sh
+unset BMLX_SAMPLE BMLX_MACROS BMLX_LOCAL
+export BMLX_CASES='1 2 8 8 1 2 1;1 2 64 8 1 2 1;1 2 64 8 1 2 1;1 2 64 8 1 2 1'
+BMLX_FIXED=1 BMLX_WEIGHT_KIB=1024 BMLX_BUNDLE_MIB=256 \
+  ../coord suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >bulk.txt 2>bulk.err
+python3 "$src/suite_report.py" bulk.txt
+```
+
+Iniciar los workers TCP cuando aparezca LISTEN. Para los demás ejemplos dejar `BMLX_BUNDLE_MIB` sin definir. La cabecera exterior de 32 bytes declara destino, tamaño del cuerpo y número de registros interiores. Cada registro interior conserva su propia cabecera, tipo y cobertura. El worker lee directamente en la matriz final. El coordinador reserva un búfer temporal de hasta 256 MiB por destino, hasta 1 GiB con cuatro workers y 4 GiB con dieciséis, y lo libera al terminar el reparto. `BUNDLES` mide los bloques exteriores y `TRANSFER` contabiliza los registros interiores. Una escritura de aplicación puede requerir muchas operaciones del sistema y paquetes TCP.
+
+### Plan y ejecución local
+
 En el envío agrupado, `Plan` organiza las posiciones por dueño y despacha primero el grupo con más evaluaciones. Conserva el orden de las posiciones de cada dueño. Las respuestas se leen por conexión y se escriben en las posiciones originales. Se mantiene la barrera entre capas.
 
 Para ejecutar el operador BMLX en un único proceso usar `BMLX_LOCAL=1` en `suite`. El banco compartido contiene los 10.240 expertos en memoria y requiere unos 16,875 GiB además del grafo, estados y páginas activas del GGUF. Se recomienda reproducir con 30 GiB de RAM. Cada hilo de GGML procesa sus posiciones de forma intercalada, con los mismos kernels que en TCP. La posición 6 de cada caso determina el número de hilos, hasta `BMLX_WORKERS`. Las opciones 5 y 7 se conservan en la traza para comparar configuraciones y solo afectan al transporte TCP. Desactivar la captura de muestras y usar un directorio de salida nuevo.
 
 ```sh
-unset BMLX_SAMPLE BMLX_MACROS
+unset BMLX_SAMPLE BMLX_MACROS BMLX_BUNDLE_MIB
 BMLX_LOCAL=1 BMLX_FIXED=1 \
 BMLX_CASES='1 2 8 8 1 4 1;1 2 64 8 1 4 1;1 2 64 8 1 4 1;1 2 64 8 1 4 1' \
   ../coord suite ../Qwen4-35B-A3B-Q4_K_M-*.gguf >shared.txt 2>shared.err

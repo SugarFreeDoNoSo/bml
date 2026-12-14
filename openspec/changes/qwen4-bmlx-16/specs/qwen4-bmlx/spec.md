@@ -77,3 +77,10 @@ The suite SHALL provide a single-process mode using the GGML threads and the sam
 #### Scenario: Local batch
 - **WHEN** multiple lanes share a resident bank
 - **THEN** evaluate each routed slot once, check 320 evaluations per processed token, report per-thread participation and zero transport requests, and leave the remote operator timing fraction undefined.
+
+### Requirement: Optional bulk transfer
+The TCP coordinator SHALL optionally bundle validated weight records for a single destination in envelopes of at most 256 MiB including headers. The receiver SHALL stream each record to the resident bank without allocating the envelope.
+
+#### Scenario: Oversized, malformed or incomplete bundle
+- **WHEN** a record exceeds the remaining payload, targets the wrong worker, contains a nested envelope, or leaves unconsumed bytes
+- **THEN** reject the transfer before acknowledging the bank.

@@ -33,11 +33,15 @@ int main(int argc,char **argv) try {
     auto hello=receive(fd);
     check(hello.kind==Ready && hello.key<nodes && hello.count==nodes,"worker id");
     std::vector<Expert> bank(layers*experts/nodes);
+    auto load=[&](Header h) {
+        check(h.key<layers*experts && owner(h.key)==hello.key && h.kind<=Down,"wrong shard");
+        bank[h.key/nodes][h.kind].append(h,fd);
+    };
     for (;;) {
         auto h=receive(fd);
         if (h.kind==Ready) break;
-        check(h.key<layers*experts && owner(h.key)==hello.key && h.kind<=Down,"wrong shard");
-        bank[h.key/nodes][h.kind].append(h,fd);
+        if (h.kind==Bundle) read_bundle(fd,h,hello.key,load);
+        else load(h);
     }
     for (const auto &e:bank)
         for (unsigned k=0;k<3;k++) check(e[k].rows==nrows(k),"incomplete shard");

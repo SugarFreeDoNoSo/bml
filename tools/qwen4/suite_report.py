@@ -17,6 +17,12 @@ def summarize_suite(log):
     workers = records(log, "WORKER")
     transfers = records(log, "TRANSFER")
     shared = count == 1
+    envelopes = 0
+    if records(log, "BUNDLES"):
+        bundle = single(log, "BUNDLES")
+        maximum, envelopes, largest = (int(bundle[k]) for k in ("cap", "count", "largest"))
+        require(not shared and transfers and maximum == 256*1024*1024 and
+                64 < largest <= maximum and envelopes >= count, "bundle bounds")
     if transfers or shared:
         transfer = single(log, "TRANSFER")
         cap, frames, size = (int(transfer[k]) for k in ("cap", "frames", "payload"))
@@ -27,7 +33,11 @@ def summarize_suite(log):
         else:
             require(cap in (24576, 262144, 1048576) and frames >= 30720 and
                     frames*(cap-32) >= size and
-                    size+32*frames == count*int(resident["max_bytes"]), "weight transfer")
+                    size+32*(frames+envelopes) == count*int(resident["max_bytes"]),
+                    "weight transfer")
+            if envelopes:
+                require(cap == 1048576 and envelopes <= frames and
+                        envelopes*(largest-32) >= size+32*frames, "bundle coverage")
     if not shared:
         require(count in (4, 16), "worker count")
         require([int(w["id"]) for w in workers] == list(range(count)), "worker inventory")

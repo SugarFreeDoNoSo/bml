@@ -24,9 +24,9 @@ constexpr int nodes=BMLX_WORKERS;
 static_assert(nodes==4 || nodes==16, "supported topologies: 4 or 16");
 static_assert(experts%nodes==0, "expert assignment must be balanced");
 constexpr unsigned limit=24576, magic=0x584c4d42, version=2;
-constexpr unsigned weight_limit=1024*1024;
+constexpr unsigned weight_limit=1024*1024, bundle_limit=256*weight_limit;
 constexpr int port=19482;
-enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse, Group};
+enum Kind : unsigned {Gate, Up, Down, Ready, Eval, Stop, Reuse, Group, Bundle};
 struct Header {
     uint32_t tag=magic, ver=version, kind=0, key=0, type=0, row=0, count=0, size=0;
 };
@@ -70,9 +70,27 @@ inline void read_all(int fd, void *buf, size_t n) {
 inline Header receive(int fd) {
     Header h;
     read_all(fd,&h,sizeof h);
-    check(h.tag==magic && h.ver==version && h.kind<=Group &&
-          h.size<=(h.kind<=Down ? weight_limit : limit)-sizeof h,"bad record");
+    check(h.tag==magic && h.ver==version && h.kind<=Bundle &&
+          h.size<=(h.kind<=Down ? weight_limit : h.kind==Bundle ? bundle_limit : limit)-sizeof h,"bad record");
     return h;
+}
+// An outer record is a bounded stream of normal projection records.
+// Check both dimensions before each read. Never allocate from the outer size.
+template<class Consume>
+void read_bundle(int fd,const Header &outer,unsigned node,Consume consume) {
+    check(outer.kind==Bundle && outer.key==node && !outer.type && !outer.row &&
+          outer.size<=bundle_limit-sizeof(Header) && outer.count &&
+          outer.count<=outer.size/(sizeof(Header)+1),"bundle header");
+    size_t remaining=outer.size;
+    for (unsigned j=0;j<outer.count;++j) {
+        check(remaining>sizeof(Header),"short bundle");
+        const auto h=receive(fd);
+        check(h.kind<=Down && h.key<layers*experts && h.key%nodes==node &&
+              h.size && h.size<=remaining-sizeof(Header),"bundle member");
+        remaining-=sizeof(Header)+h.size;
+        consume(h);
+    }
+    check(!remaining,"bundle tail");
 }
 inline bool supported(uint32_t t) {
     return t==GGML_TYPE_Q4_K || t==GGML_TYPE_Q5_K || t==GGML_TYPE_Q6_K ||
