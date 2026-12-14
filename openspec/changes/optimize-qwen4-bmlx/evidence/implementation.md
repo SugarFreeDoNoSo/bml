@@ -59,3 +59,32 @@ El [ensayo de reconstrucción](geometry.json) recorre los 762 tensores y el índ
 | 64 MiB | 221 | 16.253.423.616 | 15.334.821.888 |
 
 Agrupar a 256 MiB elimina 2.663.432.192 bytes duplicados, un 14,80 % del tráfico del núcleo con dos destinos. La matriz mide reconstrucción en el disco de EC2, con otras actividades de E/S. La cifra de transferencia suma el tamaño de los objetos que leería cada etapa. El tiempo de arranque de este formato en S3 sigue sin medirse.
+
+## Publicaciones y costos
+
+El [inventario de binarios y tiempos](deployments.json) separa compilador, sellado y publicación. Los dos bancos se generaron por separado desde tres fuentes con hash verificado. [Las raíces lógicas](logical.json) de las 30.720 matrices, el núcleo y las instrucciones coinciden aunque cada particionado necesite su propia publicación. La identidad lógica del núcleo excluye únicamente el campo de 64 bytes que enlaza su banco. En el programa se excluye el mismo identificador. Cada ejecución vuelve a verificar los digests físicos completos.
+
+El [plan máximo actualizado](peak-plan.json) reserva una única flota a la vez. Incluye 4 vCPU de Fargate, hasta 32 GiB de memoria agregada, hasta 17 IPv4 contando el host, EC2, gp3 y márgenes de almacenamiento, solicitudes y disco efímero. En la variante de 16 se mantienen una zona y la red privada entre participantes. El techo conjunto estimado es USD 0,563099/h. El horizonte de 9.000 segundos arroja USD 1,45775 con el margen adicional. El inventario del plan no es un recibo de cobro. Conservar la evidencia de bajas por separado.
+
+## Resultados locales sin perfil
+
+La carga de Fargate reservó cuatro vCPU y 30 GiB. Los casos eligieron dos o cuatro hilos de cálculo sobre la misma tarea. El control [histórico de IDs](../../qwen4-bmlx-16/ids/ids.txt) ejecutaba el grafo en EC2 y los expertos en otras tareas. La comparación histórica tiene un cambio de host. La serie conserva todos los IDs de los dos textos con igual tamaño de lote, incluyendo calentamiento. Esto no acredita igualdad de logits entre tamaños de lote.
+
+| Serie | Decode medido | Decode agregado | Incluyendo prefill |
+|---|---:|---:|---:|
+| Control histórico | 85,649 s | 4,483 t/s | 3,477 t/s |
+| [Integral, dos hilos](timed-2.txt) | 77,368 s | 4,963 t/s | 3,750 t/s |
+| [Integral, cuatro hilos](timed-4.txt) | 61,257 s | 6,269 t/s | 4,678 t/s |
+
+Usar las tres repeticiones calientes de 64 pasos por texto, 384 tokens de decode o 390 con prefill. La mejora de 26,30 % entre dos y cuatro hilos es descriptiva, observada en un solo despliegue en orden fijo. Se mantuvieron el hardware y los 408 IDs. Hubo 98 fallos mayores de página durante el decode medido con cuatro hilos. La medición de tiempo del banco se separa del arranque desde cero, que incluye también restauración y verificación del núcleo. [Reproducción](../../../../tools/qwen4/OPTIMIZE.md).
+
+## Perturbación y especialización
+
+El [resumen del perfil](local2.json) agrupa por operación los intervalos disjuntos del callback entre las marcas de cada lote, incluyendo prefill y calentamiento. El costo de instrumentar altera la programación del backend y el tiempo entre callbacks. Los porcentajes de perturbación consideran solo el decode caliente de los mismos tres casos. El resultado es diagnóstico y supera el límite del 3 % en ambas configuraciones.
+
+| Hilos | Lotes (s) | MUL_MAT (s) | CUSTOM (s) | Otros atribuidos (s) | Sin atribuir (s) | Sobrecosto decode |
+|---|---:|---:|---:|---:|---:|---:|
+| [2](prof-2.txt) | 144,953 | 73,304 | 28,120 | 40,023 | 3,506 | +30,89 % |
+| [4](prof-4.txt) | 161,447 | 72,028 | 22,632 | 62,799 | 3,986 | +88,11 % |
+
+Se aplaza la especialización desde Rust. `MUL_MAT` agrega proyecciones con pesos, dimensiones y tipos diferentes y `CUSTOM` contiene trabajo del banco. La familia dominante por sí sola no identifica una secuencia de operaciones repetida y costosa con forma y contrato estables. Para reabrir se requiere una captura por forma y tipo con perturbación inferior al umbral y paridad de la carga. En ese punto hay que comparar compilación, tamaño, tiempo de preparación, amortización, logits y tasa sostenida frente a la ruta genérica. No se atribuye mejora a código especializado.

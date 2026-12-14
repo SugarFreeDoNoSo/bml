@@ -1,0 +1,22 @@
+[
+  {
+    "workers": 4,
+    "manifest": "1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f",
+    "matrices": 30720,
+    "matrix_root": "37ce75e6821f2040043bacd614a07146670aa2a1f0f816c83f04ad57766bce18",
+    "core": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "core_root": "18b7a45dc3b1899ba189e76cf8ff6f3e1891a6178c9a4d8b9fcf07c1bbca0559",
+    "dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "dag_root": "44e18bf2733205f49e47d5941d5b4fc42d93367712ace9b76705755dae0749c3"
+  },
+  {
+    "workers": 16,
+    "manifest": "fc7a084140ffcaef0f3aed40a764cce57f5861b5bea0e4834ddf7f10155abd26",
+    "matrices": 30720,
+    "matrix_root": "37ce75e6821f2040043bacd614a07146670aa2a1f0f816c83f04ad57766bce18",
+    "core": "9e5f78b91f85219c9a39506e8d50b2b5dffe2b62e20999015ecb4dcaa4e43523",
+    "core_root": "18b7a45dc3b1899ba189e76cf8ff6f3e1891a6178c9a4d8b9fcf07c1bbca0559",
+    "dag": "9195619f8e941169090b387f1b53baed5e85bf25e5f51fb2e02db52a2afac27a",
+    "dag_root": "44e18bf2733205f49e47d5941d5b4fc42d93367712ace9b76705755dae0749c3"
+  }
+]

@@ -14,7 +14,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [x] 1.4 [E2] Reproducir las divergencias de Valparaíso y estrellas con lotes de 1, 2 y 4. Cambiar una variable por vez, localizar la primera capa divergente y adjuntar prueba de regresión a la tarea 4.5 del piloto.
 - [ ] 1.5 [E2] Comprobar aislamiento al permutar vecinos, retirar y reutilizar cupos, forzar empates y EOG e inyectar logits no finitos. Probar que un fallo invalida la promoción exacta.
 - [ ] 1.6 [E3] Instrumentar operaciones y fases de ambos procesos y workers. Correlacionar eventos, separar intervalos solapados y medir CPU, memoria, fallos de página y bytes de ida y vuelta.
-- [ ] 1.7 [E3, E4] Comparar perfil desactivado y activado, medir perturbación y publicar el tiempo exclusivo de los operadores dominantes con el tiempo sin atribuir. Excluir diagnósticos pesados de las tasas.
+- [x] 1.7 [E3, E4] Comparar perfil desactivado y activado, medir perturbación y publicar el tiempo exclusivo de los operadores dominantes con el tiempo sin atribuir. Excluir diagnósticos pesados de las tasas.
 - [x] 1.8 [E4, E5] Validar el informe de pares y recursos con datos locales, incluidas series incompletas, tiempos desiguales, sobrepresupuesto, fallo y cierre parcial. Exigir el control de gasto antes de cualquier serie en AWS.
 
 ## 2. Motor integral local y reducción del trabajo
@@ -56,7 +56,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [ ] 4.7 [S4, E4] Comparar finalistas a 1.024 y 2.048 pasos, ventanas de 256, fin natural y longitud fija. Validar conteos, repeticiones, calidad en corpus reservado y costo por respuesta aceptada.
 - [x] 4.8 [S5] Evaluar EML con residuos sobre expertos y capas reservados, frente a rANS, predictor aritmético y bytes originales. Incluir metadatos, restauración exacta, memoria y lectura.
 - [x] 4.9 [S5] Determinar elegibilidad de borrador o MTP según pesos y perfil. Si procede, probar 2 y 4 propuestas, rechazo parcial, reversión completa del estado, EOG y rendimiento neto verificado.
-- [ ] 4.10 [S5, L3] Evaluar especialización desde el DAG Rust si hay un subgrafo dominante repetido. Comparar compilación, tamaño, amortización, paridad y tasa sostenida.
+- [x] 4.10 [S5, L3] Evaluar especialización desde el DAG Rust si hay un subgrafo dominante repetido. Comparar compilación, tamaño, amortización, paridad y tasa sostenida.
 - [x] 4.11 [S5] Definir controles propios para FP16 de respuesta, reducción parcial, menor precisión de caché y cambios de expertos. Medir solo candidatos con rúbrica previa, separados de la ruta exacta.
 - [x] 4.12 [S5, E5] Contrastar la viabilidad de un subgrafo contiguo en GPU con la CPU. Si es elegible, medir transferencias, tiempo y costo completos. Registrar causa y condición de reapertura por cada opción de investigación sin ensayo.
 

@@ -228,3 +228,27 @@ class LocalTCP(unittest.TestCase):
             for key in ("q4/test/../file","q4/old/piece","q4/test/..","q4/test//etc"):
                 with self.assertRaises(ValueError):
                     gate.get_object("local",key)
+
+
+class OhioPair(unittest.TestCase):
+    def test_output_parity_and_overhead_are_separate(self):
+        from qwen4 import ohio_report
+        path = PLAN.parent
+        normal = (path/"timed-2.txt").read_text()
+        instrumented = (path/"prof-2.txt").read_text()
+        ref = ohio_report.HISTORICAL.read_text()
+        report = ohio_report.pair(normal,instrumented,2,ref)
+        self.assertTrue(report["uninstrumented"]["same_ids_as_historical"])
+        self.assertFalse(report["comparative_profile"])
+        self.assertAlmostEqual(report["uninstrumented"]["decode_tps"],4.963270,places=5)
+        with self.assertRaises(ValueError):
+            ohio_report.pair(normal,instrumented.replace("ids=637,","ids=636,",1),2,ref)
+        with self.assertRaises(ValueError):
+            ohio_report.pair(normal,instrumented,4,ref)
+
+    def test_physical_shards_have_common_logical_roots(self):
+        a,b = json.loads((PLAN.parent/"logical.json").read_text())
+        self.assertEqual((a["workers"],b["workers"]),(4,16))
+        self.assertNotEqual(a["manifest"],b["manifest"])
+        for key in ("matrix_root","core_root","dag_root"):
+            self.assertEqual(a[key],b[key])
