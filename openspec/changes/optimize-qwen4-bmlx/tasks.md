@@ -13,7 +13,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [x] 1.3 [E2] Añadir reproducción con historial forzado a la suite y al sondeo de logits, con comparación por posición, margen de los dos máximos, errores, huellas y selección natural y enmascarada.
 - [x] 1.4 [E2] Reproducir las divergencias de Valparaíso y estrellas con lotes de 1, 2 y 4. Cambiar una variable por vez, localizar la primera capa divergente y adjuntar prueba de regresión a la tarea 4.5 del piloto.
 - [x] 1.5 [E2] Comprobar aislamiento al permutar vecinos, retirar y reutilizar cupos, forzar empates y EOG e inyectar logits no finitos. Probar que un fallo invalida la promoción exacta.
-- [ ] 1.6 [E3] Instrumentar operaciones y fases de ambos procesos y workers. Correlacionar eventos, separar intervalos solapados y medir CPU, memoria, fallos de página y bytes de ida y vuelta.
+- [x] 1.6 [E3] Instrumentar operaciones y fases de ambos procesos y workers. Correlacionar eventos, separar intervalos solapados y medir CPU, memoria, fallos de página y bytes de ida y vuelta.
 - [x] 1.7 [E3, E4] Comparar perfil desactivado y activado, medir perturbación y publicar el tiempo exclusivo de los operadores dominantes con el tiempo sin atribuir. Excluir diagnósticos pesados de las tasas.
 - [x] 1.8 [E4, E5] Validar el informe de pares y recursos con datos locales, incluidas series incompletas, tiempos desiguales, sobrepresupuesto, fallo y cierre parcial. Exigir el control de gasto antes de cualquier serie en AWS.
 
@@ -22,7 +22,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [x] 2.1 [L1] Incorporar una ruta local explícita al ejecutable integral y restaurar el banco completo por digest. Arrancar sin acceso a GGUF ni sockets de expertos.
 - [x] 2.2 [L1] Rechazar propietario incorrecto, fila ausente o repetida, tensor truncado, digest inválido y exceso de memoria antes de anunciar disponibilidad.
 - [x] 2.3 [L1, L4] Compartir pesos de solo lectura, desacoplar particiones persistidas e hilos, comprobar una evaluación por slot, participación y cero RPC de expertos.
-- [ ] 2.4 [L4, E2] Comparar A, B, C y D según la matriz. Repetir con 2 y 4 hilos, 1, 2 y 4 solicitudes. Registrar paridad, tiempo, picos de memoria y costo total por ruta.
+- [x] 2.4 [L4, E2] Comparar A, B, C y D según la matriz. Repetir con 2 y 4 hilos, 1, 2 y 4 solicitudes. Registrar paridad, tiempo, picos de memoria y costo total por ruta.
 - [x] 2.5 [L2] Implementar modos independientes de salida completa, selectiva y auxiliar. Verificar que un bloque sin salida conserva los estados y que la última fila se selecciona por secuencia.
 - [x] 2.6 [L2, E2] Declarar cobertura por capa antes de ejecutar y adaptar validadores para la última FFN. Probar N = 56, F = 56, 8 y 2, y fallos con totales correctos pero identidades incorrectas.
 - [x] 2.7 [L3] Evaluar máximo por bloques, máscara de EOG y desempate global, conservando el diagnóstico de vector completo. Comparar costos de proyección, copia y selección.
@@ -40,7 +40,7 @@ Los identificadores entre corchetes enlazan con la [matriz de requisitos](README
 - [x] 3.7 [D4] Preparar una entrada por fila y tipo compatible para gate y up. Verificar byte a byte contra dos conversiones independientes y medir el ahorro real.
 - [x] 3.8 [D4] Evaluar Q8_K negociado en el envío de activaciones, con respuestas FP32. Probar un vector de 2.048 valores, tipos mixtos, longitud inválida y peer incompatible.
 - [x] 3.9 [D5] Solapar despacho remoto y cálculo del experto compartido. Ensayar ambos órdenes de finalización, fallo y cancelación. Verificar una unión por capa y medir solapamiento efectivo.
-- [ ] 3.10 [D3, E4, S3] Repetir 4 y 16 workers con capacidad agregada fija. Comparar propietarios activos, trabajo máximo por capa, latencia de cola, tráfico y costo por token de salida.
+- [x] 3.10 [D3, E4, S3] Repetir 4 y 16 workers con capacidad agregada fija. Comparar propietarios activos, trabajo máximo por capa, latencia de cola, tráfico y costo por token de salida.
 
 ## 4. Servicio, escalado e investigación condicionada
 

@@ -350,3 +350,26 @@ class ContextRegression(unittest.TestCase):
                     self.assertFalse(actual[f"on-p{p}-b{w}"]["within_contract"])
         self.assertIsNotNone(ref["switch-p1-b2"]["first"]["selected"])
         self.assertIsNotNone(ref["switch-p2-b1"]["first"]["selected"])
+
+
+class PlacementEvidence(unittest.TestCase):
+    def test_matched_ids_and_dispatch_coverage(self):
+        from qwen4 import placement, ohio_report
+        root=PLAN.parent
+        source=placement.cases((root/"source.txt").read_text())
+        for name in ("tcp","resident","distributed-4","distributed-16"):
+            log=(root/(name+".txt")).read_text()
+            trial=placement.cases(log)
+            self.assertEqual({k:v["ids"] for k,v in source.items()},
+                             {k:v["ids"] for k,v in trial.items()})
+            if name.startswith("distributed"):
+                n=int(name.split("-")[1])
+                timing=ohio_report.measure(log,2,ohio_report.HISTORICAL.read_text())
+                self.assertTrue(timing["same_ids_as_historical"])
+                self.assertAlmostEqual(timing["decode_tps"],4.443829 if n==4 else 4.607004,places=5)
+                trace=json.loads((root/f"dispatch-{n}.json").read_text())
+                self.assertEqual(len(trace["workers"]),n)
+                self.assertEqual(sum(w["rows"] for w in trace["workers"]),23040)
+                self.assertEqual(trace["graph_batches"][-1]["sequence"],23040)
+                self.assertEqual(trace["received"],23040*8224)
+                self.assertAlmostEqual(trace["graph_s"],trace["uncovered_s"]+sum(trace["ops_s"].values()))

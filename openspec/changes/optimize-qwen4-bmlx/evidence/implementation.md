@@ -169,3 +169,51 @@ La [revisión individual](reviews.json) indexa por hash de IDs las cinco respues
 Se repitió el contraste de cuatro cupos en Fargate con el DAG, [dos hilos](isolation-2.json) y [cuatro hilos](isolation-4.json). Se comprobaron el [registro de llamadas](isolation.json) y las trazas con el selector [habilitado](kernel-on.txt) e [inhabilitado](kernel-off.txt). Los SHA-256 de ambos lados de cada una de las 14 comparaciones coinciden con los del adaptador de fuente en EC2. Con cuatro cupos reservados y el kernel alternativo, todos los logits de ambas entradas coinciden bit a bit en las nueve posiciones para 1, 2 y 4 textos. Reservar cuatro cupos por sí solo no elimina el desvío. Para estrellas conserva los IDs pero incumple tolerancia desde el primer paso tras prefill.
 
 El diagnóstico del piloto queda resuelto para esta regresión concreta. La ruta alternativa no se adopta. Con capacidad fija cambia la elección del control de Valparaíso en lote de dos y la de estrellas en una secuencia. Faltan garantías generales de invariancia al intercambiar slots y de calidad en continuaciones libres. No se extrapola la paridad de las nueve posiciones a los casos largos.
+
+## Colocación y workers distribuidos
+
+La [fuente](source.txt) usa GGUF mapeado en EC2 con dos vCPU y 8 GiB. El primer intento solicitó cuatro hilos sin modificar la barrera de espera y se detuvo por su duración. La repetición completa empleó [cesión de CPU](../../../../tools/qwen4/yield_patch.py) con más de dos hilos. También se usó en el grafo de D. El modo [TCP local](tcp.txt) mantiene cuatro procesos de expertos de un hilo compitiendo con el grafo en la misma tarea de cuatro vCPU. La etiqueta S3 de este control identifica la interfaz del lector, que en B se alimenta de archivos restaurados. El modo [integral](resident.txt) usa el mismo host y los mismos archivos, sin RPC de expertos. En D, EC2 ejecuta el grafo en un proceso, el planificador entrega las conexiones y cada tarea de Fargate descarga sus propios objetos directamente desde S3. El núcleo se restaura en el proceso de grafo, sin GGUF.
+
+### Matriz corta
+
+Seis casos por ruta. Cada caso hace ocho pasos por texto a partir del primer ID. Las tres cifras por columna corresponden a 1, 2 y 4 textos en ese orden. Se preservaron todos los IDs respecto a A dentro de cada forma. La última columna suma los seis intervalos medidos de prefill y decode por la tarifa de toda la topología. La memoria del grafo es el máximo RSS observado y no representa toda la memoria del despliegue.
+
+| Ruta | Dos hilos (t/s) | Cuatro hilos (t/s) | RSS grafo (KiB) | Tarifa USD/h | Seis casos USD |
+|---|---|---|---:|---:|---:|
+| A · Fuente | 1,598 / 1,550 / 1,432 | 1,739 / 1,765 / 1,761 | 7.522.024 | 0,137746 | 0,012381 |
+| B · TCP local | 3,485 / 4,540 / 5,154 | 3,847 / 4,647 / 5,267 | 3.109.592 | 0,305265 | 0,009815 |
+| C · Integral | 4,350 / 5,312 / 6,367 | 5,564 / 6,951 / 7,916 | 20.804.232 | 0,305265 | 0,005821 |
+| D · Cuatro | 3,234 / 4,429 / 5,209 | 3,077 / 4,333 / 5,106 | 3.120.128 | 0,462350 | 0,011801 |
+| D · Dieciséis | 3,230 / 3,670 / 5,510 | 3,275 / 4,745 / 5,570 | 3.254.668 | 0,523682 | 0,012681 |
+
+El pico al cargar B fue 4.457.392 KiB por worker en el mayor de los cuatro. En D el máximo de los perfiles fue 4.457.564 KiB y 1.117.076 KiB respectivamente. En A, entre 944 y 13.396 fallos de página mayores por caso de decode muestran que el conjunto de trabajo no se mantuvo en RAM. B y C permiten estudiar la colocación con hardware compartido. A y D tienen otra dotación de memoria y la EC2 comparte dos vCPU entre los cuatro hilos solicitados. No se puede atribuir la distancia entre A y C únicamente al cambio de formato.
+
+### Comparación caliente
+
+[Cuatro workers](distributed-4.txt) de 1 vCPU y 8 GiB frente a [dieciséis](distributed-16.txt) de 0,25 vCPU y 2 GiB. Las dos flotas suman 4 vCPU y 32 GiB para expertos, además del grafo a dos hilos en la misma EC2. Se ejecutaron sucesivamente en una zona, con la misma identidad lógica del modelo y un hilo por worker. El primer caso de ocho pasos sirve para calentamiento y diagnóstico. Tres casos posteriores de 64 pasos por texto producen 384 tokens de decode y 390 IDs contando el prefill. Los 408 IDs con calentamiento coinciden con el control histórico y con C. El caso duplicado de ocho pasos en la matriz corta usa el último registro sin instrumentación.
+
+| Métrica | 4 workers | 16 workers |
+|---|---:|---:|
+| Objetos del banco | 68 | 80 |
+| Mayor tiempo de carga del banco (s) | 46,082 | 27,426 |
+| Restauración del grafo (s) | 93,076 | 91,676 |
+| Disponibilidad desde precarga (s) | 94,025 | 92,689 |
+| Decode caliente (s) | 86,412 | 83,351 |
+| Decode agregado (t/s) | 4,444 | 4,607 |
+| Incluyendo prefill (t/s) | 3,416 | 3,582 |
+| p95 por ronda de cada caso (ms) | 458 / 453 / 459 | 449 / 553 / 436 |
+| Bytes de ida del decode | 455.499.552 | 822.447.936 |
+| Bytes de vuelta del decode | 1.010.565.120 | 1.010.565.120 |
+| USD por millón de tokens de decode residente | 28,90 | 31,58 |
+
+En el [perfil de cuatro](dispatch-4.json) y [el de dieciséis](dispatch-16.json) se correlacionaron 23.040 evaluaciones por serie, 1.440 grupos y 16 lotes físicos. Se verificaron la secuencia, propietario, capa y suma de bytes. Cada worker usa su propio reloj para trabajo y envío. La espera se mide en el grafo desde el fin del despacho hasta la última respuesta. No se suman duraciones de hosts distintos. Incluye transporte y cálculo, por lo que no identifica la cola interna del sistema operativo.
+
+| Diagnóstico del calentamiento | Cuatro | Dieciséis |
+|---|---:|---:|
+| Propietarios activos por grupo, media | 3,85 | 8,94 |
+| Evaluaciones del propietario más ocupado por grupo, media / p95 / máximo | 6,60 / 9 / 11 | 3,51 / 5 / 8 |
+| Espera final, media / p95 / máximo (ms) | 2,22 / 2,95 / 8,39 | 1,64 / 2,36 / 25,94 |
+| Bytes de ida / vuelta | 85.452.224 / 189.480.960 | 155.326.720 / 189.480.960 |
+| Lotes del grafo / sin atribuir (s) | 16,207 / 0,215 | 13,174 / 0,198 |
+
+Dieciséis reparten mejor las evaluaciones y elevan la tasa observada de decode un 3,67 %. Aumentan el tráfico de ida un 80,56 % y los USD por millón un 9,25 %. El grafo sigue determinando el arranque una vez lanzada la precarga. La diferencia de tasa queda debajo del umbral de 5 % aun sin intervalo de incertidumbre. Conservar cuatro si se necesita el despliegue remoto. El integral de cuatro hilos, USD 13,53 por millón de tokens brutos, es el mejor candidato para nuevos ensayos en una tarea con RAM suficiente. No promover ninguna variante a ruta predeterminada por calidad, variación entre cupos y falta de pares independientes.
