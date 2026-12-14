@@ -1,0 +1,147 @@
+{
+  "region": "us-east-2",
+  "host_type": "m7i-flex.large",
+  "volume": "gp3 110 GiB 500 MiB/s",
+  "versions": {
+    "model": "ggml-org/Qwen4-35B-A3B-GGUF@3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "backend": "ggml-org/llama.cpp@0f8f3d7b93ffb4db5b0ab5b159fe94b13d6593c9",
+    "rust": "1.98.1",
+    "boto3": "1.37.38",
+    "ids": "807d7661e3bfdd6f63c2bebecbad96dead0c70f5",
+    "logits": "f814756dc4c87c1cc33ecc98c6e9e789a2e6d7d4"
+  },
+  "sha256": {
+    "graph.dag": "ede52f08dbcace91292f881d8e3ce71bbe624527dce9d0821250b01ae316842a",
+    "stage-new": "24a346ccca42670acfe97bf0084ad023663c0175a65e2dde53d721bee05d3b29",
+    "stage-old": "ca2e1f82e8f9b015af4e1c98cd9e8a2bbce50dc931d541a75d21747d20dd53f8",
+    "worker": "c87420c13f32ad31a4e6d88b17960f9d6216174d25b2daa860132a7cdabbdd04",
+    "bmlx-dag": "e0e0674ad2553b99c1ce7eda0cf14c784764d3d28c6eaf8d6900da5ce51e0058",
+    "core.bmlx": "0cb1d1978487f6ffb0c432886b87a6ac3240cf2f5a488d41cc8ed52fd9442d80",
+    "text-0-1.txt": "e36ddbbfcfa289d8280703356db31d0b92c37dd446e36ce8e3a9e0e64d867bfb",
+    "text-0-2.txt": "9d0fee4b9d957b4ed5a84c28728520e2db1bd87e87925f66d5d367fae597ae29",
+    "text-1-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "text-1-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883",
+    "text-2-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "text-2-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883",
+    "text-3-1.txt": "a381a9e6fe0a346854cb5ef4186eed5183c61b6402689277498075bf66b41c69",
+    "text-3-2.txt": "da2b6195a6f91676a27a00c0daaf97b0326a75f800e816d0cfa8c0b07e843883"
+  },
+  "worker_archive_sha256": "e61509d7d6f542316232bdf41932a7af0d33adec0496295610fb513a15cefb64",
+  "deployment": {
+    "n": 127,
+    "bytes": 32898392474,
+    "first": "2026-12-14T13:09:11+00:00",
+    "last": "2026-12-14T13:19:28+00:00",
+    "expert": 69,
+    "graph": 57,
+    "manifest": [
+      "q4/1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f/manifest.json",
+      "q4/graph/93319c519c89f36f12b44384841f7b5c2662a897538a9c3d097a341df268d9b1.json"
+    ]
+  },
+  "host_start": "2026-12-14T13:04:32+00:00",
+  "termination_requested": "2026-12-14T13:33:59.564726+00:00",
+  "task_cpu": 1024,
+  "task_memory_mib": 8192,
+  "runs": [
+    {
+      "name": "ids",
+      "planner_utc": [
+        "2026-12-14T13:20:20.663Z",
+        "2026-12-14T13:26:10.826Z"
+      ],
+      "tasks": [
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:20:24.712000+00:00",
+          "stop": "2026-12-14T13:26:36.598000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:20:24.712000+00:00",
+          "stop": "2026-12-14T13:26:36.826000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:20:24.712000+00:00",
+          "stop": "2026-12-14T13:26:34.322000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:20:24.712000+00:00",
+          "stop": "2026-12-14T13:26:36.206000+00:00",
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "logits",
+      "planner_utc": [
+        "2026-12-14T13:26:57.746Z",
+        "2026-12-14T13:32:48.624Z"
+      ],
+      "tasks": [
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:27:01.762000+00:00",
+          "stop": "2026-12-14T13:33:14.377000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:27:01.762000+00:00",
+          "stop": "2026-12-14T13:33:14.647000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:27:01.762000+00:00",
+          "stop": "2026-12-14T13:33:14.343000+00:00",
+          "exit": 0
+        },
+        {
+          "state": "STOPPED",
+          "start": "2026-12-14T13:27:01.762000+00:00",
+          "stop": "2026-12-14T13:33:12.428000+00:00",
+          "exit": 0
+        }
+      ]
+    }
+  ],
+  "rates": {
+    "ec2": 0.09576,
+    "public_ipv4": 0.005,
+    "fargate_vcpu": 0.04048,
+    "fargate_gib": 0.004445,
+    "estimated_gp3_730h": 0.0326027397260274,
+    "fargate_extra_gib": 0.000111,
+    "s3_gib_month": 0.023,
+    "put": 0.000005,
+    "get": 4e-7
+  },
+  "compute_hour": 0.4575227397260274,
+  "estimated_usd": {
+    "host_seconds": 1767.564,
+    "task_seconds": 2973.8510000000006,
+    "planned_gets": 293,
+    "s3_upper_estimate": 0.0011678456792153266,
+    "estimate": 0.13359230768070424
+  },
+  "cleanup": {
+    "state": "terminated",
+    "reason": "User initiated (2026-12-14 13:33:59 GMT)",
+    "volumes": 0,
+    "enis": 0,
+    "active_tasks": 0,
+    "active_definitions": 0,
+    "sg": 0,
+    "buckets": 0,
+    "roles": 0,
+    "profiles": 0,
+    "objects_deleted": 127,
+    "bucket_removal": "2026-12-14T13:35:01.051184+00:00"
+  }
+}

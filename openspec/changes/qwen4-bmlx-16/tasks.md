@@ -54,4 +54,4 @@
 - [x] 9.3 Implement direct graph-stage communication and expert socket ownership transfer.
 - [x] 9.4 Verify parity of one-stage and split execution, benchmark both wait policies and report AWS resource use.
 - [x] 9.5 Select greedy tokens on the final stage and verify ID-only return payloads with synthetic CPU graphs.
-- [ ] 9.6 Rerun the paired model in Ohio with protocol 2 and compare IDs and throughput against the control.
+- [x] 9.6 Rerun the paired model in Ohio with protocol 2 and compare IDs and throughput against the [control](ids/README.md).

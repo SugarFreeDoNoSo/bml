@@ -1,0 +1,140 @@
+{
+  "same_host": {
+    "control": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 87.621185,
+      "prefill_s": 26.439543999999998,
+      "decode_tps": 4.382501788808266,
+      "including_prefill_tps": 3.4192311711421732,
+      "moe_fraction": 0.18110129416761483,
+      "trial_tps": [
+        4.401336410784429,
+        4.36571543639214,
+        4.380599488462339
+      ]
+    },
+    "graph": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 85.6488,
+      "prefill_s": 26.521402000000002,
+      "decode_tps": 4.483425336957436,
+      "including_prefill_tps": 3.476859210791116,
+      "moe_fraction": 0.1902438679818048,
+      "trial_tps": [
+        4.511141356120988,
+        4.4646329565950476,
+        4.47476783296363
+      ]
+    },
+    "delta_pct": 2.3028752300090494
+  },
+  "parked_historical": {
+    "control": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 92.137402,
+      "prefill_s": 28.464984,
+      "decode_tps": 4.167688600553335,
+      "including_prefill_tps": 3.233766867597462,
+      "moe_fraction": 0.178027680876003,
+      "trial_tps": [
+        4.173603108082235,
+        4.165621193378875,
+        4.163854438415097
+      ]
+    },
+    "graph": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 85.6488,
+      "prefill_s": 26.521402000000002,
+      "decode_tps": 4.483425336957436,
+      "including_prefill_tps": 3.476859210791116,
+      "moe_fraction": 0.1902438679818048,
+      "trial_tps": [
+        4.511141356120988,
+        4.4646329565950476,
+        4.47476783296363
+      ]
+    },
+    "delta_pct": 7.575823595893927
+  },
+  "single_historical": {
+    "control": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 85.429416,
+      "prefill_s": 27.388858,
+      "decode_tps": 4.494938839333749,
+      "including_prefill_tps": 3.4568867805937185,
+      "moe_fraction": 0.19018669166601815,
+      "trial_tps": [
+        4.451027947517652,
+        4.531308206733715,
+        4.503220699926446
+      ]
+    },
+    "graph": {
+      "decode_tokens": 384,
+      "output_ids": 390,
+      "decode_s": 85.6488,
+      "prefill_s": 26.521402000000002,
+      "decode_tps": 4.483425336957436,
+      "including_prefill_tps": 3.476859210791116,
+      "moe_fraction": 0.1902438679818048,
+      "trial_tps": [
+        4.511141356120988,
+        4.4646329565950476,
+        4.47476783296363
+      ]
+    },
+    "delta_pct": -0.2561436937820405
+  },
+  "processes": {
+    "ids": [
+      {
+        "cpu_s": 66.838672,
+        "peak_rss_kib": 1369132,
+        "median_p50_ms": 446.63000000000005,
+        "median_p95_ms": 464.217
+      },
+      {
+        "cpu_s": 88.500395,
+        "peak_rss_kib": 1877096,
+        "median_p50_ms": 446.633,
+        "median_p95_ms": 464.218
+      }
+    ],
+    "logits": [
+      {
+        "cpu_s": 69.178872,
+        "peak_rss_kib": 1401964,
+        "median_p50_ms": 450.046,
+        "median_p95_ms": 481.899
+      },
+      {
+        "cpu_s": 90.928764,
+        "peak_rss_kib": 1882396,
+        "median_p50_ms": 450.441,
+        "median_p95_ms": 480.094
+      }
+    ]
+  },
+  "peer": {
+    "ids": {
+      "rounds": 232,
+      "residual": 20447232,
+      "logits": 0,
+      "ids": 408,
+      "id_bytes": 1632,
+      "ack_stats_bytes": 14880
+    },
+    "logits": {
+      "rounds": 232,
+      "residual": 20447232,
+      "logits": 619806720
+    }
+  }
+}
