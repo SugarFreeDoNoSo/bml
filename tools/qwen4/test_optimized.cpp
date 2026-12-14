@@ -67,6 +67,26 @@ static void reuse() {
     evaluate_mode(e,x.data(),a.data(),false);
     evaluate_mode(e,x.data(),b.data(),true);
     check(!memcmp(a.data(),b.data(),sizeof a),"shared input changed output");
+    int pair[2];
+    check(!socketpair(AF_UNIX,SOCK_STREAM,0,pair),"activation socket");
+    write_all(pair[0],t.bytes,packed_bytes);
+    Prepared decoded;
+    read_packed(pair[1],decoded);
+    evaluate_packed(e,decoded,b.data());
+    check(!memcmp(a.data(),b.data(),sizeof a),"Q8_K output differs");
+    e[Gate].type=GGML_TYPE_Q4_0;
+    reject([&]{evaluate_packed(e,decoded,b.data());});
+    e[Gate].type=GGML_TYPE_Q4_K;
+    GroupBody group;
+    Header h;
+    h.kind=Group;
+    h.type=packed_flag|1;
+    h.size=sizeof(Slot)+packed_bytes-1;
+    h.count=h.row=1;
+    reject([&]{group.read(-1,h,0,0,true);});
+    ++h.size;
+    reject([&]{group.read(-1,h,0,0,false);});
+    close(pair[0]);close(pair[1]);
     for (int i=0;i<6;++i) {
         double start=now();
         for (int j=0;j<200;j++) evaluate_mode(e,x.data(),b.data(),i%2);

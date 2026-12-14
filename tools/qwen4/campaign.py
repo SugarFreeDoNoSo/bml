@@ -113,6 +113,14 @@ def run(s3, bucket, tag, release):
             diff(own, paired, target)
             if width == 2:
                 diff(paired, probe(target, width, False), target, False)
+    # Verify each prefill policy separately before the longer measurements.
+    for output in ("full","auxiliary","selective"):
+        name = "output-"+output
+        try:
+            execute(name, "1 2 8 8 1 2 1", BMLX_FIXED="1", BMLX_OUTPUT=output)
+        except subprocess.CalledProcessError as e:
+            summary["cases"][name] = dict(error=e.returncode)
+            save()
     for threads in (2, 4):
         cases = ";".join(f"1 2 {n} 8 1 {threads} 1" for n in (8,64,64,64))
         execute(f"timed-{threads}", cases, BMLX_FIXED="1")

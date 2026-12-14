@@ -69,6 +69,10 @@ def summarize_suite(log):
         require(all(int(w["threads"]) == 1 and int(w["experts"])*count == 10240
                     for w in workers), "worker layout")
     vocab = int(single(log, "PROMPT")["vocab"])
+    activation_bytes = 8192
+    if records(log, "CODEC"):
+        require(direct and single(log,"CODEC") == {"input":"q8_k", "bytes":"2336"}, "input codec")
+        activation_bytes = 2336
     cases = []
     for raw in log.splitlines():
         kind = raw.split(" ", 1)[0]
@@ -168,6 +172,7 @@ def summarize_suite(log):
             masked = [int(l["masked"]) for l in lanes]
             require(all(0 <= x <= fixed*(k+1) for x, k in zip(masked, lengths)),
                     "masked stops")
+            require(grouped or activation_bytes == 8192, "ungrouped codec")
             if fixed:
                 require(min(lengths) == limit and all(l["eog"] == "0" for l in lanes),
                         "fixed decode length")
@@ -192,7 +197,7 @@ def summarize_suite(log):
                     (max(lengths) % 256 or abs(covered-dt) < 0.02), "window time")
             results[-1].update(masked_stops=masked, requests=requests, evaluations=evaluations,
                                request_bytes=0 if shared else (
-                                   32*requests + 8*grouped*evaluations + 8192*activations),
+                                   32*requests + 8*grouped*evaluations + activation_bytes*activations),
                                windows=windows)
     if records(log, "DAG"):
         dag = single(log, "DAG")

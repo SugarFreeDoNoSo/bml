@@ -26,6 +26,48 @@ class Scheduler(unittest.TestCase):
                     planner.launch(self.plan, self.cases, [])
             listen.assert_not_called()
 
+    def test_overlap_and_partial_failure(self):
+        # The child represents the graph loader and cannot enter inference
+        # until the graph and all four worker receipts are present.
+        script = """
+import os,socket,sys,time
+assert float(os.environ['BMLX_PRELOAD_START']) <= time.monotonic()
+clients=[socket.socket(fileno=int(i)) for i in sys.argv[2:]]
+if sys.argv[1]=='graph-failure': sys.exit(2)
+if sys.argv[1]=='bank-first': time.sleep(.1)
+for c in clients:
+    if c.recv(1)!=b'R': sys.exit(3)
+for c in clients: c.sendall(b'G')
+"""
+        for mode, expected in (("bank-first",0),("graph-first",0),("bank-failure",3),("graph-failure",2)):
+            with self.subTest(mode=mode), socket.create_server(("127.0.0.1",0)) as server:
+                clients = [socket.create_connection(server.getsockname(),timeout=4) for _ in range(4)]
+                for client in clients:
+                    self.addCleanup(client.close)
+                status = []
+                with patch.object(socket,"create_server",return_value=server), \
+                        patch.dict(os.environ, BMLX_PRELOAD="1"):
+                    t = threading.Thread(target=lambda: status.append(planner.launch(
+                        self.plan,self.cases,[sys.executable,"-c",script,mode])))
+                    t.start()
+                    for c in clients:
+                        store.read_exact(c,32)
+                        self.assertEqual(store.read_exact(c,64),b"a"*64)
+                    if mode == "graph-first":
+                        self.assertTrue(t.is_alive())
+                    if mode == "bank-failure":
+                        clients[0].shutdown(socket.SHUT_WR)
+                    elif mode != "graph-failure":
+                        for c in clients:
+                            c.sendall(b"R")
+                        for c in clients:
+                            self.assertEqual(c.recv(1),b"G")
+                    t.join(5)
+                    self.assertEqual(status,[expected])
+                    for c in clients:
+                        self.assertEqual(c.recv(1),b"")
+                        c.close()
+
     def test_socket_handoff(self):
         script = """
 import os, socket, sys

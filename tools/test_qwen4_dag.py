@@ -49,6 +49,55 @@ class DistributedGraph(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             return store.restore(self.s3, "test", self.release, self.bank, stage, directory)
 
+    def test_concurrent_reader_counts_and_sparse_cache(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from qwen4.graph_io import evict
+        cache = self.root/"cache"
+
+        def get(j):
+            stage = (j%3)+1
+            dest = self.root/f"concurrent-{j}"
+            dest.mkdir()
+            path = store.restore(self.s3, "test", self.release, self.bank, stage, dest,
+                                 readers=(1,2,4)[j%3], cache=cache)
+            return path.read_bytes()
+        with ThreadPoolExecutor(3) as pool:
+            a,b,whole = list(pool.map(get, range(3)))
+        self.assertEqual(whole, self.payload)
+        self.assertEqual(a, self.payload[:64]+bytes(15))
+        self.assertEqual(b, self.payload[:32]+bytes(32)+self.payload[64:])
+        self.assertEqual(len([k for k in self.s3.reads if k.startswith(self.prefix)]), 3)
+        digest = store.sha(self.payload[:32])
+        evict(cache,digest)
+        self.assertFalse((cache/digest).exists())
+        (cache/digest).write_bytes(bytes(32))
+        self.assertEqual(get(5), self.payload)
+        self.assertEqual((cache/digest).read_bytes(), self.payload[:32])
+
+    def test_bad_parallel_candidate_never_publishes(self):
+        original = self.s3.get_object
+        key = self.prefix+"1.bmlx"
+        def damaged(**kwargs):
+            reply = original(**kwargs)
+            if kwargs["Key"] == key:
+                if mode == "wrong":
+                    reply["ContentRange"] = "bytes 0-31/64"
+                elif mode == "short":
+                    reply["Body"] = io.BytesIO(b"x")
+                else:
+                    reply["Body"] = io.BytesIO(bytes(32))
+            return reply
+        self.s3.get_object = damaged
+        cache = self.root/"cache"
+        for mode in ("short","wrong","hash"):
+            dest = self.root/mode
+            dest.mkdir()
+            with self.assertRaises(ValueError):
+                store.restore(self.s3, "test", self.release, self.bank, 3, dest, 4, cache)
+            self.assertFalse((dest/"graph.dag").exists())
+            self.assertFalse((dest/"weights.map").exists())
+            self.assertFalse((cache/store.sha(self.payload[32:64])).exists())
+
     def test_sparse_ownership_and_joint_coverage(self):
         a = self.get(1).read_bytes()
         self.assertNotIn(self.prefix+"2.bmlx", self.s3.reads)

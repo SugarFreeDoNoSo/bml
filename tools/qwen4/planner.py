@@ -34,6 +34,13 @@ def launch(plan, cases, command, address=("", 19482)):
     env = dict(os.environ, BMLX_S3_MANIFEST_SHA256=digest, BMLX_CASES=schedule(cases))
     if os.environ.get("BMLX_S3_MANIFEST_SHA256", digest) != digest:
         raise ValueError("conflicting bank ID")
+    codec = 1
+    if "BMLX_Q8_INPUT" in env:
+        if any(row.split()[-1] != "1" for row in env["BMLX_CASES"].split(";")):
+            raise ValueError("Q8_K requires grouped requests")
+        codec |= 256
+    env.pop("BMLX_PRELOAD_START", None)
+    workers = []
     with ExitStack() as pool:
         with socket.create_server(address, backlog=nodes) as listener:
             print("LISTEN", listener.getsockname()[1], flush=True)
@@ -43,10 +50,17 @@ def launch(plan, cases, command, address=("", 19482)):
                 listener.settimeout(max(0, deadline-time.monotonic()))
                 conn = pool.enter_context(listener.accept()[0])
                 conn.settimeout(10)
-                conn.sendall(struct.pack("<8I", 0x584C4D42, 2, 3, slot, 1, 0, nodes, 0))
+                conn.sendall(struct.pack("<8I", 0x584C4D42, 2, 3, slot, codec, 0, nodes, 0))
+                workers.append(conn)
                 conn.setblocking(True)
                 fds.append(conn.fileno())
                 print("JOIN", slot, flush=True)
+        if os.environ.get("BMLX_PRELOAD") == "1":
+            env["BMLX_PRELOAD_START"] = str(time.monotonic())
+            for conn in workers:
+                conn.settimeout(10)
+                conn.sendall(digest.encode("ascii"))
+                conn.setblocking(True)
         child = subprocess.Popen([*command, *map(str, fds)], env=env, pass_fds=fds)
     # No listening or worker descriptors remain here during generation.
     with child:

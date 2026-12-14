@@ -21,7 +21,9 @@ def worker(args):
     stage = int(env["BMLX_STAGE"])
     folder = Path(env["BMLX_WORKDIR"])
     path = restore(client(args.region), args.bucket, args.release,
-                   env["BMLX_S3_MANIFEST_SHA256"], stage, folder)
+                   env["BMLX_S3_MANIFEST_SHA256"], stage, folder,
+                   int(env["BMLX_GRAPH_READERS"]) if "BMLX_GRAPH_READERS" in env else None,
+                   env.get("BMLX_GRAPH_CACHE"))
     env["BMLX_PROGRAM"] = str(folder/"graph.dag")
     binary = Path(args.binary).resolve()
     if stage == 2:

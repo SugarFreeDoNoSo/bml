@@ -111,13 +111,41 @@ inline void finite(const Vector &x) {
 struct Slot { uint32_t index, expert; };
 constexpr unsigned group_rows=2, slots=group_rows*top;
 static_assert(sizeof(Slot)==8 && sizeof(Header)+slots*sizeof(Slot)+group_rows*sizeof(Vector)<=limit);
+// Lifetime is one immutable activation. A different input always gets a fresh object.
+struct Prepared {
+    alignas(64) unsigned char bytes[width*sizeof(float)];
+    ggml_type format=GGML_TYPE_COUNT;
+    int cols=0;
+    unsigned conversions=0;
+    void ensure(ggml_type t,int n,const float *input) {
+        if (format==t && cols==n) return;
+        auto quantize=ggml_get_type_traits_cpu(t)->from_float;
+        check(quantize && ggml_row_size(t,n)<=sizeof bytes,"conversion kernel");
+        quantize(input,bytes,n);
+        format=t;
+        cols=n;
+        ++conversions;
+    }
+};
+constexpr unsigned packed_flag=256;
+constexpr unsigned packed_bytes=2336; // eight 256-element Q8_K blocks
+inline void read_packed(int fd,Prepared &row) {
+    check(ggml_row_size(GGML_TYPE_Q8_K,width)==packed_bytes,"Q8_K ABI");
+    read_all(fd,row.bytes,packed_bytes);
+    check(ggml_validate_row_data(GGML_TYPE_Q8_K,row.bytes,packed_bytes),"bad encoded row");
+    row.format=GGML_TYPE_Q8_K;
+    row.cols=width;
+}
 struct GroupBody {
     std::array<Slot,slots> jobs;
     std::array<Vector,group_rows> rows;
-    void read(int fd,const Header &h,unsigned node,uint32_t last) {
+    std::array<Prepared,group_rows> encoded;
+    void read(int fd,const Header &h,unsigned node,uint32_t last,bool packed=false) {
+        check(bool(h.type&packed_flag)==packed,"activation protocol mismatch");
+        unsigned count=h.type&~packed_flag;
         check(h.kind==Group && h.key<layers && h.row>last && h.row<=UINT32_MAX-slots &&
-              h.count && h.count<=slots && h.type && h.type<=group_rows &&
-              h.size==h.count*sizeof(Slot)+h.type*sizeof(Vector),"group header");
+              h.count && h.count<=slots && count && count<=group_rows &&
+              h.size==h.count*sizeof(Slot)+count*(packed?packed_bytes:sizeof(Vector)),"group header");
         read_all(fd,jobs.data(),h.count*sizeof(Slot));
         unsigned used=0;
         for (unsigned j=0;j<h.count;++j) {
@@ -126,8 +154,9 @@ struct GroupBody {
                   job.expert<experts && owner(h.key*experts+job.expert)==node,"group route");
             used|=1u<<(job.index/top);
         }
-        check(h.type==((used&1)+((used>>1)&1)),"group row count");
+        check(count==((used&1)+((used>>1)&1)),"group row count");
         for (unsigned r=0;r<group_rows;++r) if (used&(1u<<r)) {
+            if (packed) {read_packed(fd,encoded[r]);continue;}
             read_all(fd,rows[r].data(),sizeof(Vector));
             finite(rows[r]);
         }
@@ -147,22 +176,6 @@ struct Activation {
             check(h.kind==Reuse && first && h.count==first && h.size==0 &&
                   h.row>first && h.row-first<top && layer==h.key/experts,"activation reference");
         }
-    }
-};
-// Lifetime is one immutable activation. A different input always gets a fresh object.
-struct Prepared {
-    alignas(64) unsigned char bytes[width*sizeof(float)];
-    ggml_type format=GGML_TYPE_COUNT;
-    int cols=0;
-    unsigned conversions=0;
-    void ensure(ggml_type t,int n,const float *input) {
-        if (format==t && cols==n) return;
-        auto quantize=ggml_get_type_traits_cpu(t)->from_float;
-        check(quantize && ggml_row_size(t,n)<=sizeof bytes,"conversion kernel");
-        quantize(input,bytes,n);
-        format=t;
-        cols=n;
-        ++conversions;
     }
 };
 struct Matrix {
@@ -195,6 +208,20 @@ struct Matrix {
     }
 };
 using Expert=std::array<Matrix,3>;
+inline bool supports_packed(const Expert &e) {
+    for (auto k:{Gate,Up}) if (ggml_get_type_traits_cpu(e[k].type)->vec_dot_type!=GGML_TYPE_Q8_K)
+        return false;
+    return true;
+}
+inline void evaluate_packed(const Expert &e,Prepared &row,float *y) {
+    check(row.format==GGML_TYPE_Q8_K && row.cols==width && supports_packed(e),"incompatible packed row");
+    float gate[hidden],up[hidden],act[hidden];
+    e[Gate].apply(width,nullptr,gate,row);
+    e[Up].apply(width,nullptr,up,row);
+    ggml_vec_swiglu_f32(hidden,act,gate,up);
+    e[Down].multiply(hidden,act,y);
+    for (int j=0;j<width;++j) check(std::isfinite(y[j]),"non-finite projection");
+}
 inline void evaluate_mode(const Expert &e,const float *x,float *y,bool reuse) {
     float gate[hidden],up[hidden],act[hidden];
     Prepared scratch;

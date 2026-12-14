@@ -56,6 +56,10 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     check(mode==Output::Full || !std::getenv("BMLX_LAYER_DUMP"),"full residuals required");
     const bool fixed=std::getenv("BMLX_FIXED")!=nullptr;
     check(!c.local || threads<=nodes,"local worker limit");
+#ifndef BMLX_SUITE_FIXTURE
+    check(!c.packed || (grouped && !c.local),"Q8_K requires grouped remote evaluation");
+    if (c.packed && id==0) puts("CODEC input=q8_k bytes=2336");
+#endif
     c.grouped=grouped;
     printf("BEGIN id=%d first=%d lanes=%d steps=%d chunk=%d reuse=%d threads=%d grouped=%d fixed=%d\n",
            id,first,lanes,steps,chunk,reuse,threads,grouped,int(fixed));

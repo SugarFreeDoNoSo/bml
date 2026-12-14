@@ -81,7 +81,7 @@ def publish(s3, bucket, folder, program):
     return key
 
 
-def restore(s3, bucket, key, bank, stage, folder):
+def restore(s3, bucket, key, bank, stage, folder, readers=None, cache=None):
     start = time.monotonic()
     require(HEX.fullmatch(key) and stage in (1, 2, 3), "release or stage")
     with closing(s3.get_object(Bucket=bucket, Key=f"q4/graph/{key}.json")["Body"]) as f:
@@ -93,6 +93,13 @@ def restore(s3, bucket, key, bank, stage, folder):
             and type(size) is int, "release binding")
     masks = layout(doc["dag"], bank, size)
     require(len(doc["parts"]) == len(masks), "part count")
+    if readers is not None or cache is not None:
+        if __package__:
+            from .graph_io import restore_parts
+        else:
+            from graph_io import restore_parts
+        return restore_parts(s3, bucket, doc, masks, stage, folder, LIMIT,
+                             1 if readers is None else readers, cache)
     path = folder/"weights.map"
     count = total = 0
     whole = hashlib.sha256()

@@ -1,5 +1,6 @@
 #pragma once
 #include "plan.hpp"
+#include "responses.hpp"
 #include "coverage.hpp"
 #ifndef BMLX_GRAPH_ONLY
 #include <gguf.h>
@@ -64,13 +65,15 @@ struct Cluster {
     FILE *sample=nullptr;
     unsigned cap=weight_limit;
     uint64_t frames_sent=0;
-    bool cover=false;
+    bool cover=false, by_arrival=false, packed=false;
     Coverage coverage;
     std::vector<Expert> bank;
     bool local=false, bundled=false;
     std::string output, manifest;
 
     void configure() {
+        packed=std::getenv("BMLX_Q8_INPUT")!=nullptr;
+        by_arrival=std::getenv("BMLX_BY_ARRIVAL")!=nullptr;
         const auto *value=std::getenv("BMLX_WEIGHT_KIB");
         const std::string choice=value ? value : "1024";
         check(choice=="24" || choice=="256" || choice=="1024","invalid BMLX_WEIGHT_KIB");
@@ -88,6 +91,7 @@ struct Cluster {
                   manifest.size()==64 && manifest.find_first_not_of("0123456789abcdef")==std::string::npos,
                   "invalid S3 manifest or incompatible mode");
         }
+        check(!packed || !manifest.empty(),"packed activation requires direct workers");
         if (local) {
             check(!sample && !macros,"sampling requires TCP");
             bank.resize(layers*experts);
@@ -280,10 +284,16 @@ struct Cluster {
 
 #endif
     void load_s3() {
-        // Start all downloads together, after the last worker joined.
+        // The launcher can start all downloads before graph restoration.
         check(!manifest.empty(),"missing manifest digest");
-        const auto begin=now();
-        for (int s:fd) write_all(s,manifest.data(),manifest.size());
+        auto begin=now();
+        if (const char *early=std::getenv("BMLX_PRELOAD_START")) {
+            const auto t=std::stod(early);
+            check(t>0 && t<=begin && begin-t<3600,"invalid preload clock");
+            begin=t;
+        } else {
+            for (int s:fd) write_all(s,manifest.data(),manifest.size());
+        }
         await_workers(begin,true);
     }
 
@@ -299,7 +309,8 @@ struct Cluster {
             auto ack=receive(fd[i]);
             check(ack.kind==Ready && ack.key==i && ack.count==layers*experts/nodes &&
                   ack.size==(direct?sizeof(LoadStats):0),"ack");
-            check(ack.type==1,"worker thread count");
+            check(ack.type==(1u|(packed?packed_flag:0u)),"worker thread count or codec");
+            ack.type=1;
             if (direct) {
                 LoadStats stats{};
                 read_all(fd[i],&stats,sizeof stats);
@@ -335,6 +346,12 @@ struct Cluster {
         sequence+=n*top;
         const Plan plan(layer,n,router,router_stride);
         std::array<unsigned char,limit> packet;
+        std::array<Prepared,group_rows> prepared;
+        if (packed) for (unsigned r=0;r<n;r++) {
+            auto x=static_cast<const unsigned char *>(inputs)+r*input_stride;
+            prepared[r].ensure(GGML_TYPE_Q8_K,width,reinterpret_cast<const float *>(x));
+            check(ggml_row_size(GGML_TYPE_Q8_K,width)==packed_bytes,"activation size");
+        }
         for (unsigned w=0;w<plan.active;++w) {
             const unsigned i=plan.order[w];
             Header h;
@@ -346,21 +363,25 @@ struct Cluster {
             auto *data=packet.data()+sizeof h;
             memcpy(data,plan.jobs[i].data(),h.size);
             for (unsigned r=0;r<n;++r) if (plan.masks[i]&(1u<<r)) {
-                memcpy(data+h.size,static_cast<const unsigned char *>(inputs)+r*input_stride,
-                       sizeof(Vector));
+                const auto *src=packed?prepared[r].bytes:static_cast<const unsigned char *>(inputs)+r*input_stride;
+                unsigned bytes=packed?packed_bytes:sizeof(Vector);
+                memcpy(data+h.size,src,bytes);
                 ++h.type;
-                h.size+=sizeof(Vector);
+                h.size+=bytes;
             }
             avoided+=h.count-h.type;
+            if (packed) h.type|=packed_flag;
             memcpy(packet.data(),&h,sizeof h);
             write_all(fd[i],packet.data(),sizeof h+h.size);
             ++requests;
         }
-        for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<plan.counts[i];++j) {
+        if (by_arrival) {
+            collect_ready(fd,plan,layer,base,out);
+            for (unsigned i=0;i<nodes;i++) calls[i]+=plan.counts[i];
+        } else for (unsigned i=0;i<nodes;++i) for (unsigned j=0;j<plan.counts[i];++j) {
             const Slot job=plan.jobs[i][j];
             const auto h=receive(fd[i]);
-            check(h.kind==Eval && h.key==layer*experts+job.expert && h.row==base+job.index &&
-                  h.size==sizeof(Vector) && !h.type && !h.count,"group reply");
+            validate_reply(h,layer*experts+job.expert,base+job.index);
             Vector y;
             read_all(fd[i],y.data(),sizeof y);
             finite(y);

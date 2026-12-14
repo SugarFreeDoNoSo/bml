@@ -33,3 +33,6 @@ g++ -DBMLX_GRAPH_ONLY -O3 -std=c++17 -I llama/ggml/include \
     "$src/test_optimized.cpp" -o test-optimized -Wl,--start-group libgraph-base.a \
     build/ggml/src/libggml{,-cpu}.a -Wl,--end-group -ldl -pthread
 timeout 30 ./test-optimized
+g++ -DBMLX_WORKERS="${BMLX_WORKERS:-4}" -O2 -std=c++17 -I llama/ggml/include \
+    "$src/test_responses.cpp" -o test-responses -pthread
+timeout 20 ./test-responses
