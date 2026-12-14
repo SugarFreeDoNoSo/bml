@@ -1,0 +1,23 @@
+MODEL seconds=0.439
+PROMPT n=5 vocab=248320 ids=760,6511,314,31907,369,
+LISTEN 19482
+JOIN 0
+JOIN 1
+JOIN 2
+JOIN 3
+FETCH id=0 objects=17 bytes=4530094624 records=7680 seconds=45.552263 get_s=29.375329
+WORKER id=0 threads=1 experts=2560 rss_kib=4457212
+FETCH id=1 objects=17 bytes=4530094624 records=7680 seconds=45.558307 get_s=30.432326
+WORKER id=1 threads=1 experts=2560 rss_kib=4457296
+FETCH id=2 objects=17 bytes=4530094624 records=7680 seconds=45.885530 get_s=30.232924
+WORKER id=2 threads=1 experts=2560 rss_kib=4457544
+FETCH id=3 objects=17 bytes=4530094624 records=7680 seconds=45.732789 get_s=29.678607
+WORKER id=3 threads=1 experts=2560 rss_kib=4457568
+S3 manifest=1c24cabb213e3d62c610f795d2f9a742fb0612915a5512384acc81685b140a3f objects=68 bytes=18120378496 coordinator_weight_bytes=0
+TRANSFER mode=s3 cap=1048576 frames=30720 payload=18119393280
+RESIDENT nodes=4 max_bytes=4530094624 max_rss_kib=4457568 seconds=45.8859
+BEGIN id=0 first=1 lanes=2 steps=8 chunk=8 reuse=1 threads=2 grouped=1 fixed=1
+MEASURE id=0 prompt=56 prefill_s=8.266127 decode_n=16 rounds=8 full=8 decode_s=3.439177 p50_s=0.428016 p95_s=0.437931 moe_s=0.672547 cpu_s=6.237474 major=0 rss_kib=5092852 avoided=2821 requests=1253 calls=5867,6349,5419,5405,
+LANE id=0 prompt_id=1 input=34 masked=0 eog=0 ids=637,12371,1649,501,7196,11057,637,34704,1649,
+LANE id=0 prompt_id=2 input=22 masked=0 eog=0 ids=2647,159985,11,198848,7702,808,15636,11642,11,
+COMPLETE

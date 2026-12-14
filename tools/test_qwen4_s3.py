@@ -85,3 +85,30 @@ class Artifacts(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.publish(bucket, "test", self.root, 4)
         self.assertNotIn(self.prefix+"manifest.json", bucket.objects)
+
+    def test_recorded_s3_restarts_against_tcp(self):
+        from qwen4.suite_report import summarize_suite
+        from qwen4.validate import numbers, records, single
+        root = Path(__file__).resolve().parents[1] / "openspec/changes/qwen4-bmlx-16/s3"
+        tcp = (root / "tcp.txt").read_text()
+        report = summarize_suite(tcp)
+        self.assertEqual(report, json.loads((root / "tcp.json").read_text()))
+        reference = [numbers(l["ids"]) for l in records(tcp, "LANE")]
+        pinned = json.loads((root / "ohio.json").read_text())["inventory"]["manifest"][0].split("/")[1]
+        for case in (1, 2, 3):
+            log = (root / f"s3-{case}.txt").read_text()
+            self.assertEqual(summarize_suite(log), json.loads((root / f"s3-{case}.json").read_text()))
+            s3 = single(log, "S3")
+            self.assertEqual(s3, dict(objects="68", bytes="18120378496", manifest=pinned,
+                                      coordinator_weight_bytes="0"))
+            for worker in records(log, "FETCH"):
+                self.assertEqual((worker["objects"], worker["bytes"], worker["records"]),
+                                 ("17", "4530094624", "7680"))
+            self.assertEqual([numbers(l["ids"]) for l in records(log, "LANE")],
+                             reference if case == 1 else reference[:2])
+            for a, b in (("FETCH id=1", "FETCH id=0"), ("objects=17", "objects=18"),
+                         ("coordinator_weight_bytes=0", "coordinator_weight_bytes=1"),
+                         ("bytes=4530094624", "bytes=1"), ("mode=s3", "mode=tcp"),
+                         ("get_s=", "get_s=-"), ("S3 manifest=", "S3 manifest=ZZ")):
+                with self.subTest(case=case, a=a), self.assertRaises(ValueError):
+                    summarize_suite(log.replace(a, b, 1))

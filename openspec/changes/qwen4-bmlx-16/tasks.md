@@ -33,3 +33,9 @@
 - [x] 6.4 Compare complete FP32 logit streams on one host with loopback TCP and shared memory.
 - [x] 6.5 Stream 256 MiB weight bundles and benchmark the same two prompts in Ohio.
 - [x] 6.6 Save timing, token IDs, reproducibility limits and cleanup evidence.
+
+## 7. Independent Qwen4 expert compilation
+- [x] 7.1 Compile the routed projections to worker-specific 256 MiB bundles without starting inference.
+- [x] 7.2 Publish the manifest last and check size, SHA-256, topology, owner and row coverage before readiness.
+- [x] 7.3 Time three fresh Fargate groups loading the same bank directly from S3.
+- [x] 7.4 Compare TCP on the same host and check generated token IDs, startup and teardown.
