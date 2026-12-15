@@ -6,6 +6,8 @@
 
 ## 2. Validación y entrega
 
-- [ ] 2.1 Evaluar Qwen4 en AWS y registrar límites, coste y retirada de recursos.
+- [x] 2.1 Evaluar Qwen4 en AWS y registrar límites, coste y retirada de recursos.
 - [x] 2.2 Validar OpenSpec, pruebas y evidencias disponibles.
 - [x] 2.3 Publicar e integrar el cambio.
+
+Evidencia del ensayo en [RESULTS.md](RESULTS.md).
