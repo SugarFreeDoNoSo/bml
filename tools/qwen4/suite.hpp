@@ -1,5 +1,6 @@
 #pragma once
 #include "greedy.hpp"
+#include "long_cohort.hpp"
 #include "coverage.hpp"
 #include "replay.hpp"
 #include <algorithm>
@@ -20,11 +21,19 @@ const std::array<std::string,5> prompts={
     "Diario de viaje por la Patagonia chilena. Día uno. Al amanecer salimos de Puerto Natales con nuestras mochilas y",
     "La historia de las matemáticas está llena de preguntas sencillas que tardaron siglos en resolverse. Un ejemplo fascinante es"
 };
-const std::array<std::string,4> extra_prompts={
+const std::array<std::string,12> extra_prompts={
     "En la cima del cerro, el astrónomo anotó en su cuaderno las coordenadas de",
     "Para demostrar el teorema, partimos del caso más sencillo y luego",
     "Los pescadores de Chiloé conocen el viento y saben que al amanecer",
-    "Antes de encender el primer computador del laboratorio, la profesora explicó"
+    "Antes de encender el primer computador del laboratorio, la profesora explicó",
+    "En el mercado de Temuco, todos los domingos se reúnen",
+    "El reloj de la vieja estación se había detenido a las siete. El jefe de trenes recordó",
+    "El paso más delicado de la construcción del puente fue",
+    "Una mañana de invierno en la biblioteca de Santiago encontré un mapa de",
+    "Para estudiar la órbita de un planeta es necesario medir",
+    "El primer día a bordo del buque de investigación, el equipo decidió",
+    "Cuando la orquesta terminó el ensayo, la directora pidió a los músicos",
+    "Para preparar una exposición sobre las lenguas de América, comenzaremos por"
 };
 const std::array<std::string,2> held_out={
     "Escribe en español el relato de una guardaparques que encuentra una carta al pie de un glaciar. La primera línea dice",
@@ -63,8 +72,16 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
              !getenv("BMLX_REPLAY") && !getenv("BMLX_HOLDOUT") && bmlx_dag::program.stage==3;
     if (c.local && fused::current().cap) fused::stats={};
 #endif
+    const auto cohort=scaling::active;
+    if (cohort) {
+        check(!id && first==cohort->first() && lanes==cohort->lanes &&
+              steps==scaling::Cohort::rounds && threads==cohort->threads && c.local &&
+              getenv("BMLX_FIXED") && !getenv("BMLX_REPLAY") && !getenv("BMLX_HOLDOUT"),
+              "long trial shape");
+        extended=true;
+    }
     check((extended || (first>=0 && first<=4 && lanes>=1 && lanes<=4 && first+lanes<=5)) &&
-          steps>=1 && steps<=2048 && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
+          steps>=1 && (cohort || steps<=2048) && chunk>=1 && chunk<=32 && (reuse==0 || reuse==1) &&
           threads>=1 && threads<=16 && (!grouped || (grouped==1 && reuse)),"invalid case");
     const Output mode=output_policy();
     int first_layer=0,end_layer=layers;
@@ -205,7 +222,10 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
     std::vector<double> latency;
     active.reserve(lanes);
     latency.reserve(steps);
+    if (cohort) cohort->align();
     const double begin=now();
+    if (cohort) printf("ORIGIN %.9f\n",begin);
+    std::array<double,32> times{};
     double block_start=begin;
     int block_tokens=0;
     for (int i=0;i<steps;i++) {
@@ -228,7 +248,16 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
         decoded+=int(active.size());
         ++rounds;
         full+=int(active.size())==lanes;
-        latency.push_back(now()-mark);
+        const double done=now();
+        latency.push_back(done-mark);
+        if (cohort) {
+            times[i%32]=done-begin;
+            if (rounds%32==0) {
+                printf("LAP %d",rounds);
+                for (double t:times) printf(" %.9f",t);
+                puts("");
+            }
+        }
         if (!replay.enabled() && rounds%256==0) {
             double t=now();
             printf("WINDOW id=%d step=%d tokens=%d seconds=%.6f\n",
@@ -282,6 +311,7 @@ void trial(llama_model *model,Cluster &c,int id,int first,int lanes,int steps,in
                int(llama_vocab_is_eog(vocab,out[s].back())));
         for (int tok:out[s]) printf("%d,",tok);
         puts("");
+        if (cohort) continue; // Per-worker logs own the IDs. No shared text files.
         std::string file="text-"+std::to_string(id)+"-"+std::to_string(first+s)+".txt";
         auto *f=fopen(file.c_str(),"wb");
         check(f,"text file");

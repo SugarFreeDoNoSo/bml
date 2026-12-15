@@ -3,13 +3,14 @@
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 export JOBS=4 BMLX_WORKERS=4
-if (( $# > 1 )) || [[ $# == 1 && $1 != --fusion ]]; then
-    echo "usage: run_l1.sh [--fusion]" >&2
+if (( $# > 1 )) || [[ $# == 1 && $1 != --fusion && $1 != --long ]]; then
+    echo "usage: run_l1.sh [--fusion|--long]" >&2
     exit 2
 fi
 mark() { echo "STAGE $SECONDS $*"; }
 trap 'mark "failure at $LINENO"; tail -n 18 build.log >&2 || true' ERR
 mkdir weights
+[[ ${1:-} != --long ]] || export JOBS=14
 mark "setup $(g++ -dumpfullversion)"
 grep -m1 'model name' /proc/cpuinfo || true
 echo "L1D_BYTES $(getconf LEVEL1_DCACHE_SIZE || true)"
@@ -45,5 +46,9 @@ grep '\.gguf: OK$' build.log
 ./bmlx-dag model/core.bmlx 20 >model/graph.dag
 sha256sum model/{graph.dag,core.bmlx,experts/manifest.json}
 mark resident
-python3 -u "$src/l1_bench.py" "$@"
+if [[ ${1:-} == --long ]]; then
+    python3 -u "$src/long_bench.py"
+else
+    python3 -u "$src/l1_bench.py" "$@"
+fi
 mark done
