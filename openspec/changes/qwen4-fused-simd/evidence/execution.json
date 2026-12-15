@@ -1,0 +1,66 @@
+{
+  "commit": "6077a09ceb75bc149f87d6e97817d6fc91bb2894",
+  "region": "us-east-2",
+  "type": "ECS Fargate Linux x86_64",
+  "tasks": 2,
+  "vcpu": 4,
+  "memory_gib": 30,
+  "ephemeral_gib": 130,
+  "image": "public.ecr.aws/docker/library/python:3.12-bookworm",
+  "digest": "sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7",
+  "created": "2026-12-14T23:34:42.129000+00:00",
+  "pull_started": "2026-12-14T23:34:53.907000+00:00",
+  "started": "2026-12-14T23:35:14.331000+00:00",
+  "execution_stopped": "2026-12-15T00:13:53.880000+00:00",
+  "stopped": "2026-12-15T00:14:16.678000+00:00",
+  "exit": 0,
+  "prices_usd_hour": {
+    "vcpu": 0.04048,
+    "memory_gib": 0.004445,
+    "additional_gib": 0.000111,
+    "public_ipv4": 0.005
+  },
+  "rate_usd_hour": 0.31248,
+  "seconds_pull_to_stop": 2363,
+  "estimate_usd": 0.20511,
+  "seconds_created_to_stop": 2375,
+  "creation_estimate_usd": 0.20615,
+  "previous_attempt": {
+    "created": "2026-12-14T23:24:35.806000+00:00",
+    "pull_started": "2026-12-14T23:24:52.003000+00:00",
+    "started": "2026-12-14T23:25:12+00:00",
+    "execution_stopped": "2026-12-14T23:34:36.159000+00:00",
+    "stopped": "2026-12-14T23:35:00.102000+00:00",
+    "exit": 143,
+    "reason": "BMLX benchmark download projected to exceed time cap; retrying with verified byte ranges",
+    "seconds_pull_to_stop": 609,
+    "estimate_usd": 0.05286,
+    "progress": [
+      [
+        1797290804021,
+        "PROGRESS weights=1212091840 model="
+      ],
+      [
+        1797290894038,
+        "PROGRESS weights=3983920576 model="
+      ],
+      [
+        1797290984043,
+        "PROGRESS weights=5484178272 model="
+      ],
+      [
+        1797291074048,
+        "PROGRESS weights=5662186336 model="
+      ],
+      [
+        1797291164053,
+        "PROGRESS weights=5851806560 model="
+      ],
+      [
+        1797291254058,
+        "PROGRESS weights=6043528032 model="
+      ]
+    ]
+  },
+  "total_estimate_usd": 0.25797
+}

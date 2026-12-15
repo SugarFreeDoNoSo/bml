@@ -44,6 +44,27 @@ def fixture():
 
 
 class FusedChecks(unittest.TestCase):
+    def test_reproduce_published_ohio(self):
+        log = (EVIDENCE/"ohio.txt").read_text()
+        result = full(log)
+        self.assertEqual(result, json.loads((EVIDENCE/"ohio.json").read_text()))
+        self.assertEqual((result["trials"], result["checked_ids"]), (30, 3708))
+        run = json.loads((EVIDENCE/"execution.json").read_text())
+        self.assertIn(f"BOOT {run['commit']}", log.splitlines())
+        self.assertEqual((run["exit"], run["region"], run["vcpu"]), (0, "us-east-2", 4))
+        self.assertLess(run["rate_usd_hour"], 5)
+        raw = [json.loads(x[6:]) for x in log.splitlines() if x.startswith("TRIAL ")]
+        baseline = CONTROL.parents[2]/"qwen4-l1-simd/evidence/trials.jsonl"
+        previous = json.loads(baseline.read_text().splitlines()[30])
+        self.assertEqual(previous["job"], "l1-0-base-0-2-64")
+        self.assertEqual(raw[1]["job"], "fuse-0-base-2-64")
+        def outputs(trial):
+            return [line.split(" ids=")[1] for line in trial["log"].splitlines()
+                    if line.startswith("LANE ")]
+        self.assertEqual(outputs(previous), outputs(raw[1]))
+        seconds = run["seconds_pull_to_stop"] + run["previous_attempt"]["seconds_pull_to_stop"]
+        self.assertEqual(round(seconds*run["rate_usd_hour"]/3600, 5), run["total_estimate_usd"])
+
     def test_measured_micro(self):
         log = (EVIDENCE/"native.txt").read_text()
         observed = micro(log)
