@@ -1,8 +1,9 @@
 """Verify long-run accounting without network access or a model."""
+import json
 import unittest
 from unittest.mock import patch
 
-from qwen4 import long_bench as bench
+from qwen4 import long_bench as bench, long_report
 
 
 class LongWorkers(unittest.TestCase):
@@ -62,3 +63,28 @@ class LongWorkers(unittest.TestCase):
         for last in ("nan", "0", "31", "inf"):
             with self.assertRaises(ValueError):
                 bench.clock(["ORIGIN 10", "LAP 32 "+" ".join(map(str, range(1, 32)))+" "+last])
+
+    def test_report_requires_complete_panel(self):
+        jobs = bench.plan(4)
+        data = [("PLAN", dict(jobs=jobs, budget=4, cpus=list(range(4)), rounds=32000))]
+        for i, (n, req) in enumerate(jobs):
+            ranks = [[list(range(j*4//n, (j+1)*4//n)), 0, 3, 3200, 3000, 0, 1024, 0, 10240000]
+                     for j in range(n)]
+            ids = [[j+1, 4, 0, 10, 3200, None, "a"*64] for j in range(req)]
+            bins = [dict(seconds=100, tokens=req*1000, active=n, ms=[98, 112]) for _ in range(32)]
+            data.extend([("WORKERS", dict(group=i, rows=ranks)),
+                         ("OUTPUTS", dict(group=i, rows=ids)),
+                         ("WINDOWS", dict(group=i, rows=bins)),
+                         ("TOTAL", dict(group=i, workers=n, requests=req, tokens=req*32000,
+                                        tps=req*10, seconds=3200, ms=[98, 112]))])
+
+        def logs(events):
+            return "\n".join(k+" "+json.dumps(v) for k, v in events)
+
+        self.assertEqual(long_report.report(logs(data))[-1]["quarters"], [40]*4)
+        for subset in (data[:-1], data+data[-1:], data[1:]):
+            with self.assertRaises(ValueError):
+                long_report.report(logs(subset))
+        bins[-1]["seconds"] = 99
+        with self.assertRaises(ValueError):
+            long_report.report(logs(data))
