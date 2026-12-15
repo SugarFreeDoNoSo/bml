@@ -25,18 +25,19 @@ public:
     Cohort(const Cohort &)=delete;
     ~Cohort() {if (ready) munmap(ready,sizeof(Counter));}
     void configure(const std::string &job) {
-        int requests;
+        int budget,requests;
         std::istringstream in(job);
         std::string extra;
-        check((in>>workers>>requests) && !(in>>extra) &&
-              ((workers==4 && (requests==4 || requests==8 || requests==16)) ||
-               ((workers==8 || workers==16) && requests==16)),"long cohort shape");
+        check((in>>budget>>workers>>requests) && !(in>>extra) &&
+              (budget==4 || budget==8 || budget==16) &&
+              ((workers==budget/4 && (requests==workers || requests==workers*2 || requests==budget)) ||
+               ((workers==budget/2 || workers==budget) && requests==budget)),"long cohort shape");
         lanes=requests/workers;
-        threads=16/workers;
+        threads=budget/workers;
         cpu_set_t mask;
         check(sched_getaffinity(0,sizeof(mask),&mask)==0,"read CPU set");
         for (int i=0;i<CPU_SETSIZE;++i) if (CPU_ISSET(i,&mask)) cpus.push_back(i);
-        check(cpus.size()>=16,"need sixteen CPUs");
+        check(int(cpus.size())>=budget,"CPU budget exceeds affinity");
         auto *p=mmap(nullptr,sizeof(Counter),PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
         check(p!=MAP_FAILED,"cohort barrier");
         ready=new(p) Counter{0};

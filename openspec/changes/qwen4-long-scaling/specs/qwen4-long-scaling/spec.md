@@ -5,11 +5,11 @@
 The resident benchmark SHALL run 32,000 autoregressive decode steps per request, after prefill, with the same graph, bank, prompts by position and fixed greedy selector. The benchmark SHALL separate concurrency and CPU partitioning.
 
 #### Scenario: Partition the CPU budget
-- **WHEN** sixteen requests run on sixteen CPUs
-- **THEN** four workers with four threads, eight with two and sixteen with one each use disjoint CPU sets and independent state
+- **WHEN** a request per CPU runs on a budget of four, eight or sixteen CPUs
+- **THEN** workers with four, two and one thread per process each use disjoint CPU sets and independent state
 
 #### Scenario: Increase concurrency
-- **WHEN** four workers use four threads each
+- **WHEN** all workers use four threads each
 - **THEN** running one, two or four requests per worker changes the number of live requests without changing CPU allocation
 
 ### Requirement: Wall-clock measurement

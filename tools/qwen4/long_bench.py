@@ -15,8 +15,16 @@ if __package__:
 else:
     from l1_bench import CONTROL, SRC, available
 
-# (processes, requests). Per-process threads are 16/processes.
-PLAN = ((4, 4), (4, 8), (4, 16), (8, 16), (16, 16))
+# (processes, requests). Per-process threads are budget/processes.
+def plan(budget):
+    if budget not in (4, 8, 16):
+        raise ValueError("expected 4, 8 or 16 CPUs")
+    base = budget//4
+    return ((base, base), (base, 2*base), (base, budget), (2*base, budget), (budget, budget))
+
+
+BUDGET = int(os.getenv("BMLX_PANEL_CPUS", "16"))
+PLAN = plan(BUDGET)
 STEPS = 32_000
 
 
@@ -103,12 +111,12 @@ def finish(group, workers, requests, logs, history):
         require(rows[-1] == "COMPLETE", "worker failed")
         pin = unique(rows, "PIN")
         mask = numbers(pin["cpus"])
-        require(int(pin["rank"]) == i and len(mask) == len(set(mask)) == 16//workers
+        require(int(pin["rank"]) == i and len(mask) == len(set(mask)) == BUDGET//workers
                 and not cpus.intersection(mask), "overlapping CPU allocation")
         cpus.update(mask)
         b = unique(rows, "BEGIN")
         require([int(b[k]) for k in ("first", "lanes", "threads", "steps", "fixed")] ==
-                [1+i*lanes, lanes, 16//workers, STEPS, 1], "wrong shape")
+                [1+i*lanes, lanes, BUDGET//workers, STEPS, 1], "wrong shape")
         require("KERNEL select=portable share_input=1" in rows, "kernel")
         m = unique(rows, "MEASURE")
         f = unique(rows, "FUSION phase=decode")
@@ -194,13 +202,13 @@ def main():
     path = Path("l1.schedule").resolve()
     with path.open("x") as out:
         for workers, requests in PLAN:
-            print("long", workers, requests, file=out)
+            print("long", BUDGET, workers, requests, file=out)
     env = {k: v for k, v in os.environ.items() if not k.startswith("BMLX_")}
     env.update(BMLX_FORK_TEST=str(path), BMLX_SELECT="portable")
     command = [sys.executable, SRC/"resident.py", "./bmlx-stage", "model",
                "--budget", "20401094656", "--core", pin["tokenizer_container_sha256"],
                "--bank", pin["expert_bank"], "--dag", pin["dag_sha256"]]
-    emit("PLAN", jobs=PLAN, rounds=STEPS, cpus=sorted(os.sched_getaffinity(0)))
+    emit("PLAN", budget=BUDGET, jobs=PLAN, rounds=STEPS, cpus=sorted(os.sched_getaffinity(0)))
     try:
         run(command, env)
     finally:

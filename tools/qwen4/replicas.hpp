@@ -106,7 +106,7 @@ static void replicas(llama_model *model,Cluster &cluster,const char *schedule) {
         std::vector<std::string> jobs;
         std::string job;
         while (in>>job) jobs.push_back(job);
-        check(group<96 && !jobs.empty() && (jobs.size()<=2 || (jobs[0]=="long" && jobs.size()==3)),"replica schedule");
+        check(group<96 && !jobs.empty() && (jobs.size()<=2 || (jobs[0]=="long" && jobs.size()==4)),"replica schedule");
         scaling::Cohort cohort;
         if (jobs[0]=="long") {
 #ifdef BMLX_DAG

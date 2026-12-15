@@ -7,9 +7,13 @@ from qwen4 import long_bench as bench
 
 class LongWorkers(unittest.TestCase):
     def test_equal_cpus(self):
-        self.assertEqual(bench.PLAN, ((4, 4), (4, 8), (4, 16), (8, 16), (16, 16)))
-        self.assertEqual(sum(n*bench.STEPS for w, n in bench.PLAN), 1_920_000)
-        for workers, requests in bench.PLAN:
+        self.assertEqual(bench.plan(4), ((1, 1), (1, 2), (1, 4), (2, 4), (4, 4)))
+        self.assertEqual(bench.plan(8), ((2, 2), (2, 4), (2, 8), (4, 8), (8, 8)))
+        with self.assertRaises(ValueError):
+            bench.plan(12)
+        self.assertEqual(bench.plan(16), ((4, 4), (4, 8), (4, 16), (8, 16), (16, 16)))
+        self.assertEqual(sum(n*bench.STEPS for w, n in bench.plan(16)), 1_920_000)
+        for workers, requests in bench.plan(16):
             self.assertEqual(workers*(16//workers), 16)
             self.assertEqual(workers*(requests//workers), requests)
 
@@ -23,7 +27,7 @@ class LongWorkers(unittest.TestCase):
             list(bench.windows([[1, 2, 3], [1, 2]], 1))
 
     def test_validate_worker_logs(self):
-        with patch.object(bench, "STEPS", 32), patch.object(bench, "emit") as emit:
+        with patch.object(bench, "BUDGET", 16), patch.object(bench, "STEPS", 32), patch.object(bench, "emit") as emit:
             logs = []
             for i in range(4):
                 logs.append([f"PIN rank={i} cpus={4*i},{4*i+1},{4*i+2},{4*i+3},",

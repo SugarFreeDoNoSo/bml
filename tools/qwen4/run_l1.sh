@@ -10,7 +10,7 @@ fi
 mark() { echo "STAGE $SECONDS $*"; }
 trap 'mark "failure at $LINENO"; tail -n 18 build.log >&2 || true' ERR
 mkdir weights
-[[ ${1:-} != --long ]] || export JOBS=14
+[[ ${1:-} != --long ]] || export JOBS="${BMLX_PANEL_CPUS:-14}"
 mark "setup $(g++ -dumpfullversion)"
 grep -m1 'model name' /proc/cpuinfo || true
 echo "L1D_BYTES $(getconf LEVEL1_DCACHE_SIZE || true)"
