@@ -106,7 +106,17 @@ static void replicas(llama_model *model,Cluster &cluster,const char *schedule) {
         std::vector<std::string> jobs;
         std::string job;
         while (in>>job) jobs.push_back(job);
-        check(group<96 && !jobs.empty() && jobs.size()<=2,"replica schedule");
+        check(group<96 && !jobs.empty() && (jobs.size()<=2 || (jobs[0]=="long" && jobs.size()==4)),"replica schedule");
+        scaling::Cohort cohort;
+        if (jobs[0]=="long") {
+#ifdef BMLX_DAG
+            check(!getenv("BMLX_HOLDOUT") && !getenv("BMLX_CASES") && nodes==4,"isolated long trial");
+            cohort.configure(line.substr(4));
+            jobs.resize(cohort.workers);
+#else
+            check(false,"long trials require DAG");
+#endif
+        }
         std::vector<pid_t> children;
         fflush(nullptr);
         const double start=now();
@@ -118,7 +128,17 @@ static void replicas(llama_model *model,Cluster &cluster,const char *schedule) {
                 if (fd<0 || dup2(fd,STDOUT_FILENO)<0) _exit(126);
                 close(fd);
                 try {
-                    child_job(model,cluster,jobs[i]);
+                    if (cohort.workers) {
+                        cohort.bind(int(i));
+                        scaling::active=&cohort;
+                        setenv("BMLX_FUSE","4",1);
+                        setenv("BMLX_SHARE_INPUT","1",1);
+                        setenv("BMLX_FIXED","1",1);
+                        std::string cases=std::to_string(cohort.first())+" "+std::to_string(cohort.lanes)+
+                            " "+std::to_string(scaling::Cohort::rounds)+" 8 1 "+std::to_string(cohort.threads)+" 1";
+                        setenv("BMLX_CASES",cases.c_str(),1);
+                        run_suite(model,cluster);
+                    } else child_job(model,cluster,jobs[i]);
                     puts("COMPLETE");
                     _exit(fflush(stdout)==0?0:2);
                 } catch(const std::exception &e) {
