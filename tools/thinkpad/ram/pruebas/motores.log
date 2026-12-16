@@ -1,0 +1,53 @@
+﻿Inicio 2026-12-16T17:15:17
+Local UI navigation data:text/html;charset=utf-8;base64,PC
+IPC about:blank
+Loaded=True Unknown
+PNG Inicio [1200,780,1.25]
+OK inicio sin pesos
+OK ajuste del chat y del panel de escritorio
+PNG Compacta [800,580,1.25]
+OK inicio compacto
+OK panel compacto
+OK ventana mínima
+OK restaurar escritorio
+OK selector de motores
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 4B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":4,"available":7426793472.0,"avxRows":86699520,"context":2048,"decodeFaults":2952,"decodeMs":4009,"decodeSteps":70,"elapsed":8037,"event":"done","fileBytes":2590430368.0,"fileTensors":426,"first":3972,"generated":70,"ggmlRows":1361920,"input":63,"kernel":"avx2","kib":32,"lazy":false,"limit":3932607648.0,"loadMs":1880,"matrices":96,"minFree":7402713088.0,"mmap":false,"model":"4B","newInput":63,"omitted":0,"pageBytes":4096,"pages":629752,"pairs":2883,"peakWS":2815664128.0,"pinnedPages":629752,"prefillAvx":40394240,"prefillMs":2062,"prefillRows":41039360,"processed":63,"projections":12585,"q4matrices":92,"ram":2815500288.0,"rate":17.21111673369662,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":88061440,"threads":4,"total":63,"totalMs":8037,"weightBytes":2579462144.0},"reply":"La caché L1 actúa como un pequeño y ultrarrápido escritorio donde el procesador guarda las palabras más frecuentes que está leyendo o escribiendo en ese instante. Al tener acceso inmediato a estas instrucciones sin esperar a la memoria principal, permite que el modelo de lenguaje procese y genere texto de manera casi instantánea y fluida."}
+IPC about:blank
+IPC about:blank
+OK comparación desde cero con el mismo máximo
+OK grafo estándar y memoria íntegra en llama
+OK configuración de llama
+{"info":{"audits":4,"available":7455670272.0,"avxRows":0,"context":2048,"decodeFaults":1158,"decodeMs":4526,"decodeSteps":78,"elapsed":7105,"event":"done","fileBytes":2590430368.0,"fileTensors":426,"first":2522,"generated":78,"ggmlRows":0,"input":63,"kernel":"stock","kib":0,"lazy":false,"limit":3932607648.0,"loadMs":1161,"matrices":96,"minFree":7454806016.0,"mmap":false,"model":"4B","newInput":63,"omitted":0,"pageBytes":4096,"pages":629752,"pairs":0,"peakWS":2815848448.0,"pinnedPages":629752,"prefillAvx":0,"prefillMs":1333,"prefillRows":0,"processed":63,"projections":0,"q4matrices":92,"ram":2815799296.0,"rate":17.012824619645503,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":0,"threads":4,"total":63,"totalMs":7105,"weightBytes":2579462144.0},"reply":"La caché L1 actúa como un pequeño y ultrarrápido escritorio donde el procesador guarda las palabras más recientes que está leyendo o escribiendo en el modelo. Al tener acceso inmediato a esta información, el cerebro artificial evita tener que buscar datos lentos en otras partes de la memoria, lo que permite que el modelo procese y genere texto de manera casi instantánea."}
+OK pregunta única, dos respuestas, dos mediciones y borrador intacto
+PNG Comparacion [1200,780,1.25]
+OK tabla de comparación completa
+IPC about:blank
+OK grafo estándar y memoria íntegra en llama
+OK configuración de llama
+{"info":{"audits":7,"available":7435485184.0,"avxRows":0,"decodeFaults":458,"decodeMs":1761,"decodeSteps":31,"elapsed":2513,"event":"done","fileTensors":426,"first":691,"generated":31,"ggmlRows":0,"input":164,"kernel":"stock","kib":0,"lazy":false,"limit":3932607648.0,"loadMs":1161,"minFree":7434407936.0,"mmap":false,"model":"4B","newInput":23,"omitted":0,"pageBytes":4096,"pages":629752,"pairs":0,"peakWS":2815852544.0,"pinnedPages":629752,"prefillAvx":0,"prefillMs":664,"prefillRows":0,"processed":164,"projections":0,"ram":2815803392.0,"rate":17.033236906191327,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":141,"rows":0,"total":164,"totalMs":2513,"weightBytes":2579462144.0},"reply":"La caché L1 es un almacén de datos ultrarrápido que permite al modelo de lenguaje acceder a la información más reciente sin demoras."}
+OK continuación con el segundo motor
+IPC about:blank
+IPC about:blank
+IPC about:blank
+OK cambio de modelo a 9B
+IPC about:blank
+OK grafo estándar y memoria íntegra en native
+OK configuración de native
+{"info":{"audits":4,"available":4637765632.0,"avxRows":0,"context":2048,"decodeFaults":7,"decodeMs":148,"decodeSteps":2,"elapsed":6886,"event":"done","fileBytes":5394097376.0,"fileTensors":427,"first":6598,"generated":2,"ggmlRows":0,"input":52,"kernel":"stock","kib":0,"lazy":false,"limit":6736274656.0,"loadMs":3727,"matrices":96,"minFree":4637224960.0,"mmap":false,"model":"9B","newInput":52,"omitted":0,"pageBytes":4096,"pages":1314242,"pairs":0,"peakWS":5620076544.0,"pinnedPages":1314242,"prefillAvx":0,"prefillMs":2757,"prefillRows":0,"processed":52,"projections":0,"q4matrices":92,"ram":5620076544.0,"rate":6.779538720903355,"readBytes":0,"readOps":0,"reason":"end","repacked":168,"reused":0,"rows":0,"threads":4,"total":52,"totalMs":6886,"weightBytes":5383129088.0},"reply":"Santiago"}
+OK llama.cpp nativo con 9B
+PNG Nativo [1200,780,1.25]
+IPC about:blank
+IPC about:blank
+IPC about:blank
+OK cancelación de comparación sin perder la primera respuesta
+IPC about:blank
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 9B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":4,"available":4659179520.0,"avxRows":47226880,"context":2048,"decodeFaults":89,"decodeMs":102,"decodeSteps":2,"elapsed":5662,"event":"done","fileBytes":5394097376.0,"fileTensors":427,"first":5464,"generated":2,"ggmlRows":884736,"input":52,"kernel":"avx2","kib":32,"lazy":false,"limit":6736274656.0,"loadMs":2588,"matrices":96,"minFree":4658069504.0,"mmap":false,"model":"9B","newInput":52,"omitted":0,"pageBytes":4096,"pages":1314241,"pairs":2418,"peakWS":5621071872.0,"pinnedPages":1314241,"prefillAvx":45424640,"prefillMs":2801,"prefillRows":46276608,"processed":52,"projections":5034,"q4matrices":92,"ram":5620912128.0,"rate":9.851820011791261,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":48111616,"threads":4,"total":52,"totalMs":5662,"weightBytes":5383129088.0},"reply":"Santiago"}
+OK comparación inversa desde llama.cpp nativo
+PNG Comparacion9B [1200,780,1.25]
+FIN

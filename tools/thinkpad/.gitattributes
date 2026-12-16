@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# The comparison validator fingerprints the original bytes recorded on Windows.
+*.jsonl -text whitespace=cr-at-eol
+*.png binary

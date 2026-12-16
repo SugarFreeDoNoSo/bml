@@ -1,0 +1,50 @@
+﻿Inicio 2026-12-16T16:18:39
+Local UI navigation data:text/html;charset=utf-8;base64,PC
+IPC about:blank
+Loaded=True Unknown
+PNG Inicio [1200,780,1.25]
+OK preflight sin cargar el modelo
+OK inicio de escritorio
+PNG Compacta [800,584,1.25]
+OK inicio compacto sin desborde
+OK panel compacto
+OK panel de escritorio
+OK Markdown y HTML inerte
+OK tablas y código en negrita
+IPC about:blank
+PNG Cargando [1200,780,1.25]
+OK ejemplo generado por BMLX
+"{\"reply\":\"La caché L1 es como tener las fórmulas más usadas escritas en un post-it pegado en tu escritorio, en lugar de tener que ir cada vez a buscarlas a la biblioteca. Así, cuando el modelo necesita consultar datos que usa constantemente (como los pesos de atención más recientes), los encuentra de inmediato sin gastar tiempo accediendo a memorias más lentas.\",\"info\":{\"limit\":8053063680,\"event\":\"done\",\"context\":2048,\"expertBytes\":18119393280,\"kernel\":\"avx2\",\"kib\":32,\"ram\":8052932608,\"threads\":4,\"elapsed\":26545,\"omitted\":0,\"processed\":74,\"reused\":0,\"total\":74,\"available\":2303954944,\"avxRows\":147677184,\"experts\":48072,\"first\":9782,\"generated\":78,\"input\":74,\"pairs\":5486,\"rate\":4.657827927698757,\"reason\":\"end\"}}"
+PNG Respuesta [1200,780,1.25]
+OK detalles de ejecución
+PNG Detalles [1200,780,1.25]
+Espera automática 120 s (medidos 121,9 s)
+OK descarga por inactividad sin borrar chat
+OK cancelar chat nuevo
+IPC about:blank
+OK Mayús + Enter no envía
+IPC about:blank
+OK envío con Enter y bloqueo de doble envío
+IPC about:blank
+OK detención durante generación
+OK opción de continuar tras interrumpir
+OK Ctrl + N solicita confirmación
+IPC about:blank
+IPC about:blank
+OK reinicio del motor
+IPC about:blank
+IPC about:blank
+OK historial conservado tras liberar
+"{\"reply\":\"Chile se encuentra en el continente de América del Sur.\",\"info\":{\"limit\":8053063680,\"event\":\"done\",\"context\":2048,\"expertBytes\":18119393280,\"kernel\":\"avx2\",\"kib\":32,\"ram\":8052883456,\"threads\":4,\"elapsed\":9353,\"omitted\":0,\"processed\":88,\"reused\":0,\"total\":88,\"available\":2386128896,\"avxRows\":96215040,\"experts\":31320,\"first\":6892,\"generated\":12,\"input\":88,\"pairs\":6599,\"rate\":4.867994113756188,\"reason\":\"end\"}}"
+PNG Conversacion [1200,780,1.25]
+IPC about:blank
+IPC about:blank
+IPC about:blank
+OK cancelar antes del primer token recupera el texto
+IPC about:blank
+OK mensaje largo conservado al rechazarlo
+IPC about:blank
+OK recuperación tras el error de contexto
+IPC about:blank
+Cierre con el motor en generación. PID 11688
+FIN

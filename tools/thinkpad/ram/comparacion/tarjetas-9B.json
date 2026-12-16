@@ -1,0 +1,122 @@
+[
+  {
+    "modelo": "9B",
+    "tarjeta": "Caché L1",
+    "BMLX": {
+      "turnos": 2,
+      "tokens": 122,
+      "pasos": 120,
+      "tokens_s": 7.4952,
+      "primero_s": 4.457,
+      "total_s": 24.924,
+      "tiempo_medio_s": 12.462,
+      "proceso_GiB": 5.233
+    },
+    "llama": {
+      "turnos": 2,
+      "tokens": 122,
+      "pasos": 120,
+      "tokens_s": 8.1204,
+      "primero_s": 3.0455,
+      "total_s": 20.869,
+      "tiempo_medio_s": 10.4345,
+      "proceso_GiB": 5.234
+    },
+    "delta_tps_pct": -7.7,
+    "pares_favorables_BMLX": {
+      "primero": 0,
+      "generacion": 0,
+      "total": 0
+    }
+  },
+  {
+    "modelo": "9B",
+    "tarjeta": "Python",
+    "BMLX": {
+      "turnos": 2,
+      "tokens": 182,
+      "pasos": 180,
+      "tokens_s": 8.5047,
+      "primero_s": 4.966,
+      "total_s": 31.096,
+      "tiempo_medio_s": 15.548,
+      "proceso_GiB": 5.234
+    },
+    "llama": {
+      "turnos": 2,
+      "tokens": 182,
+      "pasos": 180,
+      "tokens_s": 8.6313,
+      "primero_s": 3.512,
+      "total_s": 27.88,
+      "tiempo_medio_s": 13.94,
+      "proceso_GiB": 5.234
+    },
+    "delta_tps_pct": -1.47,
+    "pares_favorables_BMLX": {
+      "primero": 0,
+      "generacion": 1,
+      "total": 0
+    }
+  },
+  {
+    "modelo": "9B",
+    "tarjeta": "Valparaíso",
+    "BMLX": {
+      "turnos": 2,
+      "tokens": 200,
+      "pasos": 198,
+      "tokens_s": 8.4909,
+      "primero_s": 5.6345,
+      "total_s": 34.588,
+      "tiempo_medio_s": 17.294,
+      "proceso_GiB": 5.234
+    },
+    "llama": {
+      "turnos": 2,
+      "tokens": 200,
+      "pasos": 198,
+      "tokens_s": 8.4488,
+      "primero_s": 3.9025,
+      "total_s": 31.241,
+      "tiempo_medio_s": 15.6205,
+      "proceso_GiB": 5.234
+    },
+    "delta_tps_pct": 0.5,
+    "pares_favorables_BMLX": {
+      "primero": 0,
+      "generacion": 1,
+      "total": 0
+    }
+  },
+  {
+    "modelo": "9B",
+    "tarjeta": "Conjunto",
+    "BMLX": {
+      "turnos": 6,
+      "tokens": 504,
+      "pasos": 498,
+      "tokens_s": 8.2322,
+      "primero_s": 4.966,
+      "total_s": 90.608,
+      "tiempo_medio_s": 15.101333333333335,
+      "proceso_GiB": 5.234
+    },
+    "llama": {
+      "turnos": 6,
+      "tokens": 504,
+      "pasos": 498,
+      "tokens_s": 8.4311,
+      "primero_s": 3.512,
+      "total_s": 79.99,
+      "tiempo_medio_s": 13.331666666666665,
+      "proceso_GiB": 5.234
+    },
+    "delta_tps_pct": -2.36,
+    "pares_favorables_BMLX": {
+      "primero": 0,
+      "generacion": 2,
+      "total": 0
+    }
+  }
+]

@@ -1,0 +1,1 @@
+.\bench.exe model\Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf 4 2 8 3 stock base 16-ggml 16-avx2 32-avx2

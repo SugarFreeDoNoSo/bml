@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Qwen 4 · BMLX</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-brand" viewBox="0 0 36 32"><g fill="currentColor" stroke="none"><path d="M0 27 11 5h6L6 27Z"/><path d="M10 27 21 5h6L16 27Z"/><path d="M20 27 31 5h5L25 27Z"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="i-ram" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M6 9v5m4-5v5m4-5v5m4-5v5M5 18v2m4-2v2m6-2v2m4-2v2"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 1 1 9 0v3m-4.5 4v3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15 5l4 4M3 21l5-1L21 7a1.7 1.7 0 0 0 0-2l-2-2a1.7 1.7 0 0 0-2 0L4 16Z"/></symbol>
+</svg>
+<header>
+  <div class="wordmark"><svg class="brand"><use href="#i-brand"/></svg>BMLX</div>
+  <span class="divider"></span>
+  <span class="headerModel">Qwen 4</span>
+  <span class="chip">35B-A3B</span>
+  <div class="spacer"></div>
+  <button id="new" class="quiet" title="Nuevo chat · Ctrl + N"><svg><use href="#i-plus"/></svg>Nuevo chat</button>
+  <button id="panelButton" class="square" title="Mostrar u ocultar el panel del motor" aria-controls="panel" aria-expanded="true" aria-label="Panel del motor"><svg><use href="#i-split"/></svg></button>
+</header>
+<div id="layout">
+<main>
+  <div id="scroller" tabindex="-1">
+    <section id="home">
+      <div class="hero">
+        <canvas id="knot" width="870" height="498" aria-hidden="true"></canvas>
+        <h1>¿Qué quieres probar?</h1>
+        <p>Qwen 4 se ejecuta en tu ThinkPad con BMLX.</p>
+      </div>
+      <div class="prompts" aria-label="Ejemplos">
+        <button data-prompt="Explícame en dos frases cómo ayuda la caché L1 al ejecutar un modelo de lenguaje. Usa una analogía sencilla.">
+          <span><svg><use href="#i-chip"/></svg><svg><use href="#i-arrow"/></svg></span>Explica la caché L1</button>
+        <button data-prompt="Escribe una función en Python que reconozca palíndromos sin distinguir mayúsculas ni espacios. Incluye un ejemplo y responde solo con un bloque de código.">
+          <span><svg><use href="#i-code"/></svg><svg><use href="#i-arrow"/></svg></span>Programa en Python</button>
+        <button data-prompt="Imagina un día en Valparaíso. Escribe una lista numerada de tres frases breves sobre la mañana en el muelle Prat, la tarde en el cerro Alegre y la noche en la bahía.">
+          <span><svg><use href="#i-map"/></svg><svg><use href="#i-arrow"/></svg></span>Un día en Valparaíso</button>
+      </div>
+    </section>
+    <div id="feed" role="log" aria-label="Conversación" aria-live="off" hidden></div>
+  </div>
+  <div id="bottom">
+    <button id="jump" hidden class="square" title="Ver el final de la conversación" aria-label="Ver el final"><svg><use href="#i-up"/></svg></button>
+    <div id="notice" role="alert" hidden><span></span><button class="square" aria-label="Descartar aviso"><svg><use href="#i-close"/></svg></button></div>
+    <form id="composer">
+      <textarea id="prompt" rows="1" maxlength="4500" aria-label="Mensaje para Qwen 4" placeholder="Escribe un mensaje a Qwen 4…" spellcheck="false" autocomplete="off"></textarea>
+      <div id="actions">
+        <label class="length"><svg><use href="#i-layers"/></svg><span>Máx.</span>
+          <select id="max" aria-label="Máximo de tokens de respuesta" title="Tamaño máximo de la respuesta">
+            <option value="64">64 tokens</option>
+            <option value="128" selected>128 tokens</option>
+            <option value="256">256 tokens</option>
+            <option value="512">512 tokens</option>
+          </select><svg><use href="#i-chevron"/></svg>
+        </label>
+        <span class="spacer"></span><span id="count" hidden></span>
+        <span class="keyhint">Mayús + Enter para salto de línea</span>
+        <button type="submit" id="send" title="Enviar · Enter" aria-label="Enviar" disabled><svg><use href="#i-up"/></svg></button>
+        <button type="button" id="stop" title="Detener · Esc" hidden><svg><use href="#i-stop"/></svg>Detener</button>
+      </div>
+    </form>
+    <div class="privacy"><svg><use href="#i-lock"/></svg>Chat local · La conversación se borra al cerrar</div>
+  </div>
+</main>
+<div id="shade"></div>
+<aside id="panel" aria-label="Estado del motor">
+  <div class="panelTitle"><h2>Motor local</h2><span id="status" class="badge" role="status">Iniciando</span><button id="closePanel" class="square" title="Cerrar" aria-label="Cerrar panel"><svg><use href="#i-close"/></svg></button></div>
+  <div class="profile">
+    <div class="device"><svg><use href="#i-chip"/></svg><div><strong>Intel Core Ultra 5 226V</strong><span>CPU · 4 hilos · Q4_K_M</span></div></div>
+    <div class="config"><div>Bloque L1 <b>32 KiB</b></div><div>Kernel <b>AVX2</b></div></div>
+  </div>
+  <div class="telemetry">
+    <div class="subheading"><svg><use href="#i-trend"/></svg> Rendimiento<button id="details" class="square" title="Detalles de la ejecución" aria-label="Detalles de la ejecución"><svg><use href="#i-info"/></svg></button></div>
+    <div class="speed"><span id="rate">—</span> <span>tokens/s</span></div>
+    <div class="chart">
+      <svg viewBox="0 0 248 64" preserveAspectRatio="none" role="img" aria-label="Velocidad reciente de generación medida en tokens por segundo">
+        <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#beef7c" stop-opacity=".25"/><stop offset="100%" stop-color="#beef7c" stop-opacity=".01"/></linearGradient></defs>
+        <path d="M0 3H248 M0 31H248 M0 60H248" stroke="#343936" stroke-dasharray="2 4" stroke-width="1"/>
+        <path id="area" fill="url(#fade)"/>
+        <path id="line" d="M0 60H248" stroke="#5d6757" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        <circle id="spot" cx="0" cy="60" r="2.7" fill="#c6fa80" visibility="hidden"/>
+      </svg>
+    </div>
+    <dl>
+      <div><dt>Primer token</dt><dd id="first">—</dd></div>
+      <div><dt>Tokens generados</dt><dd id="tokens">0</dd></div>
+      <div><dt>RAM del motor</dt><dd id="ram">—</dd></div>
+      <div><dt title="Filas de los expertos procesadas por el kernel AVX2 de BMLX">Filas AVX2</dt><dd id="rows">—</dd></div>
+    </dl>
+    <div class="context">
+      <div><span>Contexto</span><b id="used">0 / 2048</b></div>
+      <div class="track"><span id="fill"></span></div>
+      <div id="memoryNote" hidden></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button id="release" disabled><svg><use href="#i-ram"/></svg>Liberar RAM</button>
+  <div class="idle">Liberación automática tras 2 min sin uso</div>
+</aside>
+</div>
+<dialog id="info">
+  <div class="modalhead"><h2>Detalles de ejecución</h2><button class="square" data-close aria-label="Cerrar detalles"><svg><use href="#i-close"/></svg></button></div>
+  <p>Qwen4-35B-A3B · Q4_K_M</p>
+  <dl id="facts"></dl>
+  <p>La velocidad excluye el primer token. Las filas AVX2 cuentan el mensaje y la respuesta. BMLX recorre los pesos en bloques de hasta 32 KiB. Cada núcleo de rendimiento tiene 48 KiB de caché L1 de datos.</p>
+</dialog>
+<dialog id="confirm">
+  <div class="modalhead"><h2>¿Iniciar un chat nuevo?</h2></div>
+  <p>Se borrará esta conversación y se liberará la memoria del modelo.</p>
+  <div class="confirmActions"><button class="quiet" data-close>Cancelar</button><button class="primary" id="clear">Nuevo chat</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<script>/* SCRIPT */</script>
+</body>
+</html>

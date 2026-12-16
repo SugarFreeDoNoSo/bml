@@ -1,0 +1,1 @@
+.\bench.exe model\Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf 4 2 64 3 base 16-ggml 32-avx2

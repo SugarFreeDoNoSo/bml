@@ -1,0 +1,1 @@
+.\bench.exe model\Ternary-Bonsai-2.5-27B-Q2_0.gguf 4 2 16 3 stock base 16-ggml

@@ -1,0 +1,58 @@
+{
+  "0": {
+    "index": 0,
+    "efficiency_class": 1,
+    "L1D_bytes": 49152,
+    "ways": 12,
+    "line_bytes": 64
+  },
+  "1": {
+    "index": 1,
+    "efficiency_class": 1,
+    "L1D_bytes": 49152,
+    "ways": 12,
+    "line_bytes": 64
+  },
+  "2": {
+    "index": 2,
+    "efficiency_class": 1,
+    "L1D_bytes": 49152,
+    "ways": 12,
+    "line_bytes": 64
+  },
+  "3": {
+    "index": 3,
+    "efficiency_class": 1,
+    "L1D_bytes": 49152,
+    "ways": 12,
+    "line_bytes": 64
+  },
+  "4": {
+    "index": 4,
+    "efficiency_class": 0,
+    "L1D_bytes": 32768,
+    "ways": 8,
+    "line_bytes": 64
+  },
+  "5": {
+    "index": 5,
+    "efficiency_class": 0,
+    "L1D_bytes": 32768,
+    "ways": 8,
+    "line_bytes": 64
+  },
+  "6": {
+    "index": 6,
+    "efficiency_class": 0,
+    "L1D_bytes": 32768,
+    "ways": 8,
+    "line_bytes": 64
+  },
+  "7": {
+    "index": 7,
+    "efficiency_class": 0,
+    "L1D_bytes": 32768,
+    "ways": 8,
+    "line_bytes": 64
+  }
+}

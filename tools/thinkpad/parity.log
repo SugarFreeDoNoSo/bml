@@ -1,0 +1,4 @@
+L1_TEST dot=ggml mixed=0 equal=1 sizes=7
+L1_TEST dot=avx2 mixed=0 equal=1 sizes=7
+L1_TEST dot=ggml mixed=1 equal=1 sizes=7
+L1_TEST dot=avx2 mixed=1 equal=1 sizes=7

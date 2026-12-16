@@ -1,0 +1,62 @@
+﻿Inicio 2026-12-16T17:15:56
+Local UI navigation data:text/html;charset=utf-8;base64,PC
+IPC about:blank
+Loaded=True Unknown
+PNG Inicio [1200,780,1.25]
+OK inicio sin pesos
+OK ajuste del chat y del panel de escritorio
+PNG Compacta [800,580,1.25]
+OK inicio compacto
+OK panel compacto
+OK ventana mínima
+OK restaurar escritorio
+IPC about:blank
+OK bloqueo de cambios al generar
+OK todos los pesos en RAM y sin lecturas del motor en 4B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":4,"available":7380426752.0,"avxRows":86699520,"context":2048,"decodeFaults":2956,"decodeMs":4281,"decodeSteps":70,"elapsed":7843,"event":"done","fileBytes":2590430368.0,"fileTensors":426,"first":3480,"generated":70,"ggmlRows":1361920,"input":63,"kernel":"avx2","kib":32,"lazy":false,"limit":3932607648.0,"loadMs":1810,"matrices":96,"minFree":7362990080.0,"mmap":false,"model":"4B","newInput":63,"omitted":0,"pageBytes":4096,"pages":629752,"pairs":2883,"peakWS":2815729664.0,"pinnedPages":629752,"prefillAvx":40394240,"prefillMs":1638,"prefillRows":41039360,"processed":63,"projections":12585,"q4matrices":92,"ram":2815565824.0,"rate":16.118810705506235,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":88061440,"threads":4,"total":63,"totalMs":7843,"weightBytes":2579462144.0},"reply":"La caché L1 actúa como un pequeño y ultrarrápido escritorio donde el procesador guarda las palabras más frecuentes que está leyendo o escribiendo en ese instante. Al tener acceso inmediato a estas instrucciones sin esperar a la memoria principal, permite que el modelo de lenguaje procese y genere texto de manera casi instantánea y fluida."}
+PNG Respuesta4B [1200,780,1.25]
+OK detalles de residencia
+PNG Memoria4B [1200,780,1.25]
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 4B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":7,"available":7367790592.0,"avxRows":32634368,"decodeFaults":1178,"decodeMs":1578,"decodeSteps":28,"elapsed":2306,"event":"done","fileTensors":426,"first":672,"generated":28,"ggmlRows":512000,"input":155,"kernel":"avx2","kib":32,"lazy":false,"limit":3932607648.0,"loadMs":1810,"minFree":7365701632.0,"mmap":false,"model":"4B","newInput":22,"omitted":0,"pageBytes":4096,"pages":629752,"pairs":1023,"peakWS":2815774720.0,"pinnedPages":629752,"prefillAvx":14112256,"prefillMs":644,"prefillRows":14337536,"processed":155,"projections":4737,"ram":2815610880.0,"rate":17.108683434795378,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":133,"rows":33146368,"total":155,"totalMs":2306,"weightBytes":2579462144.0},"reply":"La caché L1 funciona como un escritorio rápido que guarda las palabras más frecuentes para que el modelo procese el texto instantáneamente."}
+Estado de contexto 133
+IPC about:blank
+OK cambio de modelo a 9B
+OK motor anterior cerrado 18084
+OK cambio conserva mensajes y borrador
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 9B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":4,"available":4678184960.0,"avxRows":186961920,"context":2048,"decodeFaults":89,"decodeMs":115,"decodeSteps":2,"elapsed":15003,"event":"done","fileBytes":5394097376.0,"fileTensors":427,"first":14778,"generated":2,"ggmlRows":3506176,"input":212,"kernel":"avx2","kib":32,"lazy":false,"limit":6736274656.0,"loadMs":3782,"matrices":96,"minFree":4678139904.0,"mmap":false,"model":"9B","newInput":212,"omitted":0,"pageBytes":4096,"pages":1314241,"pairs":9858,"peakWS":5620879360.0,"pinnedPages":1314241,"prefillAvx":185159680,"prefillMs":10869,"prefillRows":188633088,"processed":212,"projections":19929,"q4matrices":92,"ram":5620719616.0,"rate":8.727587498439386,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":190468096,"threads":4,"total":212,"totalMs":15003,"weightBytes":5383129088.0},"reply":"Santiago"}
+OK respuesta 9B con historial rearmado
+PNG Cambio9B [1200,780,1.25]
+IPC about:blank
+OK liberación manual
+IPC about:blank
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 9B
+OK BMLX Q4_K con AVX2 y Q5_K con GGML
+{"info":{"audits":4,"available":4678111232.0,"avxRows":109989888,"context":2048,"decodeFaults":2575,"decodeMs":8046,"decodeSteps":61,"elapsed":14787,"event":"done","fileBytes":5394097376.0,"fileTensors":427,"first":6592,"generated":61,"ggmlRows":2031616,"input":63,"kernel":"avx2","kib":32,"lazy":false,"limit":6736274656.0,"loadMs":2753,"matrices":96,"minFree":4656021504.0,"mmap":false,"model":"9B","newInput":63,"omitted":0,"pageBytes":4096,"pages":1314241,"pairs":2883,"peakWS":5620170752.0,"pinnedPages":1314241,"prefillAvx":55021568,"prefillMs":3729,"prefillRows":56053760,"processed":63,"projections":11721,"q4matrices":92,"ram":5620006912.0,"rate":7.4574063874261425,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":112021504,"threads":4,"total":63,"totalMs":14787,"weightBytes":5383129088.0},"reply":"La caché L1 actúa como un escritorio inmediato frente al cerebro del procesador, donde guarda las palabras más usadas del modelo para que las encuentre al instante. Esto evita que el sistema tenga que detenerse a buscar información en la memoria principal, acelerando así la generación de cada respuesta."}
+PNG Respuesta9B [1200,780,1.25]
+PNG Memoria9B [1200,780,1.25]
+IPC about:blank
+OK cambio de modelo a 27B
+OK motor anterior cerrado 18772
+OK distinción del kernel de Bonsai
+IPC about:blank
+IPC about:blank
+OK todos los pesos en RAM y sin lecturas del motor en 27B
+OK Bonsai Q2_0 por GGML
+{"info":{"audits":4,"available":1493786624,"avxRows":0,"context":2048,"decodeFaults":87,"decodeMs":444,"decodeSteps":2,"elapsed":25489,"event":"done","fileBytes":7673194848.0,"fileTensors":851,"first":24584,"generated":2,"ggmlRows":136022016,"input":52,"kernel":"ggml","kib":32,"lazy":false,"limit":9015372128.0,"loadMs":5681,"matrices":192,"minFree":1493786624,"mmap":false,"model":"27B","newInput":52,"omitted":0,"pageBytes":4096,"pages":1870624,"pairs":4914,"peakWS":8093847552.0,"pinnedPages":1870624,"prefillAvx":0,"prefillMs":18712,"prefillRows":130910208,"processed":52,"projections":10218,"q4matrices":0,"ram":8093687808.0,"rate":2.251138905705907,"readBytes":0,"readOps":0,"reason":"end","repacked":0,"reused":0,"rows":136022016,"threads":4,"total":52,"totalMs":25489,"weightBytes":7662073856.0},"reply":"Santiago"}
+OK respuesta de Bonsai
+PNG Bonsai [1200,780,1.25]
+OK liberación automática sin perder chat
+IPC about:blank
+OK cambio de modelo a 4B
+IPC about:blank
+IPC about:blank
+OK detener y liberar RAM
+FIN
