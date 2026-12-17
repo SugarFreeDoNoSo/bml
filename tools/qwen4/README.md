@@ -1,5 +1,7 @@
 # Qwen4 con expertos BMLX distribuidos
 
+Para ejecutar el modelo de texto completo en un ThinkPad Windows x64, consulta la [versión autónoma de BMLX](../thinkpad/completo/LEEME.md). El ejecutable local lee directamente los fragmentos del SSD e incluye el tokenizador, el grafo y los kernels AVX2. El resto de este documento describe el piloto distribuido.
+
 Piloto de CPU para **ggml-org/Qwen4-35B-A3B-GGUF** Q4_K_M, revisión `3491e7cd686ae33d406931faf76db98fc6cb9c06`. Solo texto, hasta cuatro secuencias en el piloto original, sin plantilla de chat, MTP, visión ni muestreo aleatorio. Las trazas se guardan en [OpenSpec](../../openspec/changes/qwen4-bmlx-16/).
 
 Ver [generación de 32.000 tokens por solicitud](LONG.md) para comparar concurrencia y workers por presupuesto de CPU.

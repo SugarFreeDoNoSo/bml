@@ -1,5 +1,11 @@
 #pragma once
+#ifdef BMLX_STANDALONE
+#include "check.hpp"
+#include <cstdint>
+#include <cstring>
+#else
 #include "wire.hpp"
+#endif
 #include <string>
 #if defined(__x86_64__) && defined(__GNUC__)
 #include <immintrin.h>

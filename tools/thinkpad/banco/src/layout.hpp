@@ -1,7 +1,11 @@
 #pragma once
 // Immutable BMLX v2 projection records. This plan is shared across 10,240 experts.
 // All offsets are relative to the start of one expert unless otherwise stated.
+#ifdef BMLX_STANDALONE
+#include "../../completo/src/wire_local.hpp"
+#else
 #include "wire.hpp"
+#endif
 #include <cstdint>
 #include <string>
 #include <immintrin.h>
@@ -9,6 +13,7 @@
 namespace ssd {
 using namespace bmlx;
 using Byte=unsigned char;
+constexpr uint32_t q4_id=12;
 constexpr unsigned tile=32768, parts=16, per_bundle=128, total=layers*experts;
 constexpr unsigned bundle_count=total/per_bundle, per_part=bundle_count/parts;
 static_assert(sizeof(void*)==8 && nodes==parts && total==10240 && bundle_count==80);
@@ -27,7 +32,7 @@ struct Fragment {
     uint32_t kind,row,rows,stride,data;
     Header header(unsigned key) const {
         Header h;
-        h.key=key; h.type=GGML_TYPE_Q4_K; h.kind=kind;
+        h.key=key; h.type=q4_id; h.kind=kind;
         h.row=row; h.count=rows; h.size=rows*stride;
         return h;
     }
@@ -51,7 +56,7 @@ inline Address locate(unsigned key){
              head+((key/parts)%per_bundle)*expert_bytes,expert_bytes,0 };
 }
 inline void geometry(Plan &p){
-    p.label={magic,version,1,tile,parts,per_bundle,total,records,tiles,expert_bytes,bundle_bytes,GGML_TYPE_Q4_K};
+    p.label={magic,version,1,tile,parts,per_bundle,total,records,tiles,expert_bytes,bundle_bytes,q4_id};
     unsigned n=0,cursor=0;
     auto append=[&](unsigned k,unsigned row,unsigned count,unsigned stride){
         p.schedule.at(n++)={k,row,count,stride,cursor+head};
@@ -75,10 +80,13 @@ inline void validate_plan(const Plan &p){
     }
 }
 inline void validate_abi(){
+#ifndef BMLX_STANDALONE
+    static_assert(q4_id==GGML_TYPE_Q4_K);
     check(ggml_row_size(GGML_TYPE_Q4_K,width)==row_in &&
           ggml_row_size(GGML_TYPE_Q4_K,hidden)==row_out &&
           ggml_row_size(GGML_TYPE_Q8_K,width)==2336 &&
           ggml_row_size(GGML_TYPE_Q8_K,hidden)==584,"GGML Q4_K / Q8_K incompatible.");
+#endif
     check(__builtin_cpu_supports("sse4.2"),"Se requiere CRC32C por hardware.");
 }
 // CRC32C on first use, over the headers as well as the original Q4_K bytes.

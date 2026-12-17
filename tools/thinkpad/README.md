@@ -1,7 +1,8 @@
 # BMLX en Windows x64 · ThinkPad de 16 GB
 
-Tres aplicaciones de chat local con CPU y un banco de pruebas del operador de [BMLX](../qwen4) dentro de llama.cpp. Se probaron en Windows 11 Pro con un Intel Core Ultra 5 226V. La rama local de BMLX trabaja en un proceso, con cuatro hilos en los procesadores lógicos 0 a 3 y bloques de pesos de 32 KiB. La caché L1 de datos física de esos núcleos tiene 48 KiB.
+Cuatro aplicaciones de chat local con CPU y un banco de pruebas del operador de [BMLX](../qwen4). Se probaron en Windows 11 Pro con un Intel Core Ultra 5 226V. La rama local de BMLX trabaja en un proceso, con cuatro hilos en los procesadores lógicos 0 a 3 y bloques de pesos de 32 KiB. La caché L1 de datos física de esos núcleos tiene 48 KiB.
 
+- **[Qwen 4 completo en BMLX](completo/LEEME.md)** ejecuta el chat con un único binario nativo de Windows y 139 archivos BMLX en el SSD. Incluye los 882 tensores, el vocabulario y el grafo del modelo de texto. La aplicación funciona sin GGUF, llama.cpp, GGML, Python ni WebView2. [Pruebas y resultados](completo/RESULTADOS.md).
 - **[Modelos en RAM](ram/LEEME.md)** permite alternar entre BMLX, el grafo estándar del mismo binario AVX2 y una compilación nativa de llama.cpp. Compara respuestas y muestra las mediciones guardadas. Qwen3.5 4B y 9B usan el producto AVX2 para Q4_K. Bonsai 2.5 27B usa el producto Q2_0 de GGML. El motor fija y comprueba todas las páginas de los pesos.
 - **[Qwen 4 con SSD](demo/LEEME.md)** usa las matrices de los expertos del GGUF mapeado. Los pesos suman 32,90 GB. El proceso limita su conjunto de trabajo a un máximo de 7,5 GiB.
 - **[Qwen 4 con banco persistente](banco/LEEME.md)** lee los 10.240 expertos desde archivos BMLX v2 preparados una vez. El índice y los bloques de hasta 32 KiB se conservan al liberar RAM. La ventana incluye una [comparación con GGUF y llama.cpp](banco/RESULTADOS.md).
@@ -10,7 +11,11 @@ Tres aplicaciones de chat local con CPU y un banco de pruebas del operador de [B
 
 ![Comparación en el ThinkPad](ram/pruebas/Resultados.png)
 
-## Construir desde el repositorio
+## Construir Qwen 4 completo
+
+Sigue la [guía de la versión autónoma](completo/LEEME.md). Para construirla basta con PowerShell y las herramientas de C++ de w64devkit. Las tres partes originales solo se leen durante la preparación inicial del modelo y en las pruebas opcionales contra el original.
+
+## Construir las otras tres aplicaciones
 
 Usa PowerShell 7 en Windows x64 con Git, Python 3.12, curl, CMake, Ninja, GCC de w64devkit con OpenMP y el runtime de WebView2. El compilador de la ventana es el de .NET Framework 4 de Windows. Las pruebas originales usaron w64devkit 2.12.1, CMake 4.5.1 y Ninja 1.13.2. Deja los comandos disponibles en PATH. Si Python se encuentra en otra ruta, los scripts que lo invocan admiten `-Python`.
 
