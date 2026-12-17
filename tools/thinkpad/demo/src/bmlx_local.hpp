@@ -9,12 +9,23 @@
 // port/dispatch.inc is the local part of bml/tools/qwen4/main.cpp, generated
 // by ../port.py. All sites share the same real BMLX bank and L1 stats.
 using namespace bmlx;
+#ifdef BMLX_SSD
+#include "evaluate.hpp"
+#ifdef BMLX_TEST_ISOLATE
+#include "aislar.hpp"
+#endif
+#else
 static std::vector<Expert> bank;
+#endif
 static l1::Policy policy;
 struct alignas(64) Counter { uint64_t n = 0; };
 static std::array<Counter,nodes> calls{};
 bool bmlx_enabled() { return true; }
+#ifdef BMLX_SSD
+#include "dispatch_ssd.inc"
+#else
 #include "dispatch.inc"
+#endif
 
 // The linked llama graph also has the earlier, optional Bonsai adapter.
 // This binary accepts only Qwen4 and can never substitute the dense path.
@@ -26,6 +37,15 @@ ggml_tensor *dense_project(ggml_context *,ggml_tensor *,ggml_tensor *){
 static uint64_t bind_experts(const llama_model *model) {
     check(model && model->arch == LLM_ARCH_QWEN4EXP &&
           model->hparams.n_layer() == layers, "Modelo incompatible. Se requiere Qwen4-35B-A3B.");
+#ifdef BMLX_SSD
+    check(policy.bytes==ssd::tile && policy.kernel && policy.pair,"Se requiere BMLX L1 y AVX2.");
+    try{ssd::reader=std::make_unique<ssd::Reader>();}
+    catch(const ssd::Doc::exception&){throw std::runtime_error("Metadatos del banco BMLX dañados.");}
+#ifdef BMLX_TEST_ISOLATE
+    isolate_gguf_experts(model);
+#endif
+    return ssd::payload;
+#else
     bank.resize(layers*experts);
     uint64_t bytes=0;
     for (int l=0; l<layers; ++l) {
@@ -50,6 +70,7 @@ static uint64_t bind_experts(const llama_model *model) {
     }
     check(bytes==18119393280ULL,"Banco de expertos incompleto.");
     return bytes;
+#endif
 }
 
 struct Coverage { uint64_t n=0, rows=0, pairs=0; };
@@ -57,6 +78,9 @@ static Coverage verify_path() {
     Coverage c;
     for (int t=0;t<nodes;++t) {
         const auto &s=l1::stats[t];
+#ifdef BMLX_SSD
+        ssd::verify_coverage(t,s);
+#endif
         check(s.ggml_rows==0 && calls[t].n==s.evaluations,"BMLX no usó la ruta AVX2 solicitada.");
         c.n+=s.evaluations;
         c.rows+=s.simd_rows;

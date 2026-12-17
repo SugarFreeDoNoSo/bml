@@ -4,6 +4,11 @@
 /build/
 /llama/
 /port/
+/banco/series/
+/banco/__pycache__/
+/banco/pruebas/__pycache__/
+*.bmlx
+*.l1
 /ram/cpu/
 /ram/ref/
 /ram/comparacion/medir-q4.cpp
@@ -33,3 +38,4 @@ fallo.txt
 !/demo/pruebas/motor.log
 !/demo/pruebas/interfaz.log
 !/demo/pruebas/ejemplos.log
+!/banco/pruebas/interfaz.log

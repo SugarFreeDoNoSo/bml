@@ -1,0 +1,68 @@
+SHA256 Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf
+SHA256 Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf
+SHA256 Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf
+LAYER 1/40 experts=256 elapsed=0.793
+LAYER 2/40 experts=512 elapsed=1.482
+LAYER 3/40 experts=768 elapsed=2.219
+LAYER 4/40 experts=1024 elapsed=2.965
+LAYER 5/40 experts=1280 elapsed=3.708
+LAYER 6/40 experts=1536 elapsed=4.434
+LAYER 7/40 experts=1792 elapsed=5.187
+LAYER 8/40 experts=2048 elapsed=5.914
+LAYER 9/40 experts=2304 elapsed=6.676
+LAYER 10/40 experts=2560 elapsed=7.418
+LAYER 11/40 experts=2816 elapsed=8.144
+LAYER 12/40 experts=3072 elapsed=8.891
+LAYER 13/40 experts=3328 elapsed=9.612
+LAYER 14/40 experts=3584 elapsed=10.349
+LAYER 15/40 experts=3840 elapsed=11.075
+LAYER 16/40 experts=4096 elapsed=11.846
+LAYER 17/40 experts=4352 elapsed=12.600
+LAYER 18/40 experts=4608 elapsed=13.334
+LAYER 19/40 experts=4864 elapsed=14.076
+LAYER 20/40 experts=5120 elapsed=14.804
+LAYER 21/40 experts=5376 elapsed=15.549
+LAYER 22/40 experts=5632 elapsed=16.274
+LAYER 23/40 experts=5888 elapsed=17.023
+LAYER 24/40 experts=6144 elapsed=17.774
+LAYER 25/40 experts=6400 elapsed=18.494
+LAYER 26/40 experts=6656 elapsed=19.239
+LAYER 27/40 experts=6912 elapsed=19.980
+LAYER 28/40 experts=7168 elapsed=20.722
+LAYER 29/40 experts=7424 elapsed=21.461
+LAYER 30/40 experts=7680 elapsed=22.210
+LAYER 31/40 experts=7936 elapsed=22.973
+LAYER 32/40 experts=8192 elapsed=23.727
+LAYER 33/40 experts=8448 elapsed=24.477
+LAYER 34/40 experts=8704 elapsed=25.227
+LAYER 35/40 experts=8960 elapsed=25.964
+LAYER 36/40 experts=9216 elapsed=26.694
+LAYER 37/40 experts=9472 elapsed=27.308
+LAYER 38/40 experts=9728 elapsed=28.045
+LAYER 39/40 experts=9984 elapsed=28.794
+LAYER 40/40 experts=10240 elapsed=29.529
+COMPILED bundles=80 matrices=30720 records=952320 tiles=573440 weights=18119393280 seconds=29.540
+SEALED manifest=f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565 objects=80 seconds=12.469000
+INSTALLED model\Qwen4-35B-A3B-BMLX-L1-32 bundle_bytes=18149870080 compiled=1
+elapsed=59.078s
+
+SHA256 Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf
+SHA256 Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf
+SHA256 Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf
+VERIFIED manifest=f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565 compiled=0
+elapsed=26.156s
+
+13d3a4c14839c34fa795557bfe594db3a1381cb632d51378639834ef64904ec9  plan.l1
+f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565  manifest.json
+
+checked=1024 seconds=7.36047
+checked=2048 seconds=14.272
+checked=3072 seconds=21.9061
+checked=4096 seconds=29.5706
+checked=5120 seconds=37.2952
+checked=6144 seconds=44.9597
+checked=7168 seconds=52.6417
+checked=8192 seconds=60.1381
+checked=9216 seconds=68.1276
+checked=10240 seconds=75.6455
+PASS manifest=f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565 experts=10240 bytes=18119393280 outputs=62914560 rows=94371840 mismatches=0 negative=4 ws_limit=8053063680 seconds=75.6539

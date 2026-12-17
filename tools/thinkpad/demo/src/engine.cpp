@@ -91,8 +91,12 @@ struct Engine {
         const char *tmpl=llama_model_chat_template(model.get(),nullptr);
         check(tmpl && std::strstr(tmpl,"Reasoning effort is set to") &&
               std::strstr(tmpl,"<|im_start|>assistant"),"Plantilla de chat de Qwen4 incompatible.");
-        send({{"event","loaded"},{"expertBytes",expertBytes},{"ram",working_set()},
-              {"limit",wsLimit},{"context",CTX},{"kib",policy.bytes/1024},{"kernel",policy.name},{"threads",4}});
+        Json loaded={{"event","loaded"},{"expertBytes",expertBytes},{"ram",working_set()},
+              {"limit",wsLimit},{"context",CTX},{"kib",policy.bytes/1024},{"kernel",policy.name},{"threads",4}};
+#ifdef BMLX_SSD
+        loaded["bank"]=ssd::status();
+#endif
+        send(std::move(loaded));
     }
     void new_context(){
         batch.reset(); ctx.reset(); cached.clear();
@@ -158,6 +162,9 @@ struct Engine {
                   llama_batch_ext_set_output_logits(batch.get(),ix,i==count-1),"No se pudo preparar el lote.");
         }
         check(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())==0,"Falló la generación. Inicia un chat nuevo.");
+#ifdef BMLX_SSD
+        ssd::healthy();
+#endif
         cached.insert(cached.end(),input,input+count);
     }
     void respond(const Json &req){
@@ -171,6 +178,9 @@ struct Engine {
            !std::equal(cached.begin(),cached.end(),chat.input.begin()))new_context();
         reused=int(cached.size());
         calls={};l1::stats={};
+#ifdef BMLX_SSD
+        ssd::visits={};
+#endif
         auto status=[&](){
             send({{"event","prefill"},{"total",prompt_size},{"processed",cached.size()},
                   {"reused",reused},{"omitted",chat.omitted},{"ram",working_set()},
@@ -203,6 +213,9 @@ struct Engine {
                     {"first",first?ms(first-started):0},{"elapsed",ms(now()-started)},
                     {"ram",working_set()},{"available",physical_free()},{"limit",wsLimit}};
             if(std::strcmp(name,"done")==0)r["reason"]=why;
+#ifdef BMLX_SSD
+            r["bank"]=ssd::status();
+#endif
             send(std::move(r));
         };
         for(int i=0;i<maximum;++i){
@@ -252,6 +265,9 @@ int main()try {
             }catch(const std::exception &err){
                 e.batch.reset();e.ctx.reset();e.cached.clear();
                 send({{"event","error"},{"message",err.what()}});
+#ifdef BMLX_SSD
+                if(!ssd::reader || ssd::reader->bad.load())break;
+#endif
                 if(!e.model)break;
             }
         }

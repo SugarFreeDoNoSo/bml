@@ -82,6 +82,16 @@ internal sealed partial class ChatWindow {
             await Snap("Inicio");
             await Ensure("ready && !loaded && $('send').disabled && !active","preflight sin cargar el modelo");
             await Ensure("scroller.scrollWidth<=scroller.clientWidth && scroller.scrollHeight<=scroller.clientHeight+1","inicio de escritorio");
+#if BMLX_SSD
+            await JS("$('compare').click()");
+            if(worker!=null)throw new Exception("Se abrió el motor al consultar resultados.");
+            await Ensure("$('bench').open && document.querySelectorAll('#bench tbody tr').length===3 && !loaded && !active","comparación guardada sin abrir el motor");
+            await Snap("Comparacion");
+            await JS("document.querySelector('#bench .switcher button:last-child').click()");
+            await Ensure("document.querySelector('#bench .switcher button:last-child').getAttribute('aria-pressed')==='true' && document.querySelector('#bench .highlight td').textContent===fmt(bankResults.find(r=>!r.newProcess && r.variant==='banco').rate,2)","medianas de segunda consulta");
+            await Snap("Repeticion");
+            await JS("$('bench').close()");
+#endif
             ClientSize=new Size((int)(800*ScaleDpi()/96.0),(int)(584*ScaleDpi()/96.0));
             await Snap("Compacta");
             await Ensure("document.body.classList.contains('fold') && scroller.scrollWidth<=scroller.clientWidth && scroller.scrollHeight<=scroller.clientHeight+1","inicio compacto sin desborde");
@@ -100,10 +110,19 @@ internal sealed partial class ChatWindow {
             await Snap("Cargando");
             await Until("!active",150);
             await Ensure("history.length===2 && info.avxRows>0 && info.experts*3072===info.avxRows && info.generated>2 && info.rate>0","ejemplo generado por BMLX");
+#if BMLX_SSD
+            await Ensure("info.bank.files===80 && info.bank.seen>0 && info.bank.tileVisits===(info.experts-info.pairs)*56 && info.bank.recordVisits===(info.experts-info.pairs)*93","banco de expertos y bloques físicos de 32 KiB");
+            await Ensure("$('status').textContent==='Activo' && panel.scrollHeight<=panel.clientHeight+1","estado de motor activo y panel visible");
+            string manifest=await JS("info.bank.manifest");
+            int firstPid=worker.Id;
+#endif
             Checkpoint(await JS("JSON.stringify({reply:history[1].text,info})"));
             await Snap("Respuesta");
             await JS("$('details').click()");
             await Ensure("$('info').open && $('facts').innerText.includes('AVX2')","detalles de ejecución");
+#if BMLX_SSD
+            await Ensure("$('facts').innerText.includes(info.bank.manifest.slice(0,12)) && $('bankSeen').innerText.includes(fmt(info.bank.seen))","identidad del banco y expertos comprobados");
+#endif
             await Snap("Detalles");
             await JS("$('info').close()");
             await Until("!loaded",IdleSeconds+10);
@@ -137,6 +156,11 @@ internal sealed partial class ChatWindow {
             await Ask("¿Cuál es la capital de Chile? Solo el nombre.");
             await Until("!active",70);
             await Ensure("history[1].text.includes('Santiago')","reinicio del motor");
+#if BMLX_SSD
+            if(worker.Id==firstPid || (await JS("info.bank.manifest"))!=manifest)
+                throw new Exception("No se pudo confirmar la reutilización del banco.");
+            Checkpoint("OK banco persistente en procesos distintos "+manifest);
+#endif
             await JS("$('release').click()");
             await Until("!loaded && $('release').disabled",2);
             await Ask("¿Y en qué continente se encuentra? Responde en una frase.");

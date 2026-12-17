@@ -43,6 +43,13 @@ s=cut(s,'#ifdef BMLX_DAG','    ggml_tensor *args')
 s=s.replace('remote->local ? GGML_N_TASKS_MAX : 1','GGML_N_TASKS_MAX')
 s=s.replace('remote->bank','bank').replace('remote->calls[ith]+=done;', 'calls[ith].n+=done;')
 save(out/'dispatch.inc',s)
+# The persistent build shares the router, grouping and graph. It cannot
+# reach the GGUF expert bank, even if the L1 policy is misconfigured.
+stored=change(s,'l1::evaluate_rows(tiles,bank[layer*experts+e],','ssd::evaluate_stored(tiles,layer*experts+e,')
+stored=change(stored,'other<0?1:2,l1::stats[ith]);','other<0?1:2,ith);')
+stored=cut(stored,'        for (int64_t j=ith;j<count;j+=nth)','    }\n}\nggml_tensor *bmlx_dispatch',
+           '        check(false,"BMLX SSD requires L1 tiles");\n')
+save(out/'dispatch_ssd.inc',stored)
 # The same ggml graph builder as upstream. Only intercept Qwen3.5 dense FFN when requested.
 p=Path('llama/src/llama-graph.cpp')
 s=subprocess.check_output(['git','-C','llama','show','HEAD:src/llama-graph.cpp']).decode()

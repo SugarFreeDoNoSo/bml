@@ -13,11 +13,20 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
+#if BMLX_SSD
+[assembly: AssemblyTitle("Qwen 4 · Banco BMLX")]
+#else
 [assembly: AssemblyTitle("Qwen 4 · BMLX")]
+#endif
 [assembly: AssemblyDescription("Chat local de Qwen 4 en el ThinkPad")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 internal static class Program {
+#if BMLX_SSD
+    internal const string Title="Qwen 4 · Banco BMLX", Motor="MotorBanco.exe", Variant="_Banco";
+#else
+    internal const string Title="Qwen 4 · BMLX", Motor="MotorBMLX.exe", Variant="";
+#endif
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr awareness);
     [STAThread]
     static int Main(){
@@ -30,9 +39,9 @@ internal static class Program {
 #else
         const string mutexName=@"Local\BMLX_Qwen4_Thinkpad";
 #endif
-        using(var mutex=new Mutex(true,mutexName,out first)){
+        using(var mutex=new Mutex(true,mutexName+Variant,out first)){
             if(!first){
-                MessageBox.Show("La demo ya está abierta. Selecciónala en la barra de tareas.","Qwen 4 · BMLX");
+                MessageBox.Show("La demo ya está abierta. Selecciónala en la barra de tareas.",Title);
                 return 0;
             }
             using(var form=new ChatWindow()){Application.Run(form);}
@@ -95,7 +104,7 @@ internal sealed partial class ChatWindow : Form {
 #endif
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w,int attribute,ref int value,int size);
     public ChatWindow(){
-        Text="Qwen 4 · BMLX";
+        Text=Program.Title;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(16,18,19);
         StartPosition=FormStartPosition.CenterScreen;
@@ -140,7 +149,7 @@ internal sealed partial class ChatWindow : Form {
 #if DEMO_TEST
             profile=Path.Combine(Path.GetTempPath(),"BMLX-Qwen4-ViewTests");
 #endif
-            var env=await CoreWebView2Environment.CreateAsync(null,profile,
+            var env=await CoreWebView2Environment.CreateAsync(null,profile+Program.Variant,
                         new CoreWebView2EnvironmentOptions{Language="es-CL"});
             var options=env.CreateCoreWebView2ControllerOptions();
             options.IsInPrivateModeEnabled=true;
@@ -173,7 +182,12 @@ internal sealed partial class ChatWindow : Form {
                     Fatal("La vista del chat se cerró. Vuelve a abrir la aplicación.");
             };
             timer.Start();
-            string page=Resource("ui.html").Replace("/* STYLES */",Resource("ui.css")).Replace("/* SCRIPT */",Resource("ui.js"));
+            string css=Resource("ui.css"),script=Resource("ui.js");
+#if BMLX_SSD
+            css+="\n"+Resource("bank.css");
+            script+="\nconst bankResults=JSON.parse("+json.Serialize(Resource("medianas.json"))+");\n"+Resource("bank.js");
+#endif
+            string page=Resource("ui.html").Replace("/* STYLES */",css).Replace("/* SCRIPT */",script);
 #if DEMO_TEST
             testDir=Path.Combine(home,"pruebas");
             ui.NavigationCompleted+=delegate(object sender,CoreWebView2NavigationCompletedEventArgs args){
@@ -202,7 +216,7 @@ internal sealed partial class ChatWindow : Form {
         if(worker!=null && !worker.HasExited)return;
         StopWorker();
         var info=new ProcessStartInfo {
-            FileName=Path.Combine(home,"MotorBMLX.exe"),
+            FileName=Path.Combine(home,Program.Motor),
             WorkingDirectory=Directory.GetParent(home.TrimEnd('\\')).FullName,
             RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true,
             UseShellExecute=false, CreateNoWindow=true,StandardOutputEncoding=new UTF8Encoding(false)
@@ -265,7 +279,12 @@ internal sealed partial class ChatWindow : Form {
             var input=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
             string op=(string)input["op"];
             if(op=="hello"){
+#if BMLX_SSD
+                // The results view works even when the model is offline.
+                if(!busy)Notify(new{ @event="ready" });
+#else
                 if(!busy)StartWorker();
+#endif
                 return;
             }
             if(op=="copy"){
@@ -285,7 +304,7 @@ internal sealed partial class ChatWindow : Form {
         }catch(Exception){
             if(closing || (dest!=null && dest!=worker))return;
             StopWorker();busy=false;
-            Notify(new{ @event="error",message="No se pudo abrir el motor local. Comprueba MotorBMLX.exe y la carpeta model." });
+            Notify(new{ @event="error",message="No se pudo abrir el motor local. Comprueba "+Program.Motor+" y la carpeta model." });
         }
     }
 }

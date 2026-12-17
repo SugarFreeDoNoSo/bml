@@ -1,0 +1,58 @@
+﻿Inicio 2026-12-16T23:17:35
+Local UI navigation data:text/html;charset=utf-8;base64,PC
+IPC about:blank
+Loaded=True Unknown
+PNG Inicio [1200,780,1.25]
+OK preflight sin cargar el modelo
+OK inicio de escritorio
+OK comparación guardada sin abrir el motor
+PNG Comparacion [1200,780,1.25]
+OK medianas de segunda consulta
+PNG Repeticion [1200,780,1.25]
+PNG Compacta [800,584,1.25]
+OK inicio compacto sin desborde
+OK panel compacto
+OK panel de escritorio
+OK Markdown y HTML inerte
+OK tablas y código en negrita
+IPC about:blank
+PNG Cargando [1200,780,1.25]
+OK ejemplo generado por BMLX
+OK banco de expertos y bloques físicos de 32 KiB
+OK estado de motor activo y panel visible
+"{\"reply\":\"La caché L1 es como tener las fórmulas más usadas escritas en un post-it pegado en tu escritorio, en lugar de tener que ir cada vez a buscarlas a la biblioteca. Así, cuando el modelo necesita consultar datos que usa constantemente (como los pesos de atención más recientes), los encuentra de inmediato sin gastar tiempo accediendo a memorias más lentas.\",\"info\":{\"limit\":8053063680,\"event\":\"done\",\"bank\":{\"bytes\":18149870080,\"experts\":10240,\"files\":80,\"manifest\":\"f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565\",\"openMs\":7.203340530395508,\"recordVisits\":3960498,\"records\":952320,\"seen\":5446,\"tileVisits\":2384816,\"tiles\":573440},\"context\":2048,\"expertBytes\":18119393280,\"kernel\":\"avx2\",\"kib\":32,\"ram\":8052912128,\"threads\":4,\"elapsed\":24573,\"omitted\":0,\"processed\":74,\"reused\":0,\"total\":74,\"available\":2203955200,\"avxRows\":147677184,\"experts\":48072,\"first\":9641,\"generated\":78,\"input\":74,\"pairs\":5486,\"rate\":5.232019906472382,\"reason\":\"end\"}}"
+PNG Respuesta [1200,780,1.25]
+OK detalles de ejecución
+OK identidad del banco y expertos comprobados
+PNG Detalles [1200,780,1.25]
+Espera automática 120 s (medidos 121,0 s)
+OK descarga por inactividad sin borrar chat
+OK cancelar chat nuevo
+IPC about:blank
+OK Mayús + Enter no envía
+IPC about:blank
+OK envío con Enter y bloqueo de doble envío
+IPC about:blank
+OK detención durante generación
+OK opción de continuar tras interrumpir
+OK Ctrl + N solicita confirmación
+IPC about:blank
+IPC about:blank
+OK reinicio del motor
+OK banco persistente en procesos distintos "f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565"
+IPC about:blank
+IPC about:blank
+OK historial conservado tras liberar
+"{\"reply\":\"Chile se encuentra en el continente de América del Sur.\",\"info\":{\"limit\":8053063680,\"event\":\"done\",\"bank\":{\"bytes\":18149870080,\"experts\":10240,\"files\":80,\"manifest\":\"f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565\",\"openMs\":3.4847259521484375,\"recordVisits\":2299053,\"records\":952320,\"seen\":4157,\"tileVisits\":1384376,\"tiles\":573440},\"context\":2048,\"expertBytes\":18119393280,\"kernel\":\"avx2\",\"kib\":32,\"ram\":8052850688,\"threads\":4,\"elapsed\":9614,\"omitted\":0,\"processed\":88,\"reused\":0,\"total\":88,\"available\":2338091008,\"avxRows\":96215040,\"experts\":31320,\"first\":7585,\"generated\":12,\"input\":88,\"pairs\":6599,\"rate\":6.046673993689813,\"reason\":\"end\"}}"
+PNG Conversacion [1200,780,1.25]
+IPC about:blank
+IPC about:blank
+IPC about:blank
+OK cancelar antes del primer token recupera el texto
+IPC about:blank
+OK mensaje largo conservado al rechazarlo
+IPC about:blank
+OK recuperación tras el error de contexto
+IPC about:blank
+Cierre con el motor en generación. PID 16572
+FIN

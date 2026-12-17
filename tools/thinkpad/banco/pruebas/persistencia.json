@@ -1,0 +1,133 @@
+{
+  "filesUnchanged": 84,
+  "observations": [
+    {
+      "exe": "MotorBanco.exe",
+      "guard": "",
+      "first": {
+        "available": 2671263744,
+        "avxRows": 62398464,
+        "bank": {
+          "bytes": 18149870080,
+          "experts": 10240,
+          "files": 80,
+          "manifest": "f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565",
+          "openMs": 19.128084182739258,
+          "recordVisits": 1470516,
+          "records": 952320,
+          "seen": 3560,
+          "tileVisits": 885472,
+          "tiles": 573440
+        },
+        "elapsed": 9458,
+        "event": "done",
+        "experts": 20312,
+        "first": 9039,
+        "generated": 2,
+        "input": 63,
+        "limit": 8053063680,
+        "pairs": 4500,
+        "ram": 8052862976,
+        "rate": 5.274905268612061,
+        "reason": "end",
+        "answer": "Santiago",
+        "reused": 0,
+        "pid": 7676
+      },
+      "second": {
+        "available": 2686484480,
+        "avxRows": 32833536,
+        "bank": {
+          "bytes": 18149870080,
+          "experts": 10240,
+          "files": 80,
+          "manifest": "f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565",
+          "openMs": 19.128084182739258,
+          "recordVisits": 837744,
+          "records": 952320,
+          "seen": 4126,
+          "tileVisits": 504448,
+          "tiles": 573440
+        },
+        "elapsed": 4669,
+        "event": "done",
+        "experts": 10688,
+        "first": 2123,
+        "generated": 9,
+        "input": 90,
+        "limit": 8053063680,
+        "pairs": 1680,
+        "ram": 8052895744,
+        "rate": 3.5349951480566997,
+        "reason": "end",
+        "answer": "Santiago se encuentra en América del Sur.",
+        "reused": 65,
+        "pid": 7676
+      }
+    },
+    {
+      "exe": "aislar.exe",
+      "guard": "GGUF_GUARD tensors=120 total=18119393280 protected=18118901760 page=4096",
+      "first": {
+        "available": 2656247808,
+        "avxRows": 62398464,
+        "bank": {
+          "bytes": 18149870080,
+          "experts": 10240,
+          "files": 80,
+          "manifest": "f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565",
+          "openMs": 3.6096572875976562,
+          "recordVisits": 1470516,
+          "records": 952320,
+          "seen": 3560,
+          "tileVisits": 885472,
+          "tiles": 573440
+        },
+        "elapsed": 5966,
+        "event": "done",
+        "experts": 20312,
+        "first": 5198,
+        "generated": 2,
+        "input": 63,
+        "limit": 8053063680,
+        "pairs": 4500,
+        "ram": 8052879360,
+        "rate": 1.914375120951988,
+        "reason": "end",
+        "answer": "Santiago",
+        "reused": 0,
+        "pid": 2264
+      },
+      "second": {
+        "available": 2628743168,
+        "avxRows": 32833536,
+        "bank": {
+          "bytes": 18149870080,
+          "experts": 10240,
+          "files": 80,
+          "manifest": "f4c3738b18e7045c3719d5cc84e50c6284d66d2217a110a6b55a753e1d15e565",
+          "openMs": 3.6096572875976562,
+          "recordVisits": 837744,
+          "records": 952320,
+          "seen": 4126,
+          "tileVisits": 504448,
+          "tiles": 573440
+        },
+        "elapsed": 3358,
+        "event": "done",
+        "experts": 10688,
+        "first": 1715,
+        "generated": 9,
+        "input": 90,
+        "limit": 8053063680,
+        "pairs": 1680,
+        "ram": 8052809728,
+        "rate": 5.312697141528974,
+        "reason": "end",
+        "answer": "Santiago se encuentra en América del Sur.",
+        "reused": 65,
+        "pid": 2264
+      }
+    }
+  ]
+}

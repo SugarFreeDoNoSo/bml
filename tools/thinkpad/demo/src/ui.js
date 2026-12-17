@@ -203,6 +203,7 @@ function metrics(e={}){
   $('memoryNote').hidden=!info.omitted;
   $('memoryNote').textContent=info.omitted?'Turnos antiguos fuera del contexto: '+info.omitted:'';
   graph();
+  if(window.bankPanel)window.bankPanel.update(e);
   if($('info').open)facts();
 }
 function facts(){
@@ -219,6 +220,7 @@ function facts(){
     ['Límite de RAM del motor',size(info.limit)],
     ['RAM disponible al medir',size(info.available)]
   ];
+  if(window.bankPanel)window.bankPanel.details(data);
   for(const [name,value] of data){const row=make('div');row.append(make('dt','',name),make('dd','',value));$('facts').append(row);}
 }
 function stage(s){
@@ -303,7 +305,7 @@ function onMessage(e){
       status('Generando');metrics(d);appendText(d.text);break;
     case 'done':
       if(!active)break;
-      metrics(d);appendText(d.text);finish(d.reason);status('En memoria');controls();break;
+      metrics(d);appendText(d.text);finish(d.reason);status(window.bankPanel?'Activo':'En memoria');controls();break;
     case 'released':
       loaded=false;cancelling=false;status('Listo');
       if(d.reason==='stop')finish('stop');
